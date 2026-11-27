@@ -1,6 +1,7 @@
 ## main
 
 ### ✨ Features and improvements
+- Add a MyGo-based desktop host (`mygo/`) that embeds the editor and exposes a loopback API, plus extension panels for local data sources, sprite debugging and fonts, shown only inside the desktop app
 - Preview sprites in all sprite-backed dropdowns, including icon-image and pattern properties, with searchable names and keyboard selection
 - Replace Cypress with Playwright for end-to-end tests and Vitest browser mode (Playwright provider) for component tests; drop the `@shellygo/cypress-test-utils` helper in favour of a `MaputnikDriver` page object
 - Upgrade to MapLibre GL JS 6 and Vite 8, and update the remaining dependencies

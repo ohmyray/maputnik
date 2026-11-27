@@ -19,6 +19,10 @@ import maputnikLogo from "maputnik-design/logos/logo-color.svg?inline";
 import { withTranslation, type WithTranslation } from "react-i18next";
 import { supportedLanguages } from "../i18n";
 import type { OnStyleChangedCallback } from "../libs/definitions";
+// MYGO-SEAM:begin extension panels
+import { extPanels } from "../ext/registry";
+import { isDesktopHost } from "../ext/runtime";
+// MYGO-SEAM:end
 
 // This is required because of <https://stackoverflow.com/a/49846426>, there isn't another way to detect support that I'm aware of.
 const browser = detect();
@@ -246,6 +250,19 @@ class AppToolbarInternal extends React.Component<AppToolbarInternalProps> {
             <MdPublic />
             <IconText>{t("Global State")}</IconText>
           </ToolbarAction>
+
+          {/* MYGO-SEAM:begin extension panels */}
+          {isDesktopHost() && extPanels.map(({ key, title, icon: Icon }) => (
+            <ToolbarAction
+              key={key}
+              wdKey={`nav:${key}`}
+              onClick={() => this.props.onToggleModal(key as ModalTypes)}
+            >
+              <Icon />
+              <IconText>{t(title)}</IconText>
+            </ToolbarAction>
+          ))}
+          {/* MYGO-SEAM:end */}
 
           <ToolbarSelect wdKey="nav:inspect">
             <MdFindInPage />

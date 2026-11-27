@@ -27,6 +27,9 @@ import { ModalOpen } from "./modals/ModalOpen";
 import { ModalShortcuts } from "./modals/ModalShortcuts";
 import { ModalDebug } from "./modals/ModalDebug";
 import { ModalGlobalState } from "./modals/ModalGlobalState";
+// MYGO-SEAM:begin extension panels
+import { extModalState, renderExtPanels } from "../ext/registry";
+// MYGO-SEAM:end
 
 import { SpriteCatalogContext } from "./SpriteCatalogContext";
 import type { Sprite } from "../libs/sprites";
@@ -181,7 +184,10 @@ export class App extends React.Component<any, AppState> {
         export: false,
         debug: false,
         globalState: false,
-        codeEditor: false
+        codeEditor: false,
+        // MYGO-SEAM:begin extension panels
+        ...extModalState,
+        // MYGO-SEAM:end
       },
       maplibreGlDebugOptions: {
         showTileBoundaries: false,
@@ -1004,6 +1010,12 @@ export class App extends React.Component<any, AppState> {
         isOpen={this.state.isOpen.globalState}
         onOpenToggle={() => this.toggleModal("globalState")}
       />
+      {/* MYGO-SEAM:begin extension panels */}
+      {renderExtPanels(
+        key => this.state.isOpen[key as keyof AppState["isOpen"]],
+        key => this.toggleModal(key as keyof AppState["isOpen"]),
+      )}
+      {/* MYGO-SEAM:end */}
     </div>;
 
     return <AppLayout

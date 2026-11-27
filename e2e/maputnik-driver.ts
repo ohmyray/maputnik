@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { PlaywrightHelper } from "./playwright-helper";
 import { ModalDriver } from "./modal-driver";
 import emptyStyle from "../src/config/empty-style.json" with { type: "json" };
@@ -27,6 +29,39 @@ export class MaputnikDriver {
 
   public given = {
     ...this.helper.given,
+
+    /**
+     * Starts a stub of the desktop data plane: a loopback server answering
+     * /api/health the way the Go host does, CORS header included. Returns its
+     * origin, its session token and a close function.
+     */
+    startDataPlaneStub: async () => {
+      const server = createServer((req, res) => {
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        // The Authorization header makes the browser send a preflight first.
+        if (req.method === "OPTIONS") {
+          res.setHeader("Access-Control-Allow-Headers", "Authorization");
+          res.setHeader("Access-Control-Allow-Methods", "GET");
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
+        if (req.url === "/api/health") {
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ version: "1.2.3", port: 4321 }));
+          return;
+        }
+        res.statusCode = 404;
+        res.end();
+      });
+      await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+      const { port } = server.address() as AddressInfo;
+      return {
+        apiBase: `http://127.0.0.1:${port}`,
+        token: "e2e-token",
+        close: () => new Promise<void>(resolve => server.close(() => resolve())),
+      };
+    },
 
     setupMockBackedResponses: async () => {
       const styleFixtures = [
@@ -78,6 +113,17 @@ export class MaputnikDriver {
     ...this.helper.when,
 
     modal: this.modalDriver.when,
+
+    /** Visits the editor the way the desktop host opens it. */
+    visitWithDataPlane: async (apiBase: string, token: string) => {
+      const query = new URLSearchParams({ api: apiBase, token });
+      await this.helper.when.visit(`/?${query.toString()}`);
+      const toolbarLink = this.helper.get.elementByTestId("toolbar:link");
+      await toolbarLink.scrollIntoViewIfNeeded();
+      await this.then(toolbarLink).shouldBeVisible();
+    },
+
+    openExtensionPanel: (key: string) => this.helper.when.click(`nav:${key}`),
 
     openSpritePicker: async (layerId = "symbols", fieldName = "icon-image") => {
       await this.helper.when.click(`layer-list-item:${layerId}`);
@@ -398,6 +444,9 @@ export class MaputnikDriver {
     ...this.helper.get,
 
     isMac: () => isMac,
+
+    dataPlaneStatus: () => this.helper.get.elementByTestId("ext.data-plane-status"),
+
 
     spriteOptions: () => this.helper.get.element(".maputnik-sprite-option"),
 
