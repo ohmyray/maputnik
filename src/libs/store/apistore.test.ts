@@ -14,6 +14,7 @@ vi.mock("reconnecting-websocket", () => ({
 }));
 
 import { ApiStyleStore } from "./apistore";
+import { initDesktopRuntime } from "../../ext/runtime";
 
 const okJson = (body: any) => ({ ok: true, json: async () => body });
 
@@ -30,7 +31,7 @@ describe("ApiStyleStore", () => {
     const store = new ApiStyleStore({ onLocalStyleChange });
 
     await store.init();
-    expect(fetchMock).toHaveBeenCalledWith("http://localhost:8000/styles", { mode: "cors" });
+    expect(fetchMock).toHaveBeenCalledWith("http://localhost:8000/styles", { mode: "cors", headers: {} });
     expect(store.latestStyleId).toBe("style-a");
 
     // A websocket message triggers onLocalStyleChange with a valid style.
@@ -59,6 +60,29 @@ describe("ApiStyleStore", () => {
   it("getLatestStyle throws when not initialised", async () => {
     const store = new ApiStyleStore({});
     await expect(store.getLatestStyle()).rejects.toThrow(/init the api backend/);
+  });
+
+  it("talks to the loopback API of the desktop host", async () => {
+    vi.stubGlobal("window", {
+      location: { port: "", search: "?api=http%3A%2F%2F127.0.0.1%3A5000&token=tok", pathname: "/", hash: "" },
+      history: { state: null, replaceState: () => {} },
+    });
+    initDesktopRuntime();
+
+    const fetchMock = vi.fn(async () => okJson(["style-a"]) as any);
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new ApiStyleStore({});
+    await store.init();
+
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:5000/api/styles", {
+      mode: "cors",
+      headers: { Authorization: "Bearer tok" },
+    });
+    expect(wsInstances[0].url).toBe("ws://127.0.0.1:5000/api/ws?token=tok");
+
+    // Back to the plain web app for the remaining tests.
+    vi.stubGlobal("window", { location: { port: "8000", search: "" } });
+    initDesktopRuntime();
   });
 
   it("save PUTs the (token-stripped) style to the API", () => {

@@ -2,6 +2,10 @@ import { emptyStyle, ensureStyleValidity, replaceAccessTokens, stripAccessTokens
 import {format} from "@maplibre/maplibre-gl-style-spec";
 import ReconnectingWebSocket from "reconnecting-websocket";
 import type {IStyleStore, OnStyleChangedCallback, StyleSpecificationWithId} from "../definitions";
+// MYGO-SEAM:begin loopback data plane
+import { desktopRuntime } from "../../ext/runtime";
+import { ensureMigrated } from "../../ext/migrate";
+// MYGO-SEAM:end
 
 export type ApiStyleStoreOptions = {
   onLocalStyleChange?: OnStyleChangedCallback
@@ -13,27 +17,66 @@ export class ApiStyleStore implements IStyleStore {
   websocketUrl: string;
   latestStyleId: string | undefined = undefined;
   onLocalStyleChange: OnStyleChangedCallback;
+  requestHeaders: Record<string, string>;
 
   constructor(opts: ApiStyleStoreOptions) {
     this.onLocalStyleChange = opts.onLocalStyleChange || (() => {});
-    const port = window.location.port;
-    const host = "localhost";
-    this.localUrl = `http://${host}:${port}`;
-    this.websocketUrl = `ws://${host}:${port}/ws`;
+    // MYGO-SEAM:begin loopback data plane
+    const runtime = desktopRuntime();
+    if (runtime) {
+      this.localUrl = `${runtime.apiBase}/api`;
+      this.websocketUrl = `${runtime.apiBase.replace(/^http/, "ws")}/api/ws?token=${runtime.token}`;
+      this.requestHeaders = { Authorization: `Bearer ${runtime.token}` };
+    } else {
+      const port = window.location.port;
+      const host = "localhost";
+      this.localUrl = `http://${host}:${port}`;
+      this.websocketUrl = `ws://${host}:${port}/ws`;
+      this.requestHeaders = {};
+    }
+    // MYGO-SEAM:end
     this.init = this.init.bind(this);
   }
 
   async init(): Promise<void> {
     try {
-      const response = await fetch(this.localUrl + "/styles", {mode: "cors"});
+      // MYGO-SEAM:begin loopback data plane
+      await ensureMigrated();
+      // MYGO-SEAM:end
+      const response = await fetch(this.localUrl + "/styles", {
+        mode: "cors",
+        headers: this.requestHeaders,
+      });
       const body = await response.json();
       const styleIds = body;
-      this.latestStyleId = styleIds[0];
+      // MYGO-SEAM:begin create the first style on an empty library
+      if (styleIds.length === 0) {
+        await this.createFirstStyle();
+        this.latestStyleId = "default";
+      } else {
+        this.latestStyleId = styleIds[0];
+      }
+      // MYGO-SEAM:end
       this.notifyLocalChanges();
     } catch {
       throw new Error("Can not connect to style API");
     }
   }
+
+  // MYGO-SEAM:begin loopback data plane
+  private async createFirstStyle(): Promise<void> {
+    const seed: StyleSpecificationWithId = { ...emptyStyle, id: "default" };
+    const response = await fetch(this.localUrl + "/styles", {
+      method: "POST",
+      mode: "cors",
+      headers: { ...this.requestHeaders, "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ id: "default", style: seed }),
+    });
+    if (!response.ok) {
+      throw new Error("Can not create the initial style");
+    }
+  }
+  // MYGO-SEAM:end
 
   notifyLocalChanges() {
     const connection = new ReconnectingWebSocket(this.websocketUrl);
@@ -55,6 +98,7 @@ export class ApiStyleStore implements IStyleStore {
     if(this.latestStyleId) {
       const response = await fetch(this.localUrl + "/styles/" + this.latestStyleId, {
         mode: "cors",
+        headers: this.requestHeaders,
       });
       const body = await response.json();
       return ensureStyleValidity(body);
@@ -76,6 +120,7 @@ export class ApiStyleStore implements IStyleStore {
       method: "PUT",
       mode: "cors",
       headers: {
+        ...this.requestHeaders,
         "Content-Type": "application/json; charset=utf-8",
       },
       body: styleJSON
