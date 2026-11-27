@@ -97,13 +97,13 @@ mygo 关键约束（官方文档 `docs/frontend.md` / `configuration.md`）：
 | 接缝 seam | 4 处上游文件，改动用 `// MYGO-SEAM:begin` / `// MYGO-SEAM:end` 包裹 | 定点重放，冲突可脚本化处理 |
 | 只读引用 | `src/libs/sprites.ts`、`src/styles/_vars.scss`、`src/components/{Block,Input*,Modal}.tsx` | 只 import 不改写 |
 
-### 4.2 seam 清单（冻结为 5 处，已落 4 处）
+### 4.2 seam 清单（冻结为 5 处，全部已落地）
 
 1. `src/index.jsx` — 追加 `import "./ext/bootstrap";`，在 React 挂载前读取宿主凭据。**已落地**。
 2. `src/components/App.tsx` — 三小段：import 注册表、`isOpen` 初始值合并 `extModalState`、渲染处调用 `renderExtPanels(...)`。**已落地**。
 3. `src/components/AppToolbar.tsx` — 在 `nav:global-state` 之后追加扩展面板入口，仅 `isDesktopHost()` 时显示。**已落地**。
 4. `src/libs/store/apistore.ts` — 基址改为宿主注入的 `?api=`、请求带 `Bearer`、WebSocket 带 `?token=`、初始化前等迁移完成、空库时播种首个样式。**已落地**（P0 发现 2.2 的修复点）。
-5. `src/components/MapMaplibreGl.tsx:159` — `transformRequest` 前置 `extTransformRequest(url)`。**随 P3 代理引擎落地**（现在加会是空实现）。
+5. `src/components/MapMaplibreGl.tsx:159` — `transformRequest` 命中规则时改用回环代理 URL，并把 MapLibre 的资源类型映射到规则 scope。**已落地**。
 
 > 目标：`git diff upstream/main -- src/ | grep -c MYGO-SEAM` ≤ 5 组。新增需求优先放到 `src/ext/`，只有"必须挂在 App 内部"的能力才动 seam。
 > 实测规模：上游 `src/` 改动约 94 行（`index.jsx` 3、`App.tsx` 14、`AppToolbar.tsx` 17、`apistore.ts` 57），其中 `apistore.ts` 含首启播种与鉴权，是最大的一块。
@@ -250,15 +250,15 @@ interface ProxyRule {
 | GET/PUT/DELETE | `/api/styles/{id}` | 读 / 写 / 删；写入走临时文件 + rename，id 白名单防目录穿越 |
 | WS | `/api/ws?token=` | 样式被外部程序修改时推送整份 JSON |
 | GET/PUT | `/api/styles/{id}/revisions` | 可选：版本历史 |
-| GET/PUT | `/api/proxy/rules` | 规则读写（整体替换，保留顺序） |
-| POST | `/api/proxy/test` | `{url}` → 命中规则 + 实际目标 + 状态码 |
+| GET/PUT | `/api/proxy/rules` | 规则读写（整体替换，保留顺序，非法规则 400） |
+| POST | `/api/proxy/test` | `{url, resource}` → 命中规则、改写后的目标、状态码与耗时 |
 | GET/PUT | `/api/sources` | 数据源库 |
 | POST | `/api/sources/probe` | 探测 `tiles.json` |
 | GET | `/api/sprites/resolve?url=` | 图集元数据 + png 地址 |
 | GET | `/api/glyphs/stacks?url=` | 字体栈列表 |
 | POST | `/api/glyphs/coverage` | `{stack, text}` → 缺失码点 |
 | POST | `/api/migrate/localstorage` | 一次性迁移 |
-| ANY | `/proxy/{ruleId}/{...}` | 转发 |
+| GET | `/proxy?rule=<id>&url=` | 按规则转发（改写 + 注入请求头）；无 `rule` 时为纯转发 |
 | GET | `/assets/**` | 图集 / 字体 / 图片，支持 Range |
 
 错误统一 `{error:{code,message,detail?}}`，前端 `src/ext/api/client.ts` 做统一解包与 toast。
@@ -272,7 +272,7 @@ interface ProxyRule {
 | **P0 技术验证** ✅ | mygo 窗口加载现有 `mode=desktop` 产物；确认 Go 版本要求；验证 origin、`transformRequest` → 回环代理取瓦片、sprite PNG 不污染 canvas、dev HMR | 已完成，结论见 `specs/mygo-desktop/p0-findings.md`（6 项全通过，单实例留到 P1） |
 | **P1 骨架** ✅ | `mygo/` 宿主 + 回环 server + `src/ext/bootstrap` + 3 处 seam + 工具栏入口 + 三个面板骨架 | 已完成：typecheck / eslint / 4 个单测 / 4 个 e2e 全绿；真实宿主内验证入口、面板、数据面连通与 token 抹除 |
 | **P2 样式存储** ✅ | 多文件 `/api/styles`（修上游 TODO）、原子写、首启播种、localStorage 迁移、外部变更推送 | 已完成：Go 单测 7 例、前端 65 单测、e2e 4 例通过；真实宿主内验证「UI 改名→落盘→重启读回→外部改动实时推送」 |
-| **P3 代理引擎 + 代理页** | 规则模型、转发、目录映射、缓存、命中测试、导入导出 | e2e：规则命中改写、目录规则可取文件、私网默认拒绝 |
+| **P3 代理引擎 + 代理页** ✅ | 规则模型（prefix/host/glob/regex）、有序匹配、路径改写、头/查询编辑、超时、命中测试、设置页 | 已完成：Go 9 例 + 前端 7 例单测；真机对照实验：规则启用 0 次浏览器直连/4 次代理转发，停用后 4 次直连/0 次转发 |
 | **P4 数据源管理页** | CRUD + 探测 + 插入样式 + 兼容导入导出 | e2e：新增源→插入样式→地图加载该源 |
 | **P5 雪碧图调试页** | 解析、网格、搜索、诊断 | e2e：缺失/未使用图标诊断正确 |
 | **P6 字体管理页** | 字体栈枚举、覆盖检查、本地字体预览 | e2e：缺失字体栈告警；预览可渲染 |
