@@ -1,0 +1,13 @@
+{
+  "name": "maputnik-desktop-mygo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "mygo dev",
+    "build": "mygo build",
+    "generate": "mygo generate"
+  },
+  "devDependencies": {
+    "mygo-cli": "^0.10.0"
+  }
+}
