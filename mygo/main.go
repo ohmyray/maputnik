@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"maputnik/desktop-mygo/internal/httpsrv"
+	"maputnik/desktop-mygo/internal/proxy"
 	"maputnik/desktop-mygo/internal/store"
 )
 
@@ -28,11 +29,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("opening the style library: %v", err)
 	}
+	rules, err := proxy.Open(filepath.Join(dataDir, "proxy", "rules.json"))
+	if err != nil {
+		log.Fatalf("opening the proxy rules: %v", err)
+	}
 
 	srv, err := httpsrv.Start(httpsrv.Options{
 		Version: version,
 		DataDir: dataDir,
 		Styles:  styles,
+		Rules:   rules,
 	})
 	if err != nil {
 		log.Fatalf("starting loopback server: %v", err)

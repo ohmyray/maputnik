@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,6 +21,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
+	"maputnik/desktop-mygo/internal/proxy"
 	"maputnik/desktop-mygo/internal/store"
 )
 
@@ -33,6 +33,7 @@ type Options struct {
 	Version string
 	DataDir string
 	Styles  *store.Store
+	Rules   *proxy.Store
 }
 
 // Server is the running loopback server.
@@ -43,6 +44,7 @@ type Server struct {
 	opts  Options
 
 	styles *store.Store
+	rules  *proxy.Store
 	hub    *hub
 
 	contentMu   sync.Mutex
@@ -69,6 +71,7 @@ func Start(opts Options) (*Server, error) {
 		token:       token,
 		opts:        opts,
 		styles:      opts.Styles,
+		rules:       opts.Rules,
 		hub:         newHub(),
 		lastContent: map[string][]byte{},
 		done:        make(chan struct{}),
@@ -82,6 +85,9 @@ func Start(opts Options) (*Server, error) {
 	mux.Handle("PUT /api/styles/{id}", s.auth(s.handleWriteStyle))
 	mux.Handle("DELETE /api/styles/{id}", s.auth(s.handleDeleteStyle))
 	mux.Handle("/api/ws", s.auth(s.handleWS))
+	mux.Handle("GET /api/proxy/rules", s.auth(s.handleListRules))
+	mux.Handle("PUT /api/proxy/rules", s.auth(s.handleReplaceRules))
+	mux.Handle("POST /api/proxy/test", s.auth(s.handleTestRule))
 	mux.Handle("/proxy", s.auth(s.handleProxy))
 
 	s.srv = &http.Server{
@@ -147,50 +153,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"port":    s.ln.Addr().(*net.TCPAddr).Port,
 		"dataDir": s.opts.DataDir,
 	})
-}
-
-// handleProxy forwards GET /proxy?url=<escaped> and returns the response body
-// plus a subset of its headers. It is the primitive that lets the page reach
-// origins the browser would refuse to read.
-func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request) {
-	target := r.URL.Query().Get("url")
-	if target == "" {
-		writeError(w, http.StatusBadRequest, "missing url", "")
-		return
-	}
-	parsed, err := url.Parse(target)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		writeError(w, http.StatusBadRequest, "unsupported url", target)
-		return
-	}
-
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, parsed.String(), nil)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad request", err.Error())
-		return
-	}
-	if ua := r.Header.Get("User-Agent"); ua != "" {
-		req.Header.Set("User-Agent", ua)
-	}
-	if accept := r.Header.Get("Accept"); accept != "" {
-		req.Header.Set("Accept", accept)
-	}
-
-	client := &http.Client{Timeout: 30 * time.Second}
-	res, err := client.Do(req)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "upstream failed", err.Error())
-		return
-	}
-	defer res.Body.Close()
-
-	for _, h := range []string{"Content-Type", "Content-Encoding", "ETag", "Last-Modified", "Cache-Control"} {
-		if v := res.Header.Get(h); v != "" {
-			w.Header().Set(h, v)
-		}
-	}
-	w.WriteHeader(res.StatusCode)
-	_, _ = io.Copy(w, io.LimitReader(res.Body, maxProxyBytes))
 }
 
 func withCORS(next http.Handler) http.Handler {
