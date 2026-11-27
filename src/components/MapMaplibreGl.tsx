@@ -10,6 +10,9 @@ import Color from "color";
 import { ZoomControl } from "../libs/zoomcontrol";
 import { type HighlightedLayer, colorHighlightedLayer } from "../libs/highlight";
 import "maplibre-gl/dist/maplibre-gl.css";
+// MYGO-SEAM:begin proxy rules
+import { proxyURLFor, resourceKind } from "../ext/proxy";
+// MYGO-SEAM:end
 import "../maplibregl.css";
 import "../libs/maplibre-init";
 import MaplibreGeocoder, { type MaplibreGeocoderApi, type MaplibreGeocoderApiConfig } from "@maplibre/maplibre-gl-geocoder";
@@ -156,10 +159,16 @@ class MapMaplibreGlInternal extends React.Component<MapMaplibreGlInternalProps, 
       // make root relative urls in stylefiles work as maplibre gl js does
       // not support this for everything:
       // https://github.com/maplibre/maplibre-gl-js/issues/6818
-      transformRequest: (url) => {
+      transformRequest: (url, resourceType) => {
         if (url.startsWith("/")) {
           url = `${window.location.origin}${url}`;
         }
+        // MYGO-SEAM:begin proxy rules
+        const proxied = proxyURLFor(url, resourceKind(resourceType));
+        if (proxied) {
+          return { url: proxied };
+        }
+        // MYGO-SEAM:end
         return { url };
       },
       // setting to always load glyphs of CJK fonts from server

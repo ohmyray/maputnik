@@ -1,0 +1,75 @@
+.maputnik-ext-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.maputnik-ext-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.maputnik-ext-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.maputnik-ext-table th,
+.maputnik-ext-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #303237;
+  text-align: left;
+  vertical-align: top;
+}
+
+.maputnik-ext-table th {
+  color: #a4a4a4;
+  font-weight: 500;
+}
+
+.maputnik-ext-muted {
+  color: #a4a4a4;
+}
+
+.maputnik-ext-form {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.maputnik-ext-form label {
+  color: #a4a4a4;
+  font-size: 13px;
+}
+
+.maputnik-ext-form input[type="text"],
+.maputnik-ext-form input[type="number"],
+.maputnik-ext-form select,
+.maputnik-ext-form textarea {
+  background: #222429;
+  color: #f0f0f0;
+  border: 1px solid #303237;
+  border-radius: 3px;
+  padding: 4px 6px;
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.maputnik-ext-form textarea {
+  min-height: 48px;
+  font-family: monospace;
+}
+
+.maputnik-ext-error {
+  color: #cf4a4a;
+}
+
+.maputnik-ext-ok {
+  color: #53b972;
+}

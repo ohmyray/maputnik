@@ -1,3 +1,4 @@
+import "./styles/ext.css";
 import { initDesktopRuntime } from "./runtime";
 
 // Imported for its side effect from src/index.jsx: the host credentials must be

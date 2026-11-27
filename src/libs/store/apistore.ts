@@ -5,6 +5,7 @@ import type {IStyleStore, OnStyleChangedCallback, StyleSpecificationWithId} from
 // MYGO-SEAM:begin loopback data plane
 import { desktopRuntime } from "../../ext/runtime";
 import { ensureMigrated } from "../../ext/migrate";
+import { ensureProxyRules } from "../../ext/proxy";
 // MYGO-SEAM:end
 
 export type ApiStyleStoreOptions = {
@@ -42,6 +43,8 @@ export class ApiStyleStore implements IStyleStore {
     try {
       // MYGO-SEAM:begin loopback data plane
       await ensureMigrated();
+      // Rules must be known before the map requests its first tile.
+      await ensureProxyRules();
       // MYGO-SEAM:end
       const response = await fetch(this.localUrl + "/styles", {
         mode: "cors",
