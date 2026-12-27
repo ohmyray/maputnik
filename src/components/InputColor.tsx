@@ -1,11 +1,13 @@
 import React from "react";
 import Color from "color";
-import ChromePicker from "react-color/lib/components/chrome/Chrome";
-import {type ColorResult} from "react-color";
+import {ChromePicker, type ColorResult} from "react-color";
 import lodash from "lodash";
+
+const viewportMargin = 8;
 
 function formatColor(color: ColorResult): string {
   const rgb = color.rgb;
+  if (rgb.a === 1) return color.hex;
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${rgb.a})`;
 }
 
@@ -20,11 +22,17 @@ export type InputColorProps = {
 };
 
 /*** Number fields with support for min, max and units and documentation*/
-export default class InputColor extends React.Component<InputColorProps> {
-  state = {
+type InputColorState = {
+  pickerOpened: boolean
+  pickerPosition?: { end: number, top: number }
+};
+
+export class InputColor extends React.Component<InputColorProps, InputColorState> {
+  state: InputColorState = {
     pickerOpened: false
   };
   colorInput: HTMLInputElement | null = null;
+  pickerPanel = React.createRef<HTMLDivElement>();
 
   constructor (props: InputColorProps) {
     super(props);
@@ -35,27 +43,53 @@ export default class InputColor extends React.Component<InputColorProps> {
     this.props.onChange(v);
   }
 
-  //TODO: I much rather would do this with absolute positioning
-  //but I am too stupid to get it to work together with fixed position
-  //and scrollbars so I have to fallback to JavaScript
-  calcPickerOffset = () => {
-    const elem = this.colorInput;
-    if(elem) {
-      const pos = elem.getBoundingClientRect();
-      return {
-        top: pos.top,
-        left: pos.left + 196,
-      };
+  componentDidUpdate(_previousProps: InputColorProps, previousState: InputColorState) {
+    if (previousState.pickerOpened === this.state.pickerOpened) return;
+
+    if (this.state.pickerOpened) {
+      this.positionPicker();
+      window.addEventListener("resize", this.positionPicker);
+      window.addEventListener("scroll", this.positionPicker, true);
     } else {
-      return {
-        top: 160,
-        left: 555,
-      };
+      this.removePositionListeners();
+    }
+  }
+
+  componentWillUnmount() {
+    this.removePositionListeners();
+  }
+
+  removePositionListeners() {
+    window.removeEventListener("resize", this.positionPicker);
+    window.removeEventListener("scroll", this.positionPicker, true);
+  }
+
+  positionPicker = () => {
+    const input = this.colorInput;
+    const panel = this.pickerPanel.current;
+    if (!input || !panel) return;
+
+    const anchor = input.getBoundingClientRect();
+    const { width, height } = panel.getBoundingClientRect();
+    const viewport = document.documentElement;
+    const isRtl = getComputedStyle(panel).direction === "rtl";
+    // Measured from the inline-end edge, so the same placement works in LTR and RTL
+    const anchorEnd = isRtl ? anchor.left : viewport.clientWidth - anchor.right;
+    const maxEnd = viewport.clientWidth - width - viewportMargin;
+    const maxTop = viewport.clientHeight - height - viewportMargin;
+    const preferredEnd = anchorEnd - width - viewportMargin;
+    const alternativeEnd = anchorEnd + anchor.width + viewportMargin;
+    const fitsBetterAtStart = preferredEnd < viewportMargin && alternativeEnd <= maxEnd;
+    const end = Math.max(viewportMargin, Math.min(maxEnd, fitsBetterAtStart ? alternativeEnd : preferredEnd));
+    const top = Math.max(viewportMargin, Math.min(maxTop, anchor.top));
+
+    if (this.state.pickerPosition?.end !== end || this.state.pickerPosition?.top !== top) {
+      this.setState({ pickerPosition: { end, top } });
     }
   };
 
   togglePicker = () => {
-    this.setState({ pickerOpened: !this.state.pickerOpened });
+    this.setState(({ pickerOpened }) => ({ pickerOpened: !pickerOpened, pickerPosition: undefined }));
   };
 
   get color() {
@@ -74,7 +108,7 @@ export default class InputColor extends React.Component<InputColorProps> {
   }
 
   render() {
-    const offset = this.calcPickerOffset();
+    const position = this.state.pickerPosition;
     const currentColor = this.color.object();
     const currentChromeColor = {
       r: currentColor.r,
@@ -89,13 +123,26 @@ export default class InputColor extends React.Component<InputColorProps> {
       style={{
         position: "fixed",
         zIndex: 1,
-        left: offset.left,
-        top: offset.top,
+        insetInlineEnd: position?.end,
+        top: position?.top,
+        visibility: position ? "visible" : "hidden",
       }}>
-      <ChromePicker
-        color={currentChromeColor}
-        onChange={c => this.onChangeNoCheck(formatColor(c))}
-      />
+      <div
+        ref={this.pickerPanel}
+        className="maputnik-color-picker-panel"
+        style={{
+          width: "225px",
+          maxWidth: `calc(100vw - ${viewportMargin * 2}px)`,
+          maxHeight: `calc(100vh - ${viewportMargin * 2}px)`,
+          overflow: "auto",
+        }}
+      >
+        <ChromePicker
+          styles={{ default: { picker: { width: "100%" } } }}
+          color={currentChromeColor}
+          onChange={c => this.onChangeNoCheck(formatColor(c))}
+        />
+      </div>
       <div
         className="maputnik-color-picker-offset"
         onClick={this.togglePicker}
@@ -116,7 +163,7 @@ export default class InputColor extends React.Component<InputColorProps> {
 
     return <div className="maputnik-color-wrapper">
       {this.state.pickerOpened && picker}
-      <div className="maputnik-color-swatch" style={swatchStyle}></div>
+      <div className="maputnik-color-swatch" style={swatchStyle} onClick={this.togglePicker} aria-hidden="true"></div>
       <input
         aria-label={this.props["aria-label"]}
         spellCheck="false"

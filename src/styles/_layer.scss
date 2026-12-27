@@ -44,6 +44,7 @@
 
   &-item-handle {
     flex: 1;
+    min-width: 0;
     display: flex;
     cursor: grab;
     align-items: center;
@@ -74,7 +75,6 @@
     line-height: 1.3;
     max-height: 50px;
     opacity: 1;
-    -webkit-transition: opacity 600ms, visibility 600ms;
     transition: opacity 600ms, visibility 600ms;
 
     &:focus-within {
@@ -153,7 +153,10 @@
 
   &-item-id {
     all: inherit;
-    width: 115px;
+    // The ellipsis needs a block box, and `all: inherit` copies the handle's flex.
+    display: block;
+    flex: 1;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -296,13 +299,8 @@
     z-index: 9999;
     background: vars.$color-black;
     border: solid 1px vars.$color-midgray;
-    right: 0;
+    inset-inline-end: 0;
     min-width: 120px;
-  }
-
-  [dir="rtl"] &__menu {
-    left: 0;
-    right: auto;
   }
 
   &__button__svg {
@@ -312,6 +310,16 @@
 
   &__menu__item {
     padding: 4px;
+    cursor: pointer;
+
+    &--highlighted {
+      background: vars.$color-midgray;
+    }
+
+    &[aria-disabled="true"] {
+      cursor: default;
+      opacity: 0.5;
+    }
   }
 }
 

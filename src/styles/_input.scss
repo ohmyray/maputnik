@@ -68,6 +68,7 @@
   width: 14px;
   flex-shrink: 0;
   flex-grow: 0;
+  cursor: pointer;
 }
 
 // ARRAY
@@ -95,14 +96,27 @@
     display: inline-block;
     float: right;
   }
+
+  .maputnik-variable-anchor-offset {
+    display: flex;
+    gap: vars.$margin-2;
+
+    > * {
+      flex: 1;
+      min-width: 0;
+    }
+
+    > :first-child {
+      flex: 2;
+    }
+  }
 }
 
 // SELECT
 .maputnik-select {
   @extend .maputnik-input !optional; /* stylelint-disable-line */
 
-  -moz-appearance: none;
-  -webkit-appearance: none;
+  appearance: none;
   background: vars.$color-gray url("#{vars.$icon-down-arrow}") right center no-repeat;
   color: vars.$color-white;
   background-position: calc(100% - 2px) center;
@@ -218,6 +232,36 @@
   &-menu-item-selected {
     background: vars.$color-midgray;
   }
+}
+
+.maputnik-sprite-autocomplete {
+  position: relative;
+
+  .maputnik-autocomplete-menu {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+.maputnik-sprite-option {
+  display: flex;
+  align-items: center;
+  gap: vars.$margin-2;
+}
+
+.maputnik-sprite-preview {
+  flex: 0 0 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-conic-gradient(vars.$color-white 0% 25%, vars.$color-lowgray 0% 50%) 0 0 / 8px 8px;
+}
+
+.maputnik-sprite-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 // FONT

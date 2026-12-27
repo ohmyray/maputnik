@@ -1,14 +1,14 @@
-import React, { type FormEvent } from "react";
-import {MdFileUpload} from "react-icons/md";
-import {MdAddCircleOutline} from "react-icons/md";
+import React, { type DragEvent, type FormEvent } from "react";
+import { MdFileUpload } from "react-icons/md";
+import { MdAddCircleOutline } from "react-icons/md";
 import { Trans, type WithTranslation, withTranslation } from "react-i18next";
 
-import ModalLoading from "./ModalLoading";
-import Modal from "./Modal";
-import InputButton from "../InputButton";
-import InputUrl from "../InputUrl";
+import { ModalLoading } from "./ModalLoading";
+import { Modal } from "./Modal";
+import { InputButton } from "../InputButton";
+import { InputUrl } from "../InputUrl";
 
-import style from "../../libs/style";
+import { ensureStyleValidity } from "../../libs/style";
 import publicStyles from "../../config/styles.json";
 
 type PublicStyleProps = {
@@ -51,16 +51,20 @@ type ModalOpenInternalProps = {
 
 type ModalOpenState = {
   styleUrl: string
+  isDragOver: boolean
   error?: string | null
   activeRequest?: any
   activeRequestUrl?: string | null
 };
 
 class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpenState> {
+  private fileInputRef = React.createRef<HTMLInputElement>();
+
   constructor(props: ModalOpenInternalProps) {
     super(props);
     this.state = {
-      styleUrl: ""
+      styleUrl: "",
+      isDragOver: false,
     };
   }
 
@@ -72,9 +76,9 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
 
   onCancelActiveRequest(e: Event) {
     // Else the click propagates to the underlying modal
-    if(e) e.stopPropagation();
+    if (e) e.stopPropagation();
 
-    if(this.state.activeRequest) {
+    if (this.state.activeRequest) {
       this.state.activeRequest.abort();
       this.setState({
         activeRequest: null,
@@ -92,11 +96,11 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
       mode: "cors",
       credentials: "same-origin"
     })
-      .then(function(response) {
+      .then(function (response) {
         return response.json();
       })
       .then((body) => {
-        if(canceled) {
+        if (canceled) {
           return;
         }
 
@@ -105,10 +109,10 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
           activeRequestUrl: null
         });
 
-        const mapStyle = style.ensureStyleValidity(body);
+        const mapStyle = ensureStyleValidity(body);
         console.log("Loaded style ", mapStyle.id);
         this.props.onStyleOpen(mapStyle);
-        this.onOpenToggle();
+        this.onOpenToggle(styleUrl);
       })
       .catch((err) => {
         this.setState({
@@ -122,7 +126,7 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
 
     this.setState({
       activeRequest: {
-        abort: function() {
+        abort: function () {
           canceled = true;
         }
       },
@@ -161,7 +165,7 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
       });
       return;
     }
-    mapStyle = style.ensureStyleValidity(mapStyle);
+    mapStyle = ensureStyleValidity(mapStyle);
 
     this.props.onStyleOpen(mapStyle, fileHandle);
     this.onOpenToggle();
@@ -183,26 +187,59 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
       try {
         mapStyle = JSON.parse(e.target?.result as string);
       }
-      catch(err) {
+      catch (err) {
         this.setState({
           error: (err as Error).toString()
         });
         return;
       }
-      mapStyle = style.ensureStyleValidity(mapStyle);
+      mapStyle = ensureStyleValidity(mapStyle);
       this.props.onStyleOpen(mapStyle);
       this.onOpenToggle();
     };
     reader.onerror = e => console.log(e.target);
   };
 
-  onOpenToggle() {
+  onOpenToggle(styleUrl = "") {
     this.setState({
-      styleUrl: ""
+      styleUrl,
+      isDragOver: false,
     });
     this.clearError();
     this.props.onOpenToggle();
   }
+
+  onBrowseClick = async () => {
+    if (typeof window.showOpenFilePicker === "function") {
+      await this.onOpenFile();
+      return;
+    }
+
+    this.fileInputRef.current?.click();
+  };
+
+  onFileDragOver = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!this.state.isDragOver) {
+      this.setState({ isDragOver: true });
+    }
+  };
+
+  onFileDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    this.setState({ isDragOver: false });
+  };
+
+  onFileDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    this.setState({ isDragOver: false });
+    this.onFileChanged(e.dataTransfer.files);
+  };
 
   onChangeUrl = (url: string) => {
     this.setState({
@@ -223,7 +260,7 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
     });
 
     let errorElement;
-    if(this.state.error) {
+    if (this.state.error) {
       errorElement = (
         <div className="maputnik-modal-error">
           {this.state.error}
@@ -237,26 +274,42 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
         <Modal
           data-wd-key="modal:open"
           isOpen={this.props.isOpen}
-          onOpenToggle={() => this.onOpenToggle()}
+          onOpenToggle={() => this.onOpenToggle(this.state.styleUrl)}
           title={t("Open Style")}
         >
           {errorElement}
           <section className="maputnik-modal-section">
             <h1>{t("Open local Style")}</h1>
             <p>{t("Open a local JSON style from your computer.")}</p>
-            <div>
-              {typeof window.showOpenFilePicker === "function" ? (
-                <InputButton
-                  data-wd-key="modal:open.file.button"
-                  className="maputnik-big-button"
-                  onClick={this.onOpenFile}><MdFileUpload/> {t("Open Style")}
-                </InputButton>
-              ) : (
-                <label>
-                  <a className="maputnik-button maputnik-upload-button" aria-label={t("Open Style")}><MdFileUpload /> {t("Open Style")}</a>
-                  <input data-wd-key="modal:open.file.input" type="file" style={{ display: "none" }} onChange={(e) => this.onFileChanged(e.target.files)} />
-                </label>
-              )}
+            <div
+              data-wd-key="modal:open.dropzone"
+              className={`maputnik-upload-dropzone${this.state.isDragOver ? " maputnik-upload-dropzone--active" : ""}`}
+              role="button"
+              tabIndex={0}
+              onDragOver={this.onFileDragOver}
+              onDragLeave={this.onFileDragLeave}
+              onDrop={this.onFileDrop}
+              onClick={() => void this.onBrowseClick()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  void this.onBrowseClick();
+                }
+              }}
+            >
+              <div className="maputnik-upload-dropzone-content">
+                <MdFileUpload className="maputnik-upload-dropzone-icon" aria-hidden="true" />
+                <p className="maputnik-upload-dropzone-text">
+                  {t("Drag and drop a style JSON file here or click to browse")}
+                </p>
+              </div>
+              <input
+                ref={this.fileInputRef}
+                data-wd-key="modal:open.file.input"
+                type="file"
+                style={{ display: "none" }}
+                onChange={(e) => this.onFileChanged(e.target.files)}
+              />
             </div>
           </section>
 
@@ -304,12 +357,11 @@ class ModalOpenInternal extends React.Component<ModalOpenInternalProps, ModalOpe
           isOpen={!!this.state.activeRequest}
           title={t("Loading style")}
           onCancel={(e: Event) => this.onCancelActiveRequest(e)}
-          message={t("Loading: {{requestUrl}}", { requestUrl: this.state.activeRequestUrl })}
+          message={t("Loading") + ": " + this.state.activeRequestUrl}
         />
       </div>
     );
   }
 }
 
-const ModalOpen = withTranslation()(ModalOpenInternal);
-export default ModalOpen;
+export const ModalOpen = withTranslation()(ModalOpenInternal);

@@ -3,14 +3,15 @@ import {latest} from "@maplibre/maplibre-gl-style-spec";
 import { type WithTranslation, withTranslation } from "react-i18next";
 import { type TFunction } from "i18next";
 
-import Block from "../Block";
-import FieldUrl from "../FieldUrl";
-import FieldNumber from "../FieldNumber";
-import FieldSelect from "../FieldSelect";
-import FieldDynamicArray from "../FieldDynamicArray";
-import FieldArray from "../FieldArray";
-import FieldJson from "../FieldJson";
-import FieldCheckbox from "../FieldCheckbox";
+import { Block } from "../Block";
+import { FieldUrl } from "../FieldUrl";
+import { FieldNumber } from "../FieldNumber";
+import { FieldSelect } from "../FieldSelect";
+import { FieldDynamicArray } from "../FieldDynamicArray";
+import { FieldArray } from "../FieldArray";
+import { FieldJson } from "../FieldJson";
+import { FieldCheckbox } from "../FieldCheckbox";
+import { SourceFeatureIdFields } from "./SourceFeatureIdFields";
 
 
 export type EditorMode = "video" | "image" | "tilejson_vector" | "tile_raster" | "tilejson_raster" | "tilexyz_raster-dem" | "tilejson_raster-dem" | "pmtiles_vector" | "tile_vector" | "geojson_url" | "geojson_json" | null;
@@ -286,6 +287,8 @@ class GeoJSONSourceFieldJsonEditor extends React.Component<GeoJSONSourceFieldJso
 type PMTilesSourceEditorProps = {
   source: {
     url: string
+    minzoom?: number
+    maxzoom?: number
   }
   onChange(...args: unknown[]): unknown
   children?: React.ReactNode
@@ -305,6 +308,26 @@ class PMTilesSourceEditor extends React.Component<PMTilesSourceEditorProps> {
           url: url.startsWith("pmtiles://") ? url : `pmtiles://${url}`
         })}
       />
+      <FieldNumber
+        label={t("Min Zoom")}
+        fieldSpec={latest.source_vector.minzoom}
+        value={this.props.source.minzoom}
+        data-wd-key="modal:sources.add.minzoom"
+        onChange={minzoom => this.props.onChange({
+          ...this.props.source,
+          minzoom
+        })}
+      />
+      <FieldNumber
+        label={t("Max Zoom")}
+        fieldSpec={latest.source_vector.maxzoom}
+        value={this.props.source.maxzoom}
+        data-wd-key="modal:sources.add.maxzoom"
+        onChange={maxzoom => this.props.onChange({
+          ...this.props.source,
+          maxzoom
+        })}
+      />
       {this.props.children}
     </div>;
   }
@@ -317,7 +340,7 @@ type ModalSourcesTypeEditorInternalProps = {
 } & WithTranslation;
 
 class ModalSourcesTypeEditorInternal extends React.Component<ModalSourcesTypeEditorInternalProps> {
-  render() {
+  renderEditor() {
     const t = this.props.t;
     const commonProps = {
       source: this.props.source,
@@ -373,7 +396,24 @@ class ModalSourcesTypeEditorInternal extends React.Component<ModalSourcesTypeEdi
       default: return null;
     }
   }
+
+  render() {
+    const { source, onChange } = this.props;
+    return <>
+      {this.renderEditor()}
+      {source.type === "geojson" &&
+        <FieldCheckbox
+          label={this.props.t("Line metrics")}
+          value={source.lineMetrics}
+          onChange={lineMetrics => onChange({
+            ...source,
+            lineMetrics,
+          })}
+        />}
+      {(source.type === "geojson" || source.type === "vector") &&
+        <SourceFeatureIdFields source={source} onChange={onChange} />}
+    </>;
+  }
 }
 
-const ModalSourcesTypeEditor = withTranslation()(ModalSourcesTypeEditorInternal);
-export default ModalSourcesTypeEditor;
+export const ModalSourcesTypeEditor = withTranslation()(ModalSourcesTypeEditorInternal);

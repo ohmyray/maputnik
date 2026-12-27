@@ -5,24 +5,32 @@ import { type LayerSpecification } from "maplibre-gl";
 export function changeType(layer: LayerSpecification, newType: string): LayerSpecification {
   const changedPaintProps: LayerSpecification["paint"] = { ...layer.paint };
   Object.keys(changedPaintProps).forEach(propertyName => {
-    if(!(propertyName in latest["paint_" + newType])) {
+    if(!(propertyName in ((latest["paint_" + newType as keyof typeof latest]) as string[]))) {
       delete changedPaintProps[propertyName as keyof LayerSpecification["paint"]];
     }
   });
 
   const changedLayoutProps: LayerSpecification["layout"] = { ...layer.layout };
   Object.keys(changedLayoutProps).forEach(propertyName => {
-    if(!(propertyName in latest["layout_" + newType])) {
+    if(!(propertyName in ((latest["layout_" + newType as keyof typeof latest]) as string[]))) {
       delete changedLayoutProps[propertyName as keyof LayerSpecification["layout"]];
     }
   });
 
-  return {
+  const changedLayer = {
     ...layer,
     paint: changedPaintProps,
     layout: changedLayoutProps,
     type: newType
-  } as LayerSpecification;
+  } as Record<string, unknown>;
+
+  if (newType === "background") {
+    delete changedLayer.source;
+    delete changedLayer["source-layer"];
+    delete changedLayer.filter;
+  }
+
+  return changedLayer as unknown as LayerSpecification;
 }
 
 /** A {@property} in either the paint our layout {@group} has changed

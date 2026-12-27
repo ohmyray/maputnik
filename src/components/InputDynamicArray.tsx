@@ -3,19 +3,20 @@ import capitalize from "lodash.capitalize";
 import {MdDelete} from "react-icons/md";
 import { type WithTranslation, withTranslation } from "react-i18next";
 
-import InputString from "./InputString";
-import InputNumber from "./InputNumber";
-import InputButton from "./InputButton";
-import FieldDocLabel from "./FieldDocLabel";
-import InputEnum from "./InputEnum";
-import InputUrl from "./InputUrl";
-import InputColor from "./InputColor";
+import { InputString } from "./InputString";
+import { InputNumber } from "./InputNumber";
+import { InputButton } from "./InputButton";
+import { FieldDocLabel } from "./FieldDocLabel";
+import { InputEnum } from "./InputEnum";
+import { InputUrl } from "./InputUrl";
+import { InputColor } from "./InputColor";
 
 
 export type InputDynamicArrayProps = {
   value?: (string | number | undefined)[]
   type?: "url" | "number" | "enum" | "string" | "color"
   default?: (string | number | undefined)[]
+  maxLength?: number
   onChange?(values: (string | number | undefined)[] | undefined): unknown
   style?: object
   fieldSpec?: {
@@ -130,25 +131,25 @@ class InputDynamicArrayInternal extends React.Component<InputDynamicArrayInterna
     return (
       <div className="maputnik-array">
         {inputs}
-        <InputButton
-          className="maputnik-array-add-value"
-          onClick={this.addValue}
-        >
-          {t("Add value")}
-        </InputButton>
+        {(this.props.maxLength === undefined || this.values.length < this.props.maxLength) &&
+          <InputButton
+            className="maputnik-array-add-value"
+            onClick={this.addValue}
+          >
+            {t("Add value")}
+          </InputButton>
+        }
       </div>
     );
   }
 }
 
-const InputDynamicArray = withTranslation()(InputDynamicArrayInternal);
-export default InputDynamicArray;
-
+export const InputDynamicArray = withTranslation()(InputDynamicArrayInternal);
 type DeleteValueInputButtonProps = {
   onClick?(...args: unknown[]): unknown
 } & WithTranslation;
 
-class DeleteValueInputButton extends React.Component<DeleteValueInputButtonProps> {
+export class DeleteValueInputButton extends React.Component<DeleteValueInputButtonProps> {
   render() {
     const t = this.props.t;
     return <InputButton

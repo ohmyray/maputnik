@@ -3,13 +3,13 @@ import { withTranslation, type WithTranslation } from "react-i18next";
 import { MdDelete } from "react-icons/md";
 import latest from "@maplibre/maplibre-gl-style-spec/dist/latest.json";
 
-import Modal from "./Modal";
-import FieldString from "../FieldString";
-import InputButton from "../InputButton";
+import { Modal } from "./Modal";
+import { FieldString } from "../FieldString";
+import { InputButton } from "../InputButton";
 import { PiListPlusBold } from "react-icons/pi";
 import { type StyleSpecificationWithId } from "../../libs/definitions";
 import { type SchemaSpecification } from "maplibre-gl";
-import Doc from "../Doc";
+import { Doc } from "../Doc";
 
 type ModalGlobalStateInternalProps = {
   mapStyle: StyleSpecificationWithId;
@@ -21,6 +21,25 @@ type ModalGlobalStateInternalProps = {
 type GlobalStateVariable = {
   key: string;
   value: any;
+};
+
+const formatValue = (value: any): string => {
+  if (typeof value === "string") {
+    try {
+      JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  return JSON.stringify(value);
+};
+
+const parseValue = (text: string): any => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 };
 
 const ModalGlobalStateInternal: React.FC<ModalGlobalStateInternalProps> = (props) => {
@@ -77,7 +96,7 @@ const ModalGlobalStateInternal: React.FC<ModalGlobalStateInternalProps> = (props
   const onChangeVariableValue = (index: number, newValue: string) => {
     const variables = getGlobalStateVariables();
 
-    variables[index].value = newValue || "";
+    variables[index].value = parseValue(newValue || "");
     setGlobalStateVariables(variables);
   };
 
@@ -96,7 +115,7 @@ const ModalGlobalStateInternal: React.FC<ModalGlobalStateInternalProps> = (props
       <td>
         <FieldString
           label={props.t("Value")}
-          value={variable.value}
+          value={formatValue(variable.value)}
           onChange={(value) => onChangeVariableValue(index, value || "")}
           data-wd-key={"global-state-variable-value:" + index}
         />
@@ -151,5 +170,4 @@ const ModalGlobalStateInternal: React.FC<ModalGlobalStateInternalProps> = (props
   );
 };
 
-const ModalGlobalState = withTranslation()(ModalGlobalStateInternal);
-export default ModalGlobalState;
+export const ModalGlobalState = withTranslation()(ModalGlobalStateInternal);

@@ -1,14 +1,15 @@
 import React, { type ReactElement } from "react";
 
-import InputColor, { type InputColorProps } from "./InputColor";
-import InputNumber, { type InputNumberProps } from "./InputNumber";
-import InputCheckbox, { type InputCheckboxProps } from "./InputCheckbox";
-import InputString, { type InputStringProps } from "./InputString";
-import InputArray, { type InputArrayProps } from "./InputArray";
-import InputDynamicArray, { type InputDynamicArrayProps } from "./InputDynamicArray";
-import InputFont, { type InputFontProps } from "./InputFont";
-import InputAutocomplete, { type InputAutocompleteProps } from "./InputAutocomplete";
-import InputEnum, { type InputEnumProps } from "./InputEnum";
+import { InputColor, type InputColorProps } from "./InputColor";
+import { InputNumber, type InputNumberProps } from "./InputNumber";
+import { InputCheckbox, type InputCheckboxProps } from "./InputCheckbox";
+import { InputString, type InputStringProps } from "./InputString";
+import { InputArray, type InputArrayProps } from "./InputArray";
+import { InputDynamicArray, type InputDynamicArrayProps } from "./InputDynamicArray";
+import { InputFont, type InputFontProps } from "./InputFont";
+import { InputEnum, type InputEnumProps } from "./InputEnum";
+import { InputSprite } from "./InputSprite";
+import { InputVariableAnchorOffsetCollection, type InputVariableAnchorOffsetCollectionProps } from "./InputVariableAnchorOffsetCollection";
 import capitalize from "lodash.capitalize";
 
 const iconProperties = ["background-pattern", "fill-pattern", "line-pattern", "fill-extrusion-pattern", "icon-image"];
@@ -38,7 +39,7 @@ export type InputSpecProps = {
 /** Display any field from the Maplibre GL style spec and
  * choose the correct field component based on the @{fieldSpec}
  * to display @{value}. */
-export default class InputSpec extends React.Component<InputSpecProps> {
+export class InputSpec extends React.Component<InputSpecProps> {
 
   childNodes() {
     const commonProps = {
@@ -73,11 +74,7 @@ export default class InputSpec extends React.Component<InputSpecProps> {
       case "formatted":
       case "string":
         if (iconProperties.indexOf(this.props.fieldName!) >= 0) {
-          const options = this.props.fieldSpec.values || [];
-          return <InputAutocomplete
-            {...commonProps as Omit<InputAutocompleteProps, "options">}
-            options={options.map(f => [f, f])}
-          />;
+          return <InputSprite {...commonProps as React.ComponentProps<typeof InputSprite>} />;
         } else {
           return <InputString
             {...commonProps as InputStringProps}
@@ -114,12 +111,14 @@ export default class InputSpec extends React.Component<InputSpecProps> {
             />;
           }
         }
-      case "numberArray": return (
+      case "numberArray":
+      case "padding": return (
         <InputDynamicArray
           {...commonProps as InputDynamicArrayProps}
           fieldSpec={this.props.fieldSpec}
           type="number"
           value={(Array.isArray(this.props.value) ? this.props.value : [this.props.value]) as (string | number | undefined)[]}
+          maxLength={this.props.fieldSpec.type === "padding" ? 4 : undefined}
         />
       );
       case "colorArray": return (
@@ -130,12 +129,9 @@ export default class InputSpec extends React.Component<InputSpecProps> {
           value={(Array.isArray(this.props.value) ? this.props.value : [this.props.value]) as (string | number | undefined)[]}
         />
       );
-      case "padding": return (
-        <InputArray
-          {...commonProps as InputArrayProps}
-          type="number"
-          value={(Array.isArray(this.props.value) ? this.props.value : [this.props.value]) as (string | number | undefined)[]}
-          length={4}
+      case "variableAnchorOffsetCollection": return (
+        <InputVariableAnchorOffsetCollection
+          {...commonProps as InputVariableAnchorOffsetCollectionProps}
         />
       );
       default:
