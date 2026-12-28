@@ -2,6 +2,7 @@ import type { Context } from "cordis";
 import {
   downloadGlyphsMetadata,
   downloadSpriteMetadata,
+  getAccessToken,
 } from "@maputnik/core";
 
 export interface AssetCatalogConfig {
@@ -26,7 +27,11 @@ export function assetCatalogPlugin(ctx: Context, config: AssetCatalogConfig = {}
   };
 
   const refreshGlyphs = async (urlTemplate: unknown) => {
-    const key = typeof urlTemplate === "string" ? urlTemplate : "";
+    const key = typeof urlTemplate === "string" && urlTemplate
+      ? (getAccessToken("openmaptiles", ctx.style.style, { allowFallback: true })
+        ? urlTemplate.replace("{key}", getAccessToken("openmaptiles", ctx.style.style, { allowFallback: true })!)
+        : urlTemplate)
+      : "";
     if (key === glyphsKey) return;
     glyphsKey = key;
     const request = ++glyphsRequest;
@@ -44,6 +49,8 @@ export function assetCatalogPlugin(ctx: Context, config: AssetCatalogConfig = {}
     if (key === spriteKey) return;
     spriteKey = key;
     const request = ++spriteRequest;
+    // 与 React 版一致：样式变化后先清空目录，避免展示上一份样式的旧精灵
+    ctx.spec.setSpriteCatalog([]);
     const entries = await downloadSpriteMetadata(sprite, fetchImpl as typeof fetch, config.baseUri);
     if (request !== spriteRequest) return;
     ctx.spec.setSpriteCatalog(entries);

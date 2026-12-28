@@ -17,6 +17,7 @@ const { zoom, error: mapError, inspect } = useMapState(ctx);
 
 const container = ref<HTMLDivElement | null>(null);
 const errorCount = computed(() => state.errors.value.length);
+const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 
 type PopupState = {
   kind: "layer" | "feature";
@@ -200,6 +201,7 @@ function closeMapError() {
       <span class="mut-map-preview__title">地图预览</span>
       <span class="mut-map-preview__zoom">z {{ zoom.toFixed(1) }}</span>
       <span v-if="inspect" class="mut-map-preview__badge" data-wd-key="map-inspect-badge">检查器模式</span>
+      <span v-if="renderer === 'ol'" class="mut-map-preview__warn" data-wd-key="map-renderer-fallback">OpenLayers 渲染器暂未实现，仍使用 MapLibre 预览</span>
       <span v-if="errorCount > 0" class="mut-map-preview__warn">
         {{ errorCount }} 个校验错误 · 预览已忽略无效属性
       </span>

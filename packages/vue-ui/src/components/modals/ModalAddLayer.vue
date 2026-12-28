@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { getSourcesForLayerType } from "@maputnik/core";
+import { NON_SOURCE_LAYERS, getSourcesForLayerType } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
 import FieldBlock from "../FieldBlock.vue";
 import ModalShell from "./ModalShell.vue";
@@ -28,7 +28,7 @@ const layersForSource = computed<string[]>(() => {
   if (!source.value) return [];
   return catalog.value[source.value]?.layers ?? [];
 });
-const requiresSource = computed(() => type.value !== "background");
+const requiresSource = computed(() => type.value !== "background" && type.value !== "sky");
 
 watch(type, () => {
   error.value = "";
@@ -75,7 +75,7 @@ function add() {
   ctx.style.addLayer(type.value, {
     id: layerId,
     source: requiresSource.value ? source.value : undefined,
-    sourceLayer: requiresSource.value && sourceLayer.value ? sourceLayer.value : undefined,
+    sourceLayer: requiresSource.value && !NON_SOURCE_LAYERS.includes(type.value) && sourceLayer.value ? sourceLayer.value : undefined,
   });
   emit("close");
 }
@@ -98,7 +98,7 @@ function add() {
           <option v-for="item in availableSources" :key="item" :value="item">{{ item }}</option>
         </select>
       </FieldBlock>
-      <FieldBlock v-if="requiresSource && layersForSource.length" :label="t('Source Layer')">
+      <FieldBlock v-if="requiresSource && !NON_SOURCE_LAYERS.includes(type)" :label="t('Source Layer')">
         <select v-model="sourceLayer" class="mut-select" aria-label="Source Layer" data-wd-key="modal:add-layer.source-layer">
           <option value="">{{ t("No value") }}</option>
           <option v-for="item in layersForSource" :key="item" :value="item">{{ item }}</option>

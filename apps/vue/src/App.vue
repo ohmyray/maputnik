@@ -13,7 +13,7 @@ import {
   useCordis,
   useStyleState,
 } from "@maputnik/vue-ui";
-import type { MappedError, StyleSpecificationWithId } from "@maputnik/core";
+import { hashStyle, type MappedError, type StyleSpecificationWithId } from "@maputnik/core";
 import AppToolbar from "./components/AppToolbar.vue";
 import { useMapState } from "./composables/useMapState";
 import { filterNameForView, isMapViewMode, type MapViewMode, type ModalName } from "./map-view";
@@ -33,11 +33,13 @@ const rightPanels = computed(() => ctx.ui.panelsIn("right"));
 
 const errors = computed(() => state.errors.value);
 const visibleErrors = computed(() => errors.value.slice(0, 50));
+const infos = ref<string[]>(ctx.style.infos ? [...ctx.style.infos] : []);
 
 const MODAL_NAMES: ModalName[] = [
   "settings", "sources", "open", "export", "addLayer", "globalState", "shortcuts", "debug", "codeEditor",
 ];
-const activeModal = ref<ModalName | null>(null);
+const openModals = ref<ModalName[]>([]);
+const fileHandle = ref<FileSystemFileHandle | null>(null);
 const mapView = ref<MapViewMode>(readInitialView());
 const filterName = computed(() => filterNameForView(mapView.value));
 
@@ -47,28 +49,46 @@ function readInitialView(): MapViewMode {
   return view && isMapViewMode(view) ? view : "map";
 }
 
+function isModalOpen(modal: ModalName): boolean {
+  return openModals.value.includes(modal);
+}
+
 function toggleModal(modal: ModalName) {
-  activeModal.value = activeModal.value === modal ? null : modal;
+  if (isModalOpen(modal)) {
+    openModals.value = openModals.value.filter(name => name !== modal);
+  } else {
+    openModals.value = [...openModals.value, modal];
+  }
 }
 
-function closeModal() {
-  activeModal.value = null;
+function closeModal(modal?: ModalName) {
+  if (modal) {
+    openModals.value = openModals.value.filter(name => name !== modal);
+  } else {
+    openModals.value = [];
+  }
 }
 
-function openStyle(style: StyleSpecificationWithId) {
+function openStyle(style: StyleSpecificationWithId, handle?: FileSystemFileHandle | null) {
+  fileHandle.value = handle ?? null;
   ctx.style.load(style);
-  closeModal();
+  closeModal("open");
+}
+
+function setFileHandle(handle: FileSystemFileHandle | null) {
+  fileHandle.value = handle;
 }
 
 function syncUrl() {
   if (typeof location === "undefined" || typeof history === "undefined") return;
   try {
     const url = new URL(location.href);
-    if (activeModal.value) url.searchParams.set("modal", activeModal.value);
+    const open = MODAL_NAMES.filter(name => openModals.value.includes(name));
+    if (open.length > 0) url.searchParams.set("modal", open.join(","));
     else url.searchParams.delete("modal");
     if (mapView.value === "map") url.searchParams.delete("view");
     else url.searchParams.set("view", mapView.value);
-    url.searchParams.set("layer", String(state.selectedLayerIndex.value));
+    url.searchParams.set("layer", `${hashStyle(state.style.value)}~${state.selectedLayerIndex.value}`);
     history.replaceState(history.state, "Maputnik", url.href);
   } catch {
     // 非浏览器或受限环境忽略 URL 同步
@@ -79,32 +99,45 @@ function restoreFromUrl() {
   if (typeof location === "undefined") return;
   const params = new URLSearchParams(location.search);
   const modal = params.get("modal");
-  if (modal) {
-    const first = modal.split(",").find(name => (MODAL_NAMES as string[]).includes(name)) as ModalName | undefined;
-    if (first) activeModal.value = first;
+  if (modal && modal !== "") {
+    const names = modal.split(",").filter(name => (MODAL_NAMES as string[]).includes(name)) as ModalName[];
+    openModals.value = Array.from(new Set(names));
   }
   const layer = params.get("layer");
   if (layer) {
-    const raw = layer.includes("~") ? layer.split("~")[1] : layer;
-    const index = Number.parseInt(raw, 10);
-    if (Number.isFinite(index) && index >= 0 && index < state.layers.value.length) {
-      ctx.style.selectLayer(index);
+    const parts = layer.split("~");
+    if (parts.length === 2) {
+      const [hashVal, indexRaw] = parts;
+      const index = Number.parseInt(indexRaw, 10);
+      const hashMatches = hashVal === "-" || Number.parseInt(hashVal, 10) === hashStyle(state.style.value);
+      if (hashMatches && Number.isFinite(index) && index >= 0 && index < state.layers.value.length) {
+        ctx.style.selectLayer(index);
+      }
     }
   }
 }
+
+// 先根据地址栏恢复初始弹窗 / 选中图层，再启动 URL 同步（避免 immediate watch 覆盖入参）
+restoreFromUrl();
 
 watch(mapView, (view) => {
   ctx.map.setInspectMode(view === "inspect");
   syncUrl();
 }, { immediate: true });
-watch(activeModal, syncUrl);
+watch(openModals, syncUrl, { deep: true });
 watch(() => state.selectedLayerIndex.value, syncUrl);
+watch(() => state.style.value, syncUrl);
+watch(() => state.errors.value, () => {
+  if (errors.value.length > 0) infos.value = [];
+});
 
 function errorLabel(error: MappedError): string {
   if (error.parsed?.type === "layer") {
     const layer = state.layers.value[error.parsed.data.index];
     const id = layer ? layer.id : `#${error.parsed.data.index}`;
-    return `[${id}] ${error.parsed.data.message ?? error.message}`;
+    const message = error.parsed.data.message ?? error.message;
+    const switchText = state.selectedLayerIndex.value !== error.parsed.data.index ? " — switch to layer" : "";
+    return `Layer [${id}]: ${message}${switchText}`;
   }
   return error.message;
 }
@@ -142,12 +175,12 @@ function onKeydown(event: KeyboardEvent) {
 function onKeyup(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === "Escape") {
-    activeModal.value = null;
+    closeModal();
     if (event.target instanceof HTMLElement) event.target.blur();
     return;
   }
   const editing = isEditableTarget(document.activeElement) || isEditableTarget(event.target);
-  if (editing && activeModal.value !== "shortcuts") return;
+  if (editing && !isModalOpen("shortcuts")) return;
 
   switch (event.key) {
     case "?":
@@ -184,12 +217,16 @@ function onKeyup(event: KeyboardEvent) {
   }
 }
 
+const offInfos = ctx.on("style/infos", (messages) => {
+  infos.value = [...messages];
+});
+
 onMounted(() => {
-  restoreFromUrl();
   window.addEventListener("keydown", onKeydown);
   window.addEventListener("keyup", onKeyup);
 });
 onBeforeUnmount(() => {
+  offInfos();
   window.removeEventListener("keydown", onKeydown);
   window.removeEventListener("keyup", onKeyup);
 });
@@ -262,27 +299,40 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </template>
-      <span v-else class="mut-app__status-ok">✓ 样式校验通过，没有发现错误</span>
+      <ul v-if="infos.length > 0" class="mut-app__info-list" data-wd-key="message-panel-infos">
+        <li v-for="(info, idx) in infos" :key="idx">{{ info }}</li>
+      </ul>
+      <span v-if="errors.length === 0 && infos.length === 0" class="mut-app__status-ok">✓ 样式校验通过，没有发现错误</span>
     </footer>
 
-    <ModalOpen v-if="activeModal === 'open'" @close="closeModal" @open="openStyle" />
-    <ModalExport v-if="activeModal === 'export'" @close="closeModal" />
-    <ModalSources v-if="activeModal === 'sources'" @close="closeModal" />
-    <ModalSettings
-      v-if="activeModal === 'settings'"
-      :current-view="{ center, zoom, bearing, pitch }"
-      @close="closeModal"
+    <ModalOpen
+      v-if="isModalOpen('open')"
+      :file-handle="fileHandle"
+      @close="closeModal('open')"
+      @open="openStyle"
     />
-    <ModalAddLayer v-if="activeModal === 'addLayer'" @close="closeModal" />
-    <ModalGlobalState v-if="activeModal === 'globalState'" @close="closeModal" />
-    <ModalShortcuts v-if="activeModal === 'shortcuts'" @close="closeModal" />
+    <ModalExport
+      v-if="isModalOpen('export')"
+      :file-handle="fileHandle"
+      @close="closeModal('export')"
+      @set-file-handle="setFileHandle"
+    />
+    <ModalSources v-if="isModalOpen('sources')" @close="closeModal('sources')" />
+    <ModalSettings
+      v-if="isModalOpen('settings')"
+      :current-view="{ center, zoom, bearing, pitch }"
+      @close="closeModal('settings')"
+    />
+    <ModalAddLayer v-if="isModalOpen('addLayer')" @close="closeModal('addLayer')" />
+    <ModalGlobalState v-if="isModalOpen('globalState')" @close="closeModal('globalState')" />
+    <ModalShortcuts v-if="isModalOpen('shortcuts')" @close="closeModal('shortcuts')" />
     <ModalDebug
-      v-if="activeModal === 'debug'"
+      v-if="isModalOpen('debug')"
       :debug-options="debug"
       :view="{ center, zoom }"
-      @close="closeModal"
+      @close="closeModal('debug')"
       @update:debug="ctx.map.setDebugOptions($event)"
     />
-    <ModalCodeEditor v-if="activeModal === 'codeEditor'" @close="closeModal" />
+    <ModalCodeEditor v-if="isModalOpen('codeEditor')" @close="closeModal('codeEditor')" />
   </div>
 </template>

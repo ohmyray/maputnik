@@ -42,9 +42,9 @@ describe("PropertyGroup", () => {
     const wrapper = mountWithCordis(PropertyGroup, ctx, {
       props: { layer: fillLayer, groupFields: ["visibility"], errors: {} },
     });
-    const select = wrapper.find("select");
-    expect((select.element as HTMLSelectElement).value).toBe("visible");
-    await select.setValue("none");
+    const radio = wrapper.find("input[type='radio'][value='none']");
+    expect(radio.exists()).toBe(true);
+    await radio.setValue();
     expect(wrapper.emitted("change")![0]).toEqual(["layout", "visibility", "none"]);
   });
 

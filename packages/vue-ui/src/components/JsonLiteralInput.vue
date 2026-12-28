@@ -11,6 +11,7 @@ const props = defineProps<{
   modelValue: unknown;
   hasValue?: boolean;
   ariaLabel?: string;
+  dataWdKey?: string;
 }>();
 
 const emit = defineEmits<{
@@ -64,6 +65,7 @@ function commit() {
       type="text"
       class="mut-input mut-input--mono"
       :aria-label="ariaLabel"
+      :data-wd-key="dataWdKey"
       :placeholder="t('No value')"
       spellcheck="false"
       @focus="onFocus"

@@ -29,6 +29,8 @@ import {
   setStyleProperty as setStylePropertyInStyle,
   setStyleSectionProperty as setStyleSectionPropertyInStyle,
   toggleLayerVisibility as toggleVisibility,
+  undoMessages,
+  redoMessages,
   validateStyle,
 } from "@maputnik/core";
 import type {
@@ -60,6 +62,7 @@ export class StyleService extends Service<StyleServiceConfig> {
   style: StyleSpecificationWithId;
   dirtyStyle: StyleSpecificationWithId | undefined = undefined;
   errors: MappedError[] = [];
+  infos: string[] = [];
   selectedLayerIndex = -1;
 
   private revisions: RevisionStore;
@@ -221,17 +224,28 @@ export class StyleService extends Service<StyleServiceConfig> {
     });
   }
 
+  private setInfos(messages: string[]): void {
+    this.infos = messages;
+    this.ctx.emit("style/infos", messages);
+  }
+
   undo(): boolean {
     if (!this.revisions.canUndo) return false;
+    const before = this.style;
     const target = this.revisions.undo();
+    const messages = undoMessages(before, target);
     this.applyStyle(target, { addRevision: false });
+    this.setInfos(messages);
     return true;
   }
 
   redo(): boolean {
     if (!this.revisions.canRedo) return false;
+    const before = this.style;
     const target = this.revisions.redo();
+    const messages = redoMessages(before, target);
     this.applyStyle(target, { addRevision: false });
+    this.setInfos(messages);
     return true;
   }
 

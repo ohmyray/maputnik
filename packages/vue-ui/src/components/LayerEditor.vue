@@ -8,6 +8,7 @@ import {
   getLayerEditorGroups,
   getLayerPropertyNames,
   getLayerTypes,
+  styleSpec,
 } from "@maputnik/core";
 import type { StyleLayer } from "@maputnik/core";
 import { useCordis } from "../context";
@@ -16,6 +17,7 @@ import FilterEditor from "./FilterEditor.vue";
 import FieldBlock from "./FieldBlock.vue";
 import JsonCodeEditor from "./JsonCodeEditor.vue";
 import PropertyGroup from "./PropertyGroup.vue";
+import AutocompleteInput from "./AutocompleteInput.vue";
 import { t } from "../i18n";
 
 /**
@@ -33,6 +35,8 @@ const index = computed(() => state.selectedLayerIndex.value);
 const layerErrors = computed(() => collectLayerErrors(state.errors.value, index.value));
 
 const layerTypes = getLayerTypes();
+const minZoomSpec = styleSpec.layer?.minzoom ?? {};
+const maxZoomSpec = styleSpec.layer?.maxzoom ?? {};
 const sourceIds = computed(() => Object.keys(state.sources.value));
 const layerHidden = computed(() => (layer.value as any)?.layout?.visibility === "none");
 
@@ -131,14 +135,16 @@ function onTypeChange(event: Event) {
   ctx.style.changeLayerType(index.value, (event.target as HTMLSelectElement).value);
 }
 
-function onSourceChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
-  ctx.style.changeLayerProperty(index.value, null, "source", value === "" ? undefined : value);
+function formatLayerType(type: string): string {
+  return type.replace(/-/g, " ").replace(/\b\w/g, char => char.toUpperCase());
 }
 
-function onSourceLayerChange(event: Event) {
-  const value = (event.target as HTMLInputElement | HTMLSelectElement).value;
-  ctx.style.changeLayerProperty(index.value, null, "source-layer", value === "" ? undefined : value);
+function onSourceChange(value: string | undefined) {
+  ctx.style.changeLayerProperty(index.value, null, "source", value);
+}
+
+function onSourceLayerChange(value: string | undefined) {
+  ctx.style.changeLayerProperty(index.value, null, "source-layer", value);
 }
 
 function onMinzoomChange(event: Event) {
@@ -152,7 +158,7 @@ function onMaxzoomChange(event: Event) {
 }
 
 function onCommentChange(event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+  const value = (event.target as HTMLTextAreaElement).value;
   ctx.style.changeLayerProperty(index.value, "metadata", "maputnik:comment", value === "" ? undefined : value);
 }
 
@@ -226,7 +232,7 @@ function onLayerJsonChange(value: unknown) {
         <div v-show="isOpen(group.id)" class="mut-group__body">
           <!-- 图层基础信息 -->
           <template v-if="group.type === 'layer'">
-            <FieldBlock :label="t('ID')" :field-spec="{}" :error="layerErrors['id']?.message">
+            <FieldBlock :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message">
               <input
                 class="mut-input mut-input--mono"
                 type="text"
@@ -237,7 +243,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock :label="t('Type')" :field-spec="{}">
+            <FieldBlock :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message">
               <select
                 class="mut-select"
                 :value="layer.type"
@@ -245,83 +251,108 @@ function onLayerJsonChange(value: unknown) {
                 data-wd-key="layer-type"
                 @change="onTypeChange"
               >
-                <option v-for="type in layerTypes" :key="type" :value="type">{{ type }}</option>
+                <option v-for="type in layerTypes" :key="type" :value="type">{{ formatLayerType(type) }}</option>
               </select>
             </FieldBlock>
 
-            <template v-if="!NON_SOURCE_LAYERS.includes(layer.type)">
-              <FieldBlock :label="t('Source')" :field-spec="{}" :error="layerErrors['source']?.message">
-                <select
-                  class="mut-select"
-                  :value="(layer as any).source ?? ''"
-                  :aria-label="t('Source')"
-                  data-wd-key="layer-source"
-                  @change="onSourceChange"
-                >
-                  <option value="">{{ t("No value") }}</option>
-                  <option v-for="sourceId in sourceIds" :key="sourceId" :value="sourceId">{{ sourceId }}</option>
-                </select>
-              </FieldBlock>
+            <FieldBlock
+              v-if="layer.type !== 'background'"
+              :label="t('Source')"
+              :field-spec="styleSpec.layer?.source ?? {}"
+              :error="layerErrors['source']?.message"
+            >
+              <AutocompleteInput
+                :model-value="(layer as any).source"
+                :options="sourceIds"
+                :aria-label="t('Source')"
+                data-wd-key="layer-source"
+                @update:model-value="onSourceChange"
+              />
+            </FieldBlock>
 
-              <FieldBlock :label="t('Source layer')" :field-spec="{}" :error="layerErrors['source-layer']?.message">
-                <select
-                  v-if="sourceLayerIds.length"
-                  class="mut-select"
-                  :value="(layer as any)['source-layer'] ?? ''"
-                  :aria-label="t('Source layer')"
-                  data-wd-key="layer-source-layer"
-                  @change="onSourceLayerChange"
-                >
-                  <option value="">{{ t("No value") }}</option>
-                  <option v-for="layerId in sourceLayerIds" :key="layerId" :value="layerId">{{ layerId }}</option>
-                </select>
+            <FieldBlock
+              v-if="!NON_SOURCE_LAYERS.includes(layer.type)"
+              :label="t('Source Layer')"
+              :field-spec="styleSpec.layer?.['source-layer'] ?? {}"
+              :error="layerErrors['source-layer']?.message"
+            >
+              <AutocompleteInput
+                :model-value="(layer as any)['source-layer']"
+                :options="sourceLayerIds"
+                :aria-label="t('Source Layer')"
+                data-wd-key="layer-source-layer"
+                @update:model-value="onSourceLayerChange"
+              />
+            </FieldBlock>
+
+            <FieldBlock :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message">
+              <div class="mut-number-container">
                 <input
-                  v-else
-                  class="mut-input mut-input--mono"
-                  type="text"
-                  :value="(layer as any)['source-layer'] ?? ''"
-                  :aria-label="t('Source layer')"
-                  data-wd-key="layer-source-layer"
-                  @change="onSourceLayerChange"
+                  class="mut-input-range"
+                  type="range"
+                  min="0"
+                  max="24"
+                  step="any"
+                  :value="(layer as any).minzoom ?? 0"
+                  :aria-label="`${t('Min Zoom')} range`"
+                  data-wd-key="layer-minzoom-range"
+                  @input="onMinzoomChange"
                 />
-              </FieldBlock>
-            </template>
-
-            <FieldBlock :label="t('Min zoom')" :field-spec="{}" :error="layerErrors['minzoom']?.message">
-              <input
-                class="mut-input mut-input--number"
-                type="number"
-                min="0"
-                max="24"
-                :value="(layer as any).minzoom ?? ''"
-                :aria-label="t('Min zoom')"
-                data-wd-key="layer-minzoom"
-                @change="onMinzoomChange"
-              />
+                <input
+                  class="mut-input mut-input--number"
+                  type="number"
+                  min="0"
+                  max="24"
+                  :value="(layer as any).minzoom ?? ''"
+                  :placeholder="String(minZoomSpec.default ?? 0)"
+                  :aria-label="t('Min Zoom')"
+                  data-wd-key="layer-minzoom"
+                  @change="onMinzoomChange"
+                />
+              </div>
             </FieldBlock>
 
-            <FieldBlock :label="t('Max zoom')" :field-spec="{}" :error="layerErrors['maxzoom']?.message">
-              <input
-                class="mut-input mut-input--number"
-                type="number"
-                min="0"
-                max="24"
-                :value="(layer as any).maxzoom ?? ''"
-                :aria-label="t('Max zoom')"
-                data-wd-key="layer-maxzoom"
-                @change="onMaxzoomChange"
-              />
+            <FieldBlock :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message">
+              <div class="mut-number-container">
+                <input
+                  class="mut-input-range"
+                  type="range"
+                  min="0"
+                  max="24"
+                  step="any"
+                  :value="(layer as any).maxzoom ?? 24"
+                  :aria-label="`${t('Max Zoom')} range`"
+                  data-wd-key="layer-maxzoom-range"
+                  @input="onMaxzoomChange"
+                />
+                <input
+                  class="mut-input mut-input--number"
+                  type="number"
+                  min="0"
+                  max="24"
+                  :value="(layer as any).maxzoom ?? ''"
+                  :placeholder="String(maxZoomSpec.default ?? 24)"
+                  :aria-label="t('Max Zoom')"
+                  data-wd-key="layer-maxzoom"
+                  @change="onMaxzoomChange"
+                />
+              </div>
             </FieldBlock>
 
-            <FieldBlock :label="t('Comment')" :field-spec="{}">
-              <input
-                class="mut-input"
-                type="text"
+            <FieldBlock
+              :label="t('Comments')"
+              :field-spec="{ doc: t('Comments for the current layer. This is non-standard and not in the spec.') }"
+              :error="layerErrors['comment']?.message"
+            >
+              <textarea
+                class="mut-input mut-textarea"
+                rows="2"
                 :value="rawComment"
-                :aria-label="t('Comment')"
+                :placeholder="t('Comment...')"
+                :aria-label="t('Comments')"
                 data-wd-key="layer-comment"
                 @change="onCommentChange"
-              />
+              ></textarea>
             </FieldBlock>
           </template>
 

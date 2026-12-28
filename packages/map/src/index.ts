@@ -31,3 +31,4 @@ export {
   normalizeInspectLayerId,
   type InspectFeatureGroup,
 } from "./inspect";
+export { ZoomControl } from "./zoom-control";

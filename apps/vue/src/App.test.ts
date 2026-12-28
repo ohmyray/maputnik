@@ -8,6 +8,7 @@ import { MapService } from "@maputnik/map";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import App from "./App.vue";
 import { createDemoStyle } from "./demo-style";
+import { hashStyle } from "@maputnik/core";
 
 const RightDummy = defineComponent({ template: "<div class='right-dummy'>地图占位</div>" });
 
@@ -80,6 +81,43 @@ describe("App 外壳", () => {
 
     input.remove();
     wrapper.unmount();
+  });
+
+  it("撤销后显示 diff 信息列表，错误文案带图层 ID 与切换提示", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    ctx.style.changeLayerProperty(1, "paint", "fill-color", "not-a-color");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".mut-app__error-item").text()).toContain("Layer [water]");
+    expect(wrapper.find(".mut-app__error-item").text()).toContain("switch to layer");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
+    await wrapper.vm.$nextTick();
+    const infoList = wrapper.find("[data-wd-key='message-panel-infos']");
+    expect(infoList.exists()).toBe(true);
+    expect(infoList.text()).toContain("Undo");
+    wrapper.unmount();
+  });
+
+  it("支持同时打开多个弹窗并用逗号同步 URL；layer 参数校验样式哈希", async () => {
+    const ctx = createCtx();
+    const hash = hashStyle(ctx.style.style);
+    history.replaceState(null, "", `/?modal=open,settings&layer=${hash}~1`);
+    const wrapper = mountApp(ctx);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:open']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='modal:settings']").exists()).toBe(true);
+    expect(ctx.style.selectedLayerIndex).toBe(1);
+
+    history.replaceState(null, "", "/?modal=open,settings,bogus&layer=12345~1");
+    const wrapper2 = mountApp(createCtx());
+    await wrapper2.vm.$nextTick();
+    expect(wrapper2.find("[data-wd-key='modal:open']").exists()).toBe(true);
+    expect(wrapper2.find("[data-wd-key='modal:settings']").exists()).toBe(true);
+    expect(wrapper2.find("[data-wd-key='modal:debug']").exists()).toBe(false);
+    history.replaceState(null, "", "/");
+    wrapper.unmount();
+    wrapper2.unmount();
   });
 
   it("工具栏按钮可打开全部弹窗，点击关闭按钮或按 Escape 关闭", async () => {

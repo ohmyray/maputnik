@@ -3,11 +3,13 @@ import { computed, ref } from "vue";
 import type { SourceEditorMode } from "@maputnik/core";
 import FieldBlock from "../FieldBlock.vue";
 import JsonCodeEditor from "../JsonCodeEditor.vue";
+import DynamicArrayInput from "../DynamicArrayInput.vue";
+import UrlInput from "../UrlInput.vue";
 import { t } from "../../i18n";
 
 /**
- * 单个数据源的编辑表单（对应 React 版 ModalSourcesTypeEditor.tsx）：
- * 按 sourceEditorMode 渲染不同的字段组合，并通过 `update:source` 提交完整的新 source 对象。
+ * 单个数据源的编辑表单（对应 React 版 ModalSourcesTypeEditor.tsx + SourceFeatureIdFields.tsx）：
+ * 按 sourceEditorMode 与 source.type 渲染与 React 版一致的字段组合，并通过 `update:source` 提交完整的新 source 对象。
  */
 const props = defineProps<{
   source: Record<string, any>;
@@ -18,7 +20,7 @@ const emit = defineEmits<{
   (e: "update:source", value: Record<string, any>): void;
 }>();
 
-const coordinateNames = ["Top Left", "Top Right", "Bottom Right", "Bottom Left"];
+const coordinateNames = ["Coord top left", "Coord top right", "Coord bottom right", "Coord bottom left"];
 
 function patch(partial: Record<string, any>) {
   const next = { ...props.source, ...partial };
@@ -37,6 +39,10 @@ function setString(key: string, event: Event) {
   patch({ [key]: value === "" ? undefined : value });
 }
 
+function setStringValue(key: string, value: string | undefined) {
+  patch({ [key]: value === "" ? undefined : value });
+}
+
 function setNumber(key: string, event: Event) {
   const raw = inputValue(event);
   patch({ [key]: raw === "" ? undefined : Number(raw) });
@@ -46,41 +52,14 @@ function setBoolean(key: string, event: Event) {
   patch({ [key]: (event.target as HTMLInputElement).checked });
 }
 
-const isTileSource = computed(() => props.mode.includes("tile"));
 const isTileList = computed(() => ["tile_vector", "tile_raster", "tilexyz_raster-dem"].includes(props.mode));
-const isRaster = computed(() => props.mode.includes("raster"));
-const isRasterDem = computed(() => props.mode.includes("raster-dem"));
-const isVector = computed(() => props.mode.includes("vector"));
-const isGeojson = computed(() => props.mode.startsWith("geojson"));
+const isTileSizeMode = computed(() => props.mode === "tile_raster" || props.mode === "tilexyz_raster-dem");
+const isRasterDemMode = computed(() => props.mode === "tilexyz_raster-dem");
+const isGeojson = computed(() => props.source.type === "geojson" || props.mode.startsWith("geojson"));
+const isVector = computed(() => props.source.type === "vector" || props.mode.includes("vector"));
 const isImageOrVideo = computed(() => props.mode === "image" || props.mode === "video");
 
-function withTrailingBlank(list: string[]): string[] {
-  const next = list.slice();
-  if (next.length === 0 || next[next.length - 1] !== "") next.push("");
-  return next;
-}
-
-const tiles = computed<string[]>(() => withTrailingBlank(Array.isArray(props.source.tiles) ? props.source.tiles.map(String) : []));
-const urls = computed<string[]>(() => withTrailingBlank(Array.isArray(props.source.urls) ? props.source.urls.map(String) : []));
-
-function updateListItem(key: "tiles" | "urls", index: number, value: string) {
-  const list = (key === "tiles" ? tiles.value : urls.value).slice();
-  list[index] = value;
-  const filtered = list.filter(item => item !== "");
-  patch({ [key]: filtered.length ? filtered : undefined });
-}
-
-function addListItem(key: "tiles" | "urls") {
-  if (key === "tiles") patch({ tiles: [...tiles.value.filter(t => t !== ""), ""] });
-  else patch({ urls: [...urls.value.filter(t => t !== ""), ""] });
-}
-
-function removeListItem(key: "tiles" | "urls", index: number) {
-  const list = (key === "tiles" ? tiles.value : urls.value).slice();
-  list.splice(index, 1);
-  const filtered = list.filter(item => item !== "");
-  patch({ [key]: filtered.length ? filtered : undefined });
-}
+/* ------------------------------ 图片 / 视频坐标 ------------------------------ */
 
 function coordinates(): number[][] {
   const value = props.source.coordinates;
@@ -94,12 +73,24 @@ function setCoordinate(pairIndex: number, axis: 0 | 1, event: Event) {
   patch({ coordinates: next });
 }
 
-function onPmtilesUrl(event: Event) {
-  const raw = inputValue(event).trim();
+/* ------------------------------ PMTiles ------------------------------ */
+
+function onPmtilesUrl(value: string | undefined) {
+  const raw = (value ?? "").trim();
   patch({ url: raw === "" ? undefined : `pmtiles://${raw.replace(/^pmtiles:\/\//, "")}` });
 }
 
 const pmtilesUrl = computed(() => String(props.source.url ?? "").replace(/^pmtiles:\/\//, ""));
+
+/* ------------------------------ GeoJSON ------------------------------ */
+
+const geojsonData = computed(() => props.source.data ?? { type: "FeatureCollection", features: [] });
+
+function onGeojsonJson(value: unknown) {
+  patch({ data: value ?? { type: "FeatureCollection", features: [] } });
+}
+
+/* ------------------------------ Feature ID 字段 ------------------------------ */
 
 const promoteIdString = computed(() => typeof props.source.promoteId === "string" ? props.source.promoteId : "");
 const promoteIdMapping = computed(() => (
@@ -107,86 +98,140 @@ const promoteIdMapping = computed(() => (
 ));
 const promoteIdError = ref("");
 
+function onGenerateIdChange(event: Event) {
+  const enabled = (event.target as HTMLInputElement).checked;
+  patch({
+    generateId: enabled || undefined,
+    ...(enabled ? { promoteId: undefined } : {}),
+  });
+}
+
+function onPromoteIdString(value: string | undefined) {
+  promoteIdError.value = "";
+  const next = value || undefined;
+  patch({
+    promoteId: next,
+    ...(props.source.type === "geojson" && next !== undefined ? { generateId: undefined } : {}),
+  });
+}
+
 function onPromoteIdMapping(value: unknown) {
   if (value === undefined) {
     promoteIdError.value = "";
-    patch({ promoteId: undefined });
+    if (promoteIdMapping.value !== undefined) patch({ promoteId: undefined });
     return;
   }
   const valid = value && typeof value === "object" && !Array.isArray(value)
     && Object.values(value).every(item => typeof item === "string");
   if (!valid) {
-    promoteIdError.value = t("Expected a JSON object mapping source-layer names to feature id property names");
+    promoteIdError.value = t("Enter a JSON object mapping source layer names to property names.");
     return;
   }
   promoteIdError.value = "";
-  patch({ promoteId: value });
-}
-
-const geojsonData = computed(() => props.source.data ?? { type: "FeatureCollection", features: [] });
-
-function onGeojsonJson(value: unknown) {
-  patch({ data: value ?? { type: "FeatureCollection", features: [] } });
+  patch({
+    promoteId: value,
+    ...(props.source.type === "geojson" ? { generateId: undefined } : {}),
+  });
 }
 </script>
 
 <template>
   <div class="mut-source-editor">
-    <FieldBlock v-if="mode === 'tilejson_vector' || mode === 'tilejson_raster' || mode === 'tilejson_raster-dem'" :label="t('TileJSON URL')" wide>
-      <input class="mut-input mut-input--mono" type="text" :value="source.url ?? ''" data-wd-key="source-url" @change="setString('url', $event)" />
+    <!-- TileJSON（vector / raster / raster-dem 仅展示 URL） -->
+    <FieldBlock
+      v-if="mode === 'tilejson_vector' || mode === 'tilejson_raster' || mode === 'tilejson_raster-dem'"
+      :label="t('TileJSON URL')"
+      wide
+    >
+      <UrlInput :model-value="source.url ?? ''" data-wd-key="source-url" @update:model-value="setStringValue('url', $event)" />
     </FieldBlock>
 
-    <FieldBlock v-else-if="mode === 'pmtiles_vector'" :label="t('PMTiles URL')" wide>
-      <input class="mut-input mut-input--mono" type="text" :value="pmtilesUrl" data-wd-key="source-url" @change="onPmtilesUrl" />
-    </FieldBlock>
+    <template v-else-if="mode === 'pmtiles_vector'">
+      <FieldBlock :label="t('PMTiles URL')" wide>
+        <UrlInput :model-value="pmtilesUrl" data-wd-key="source-url" @update:model-value="onPmtilesUrl" />
+      </FieldBlock>
+      <FieldBlock :label="t('Min Zoom')">
+        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? ''" data-wd-key="source-minzoom" @change="setNumber('minzoom', $event)" />
+      </FieldBlock>
+      <FieldBlock :label="t('Max Zoom')">
+        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? ''" data-wd-key="source-maxzoom" @change="setNumber('maxzoom', $event)" />
+      </FieldBlock>
+    </template>
 
     <FieldBlock v-else-if="mode === 'geojson_url'" :label="t('GeoJSON URL')" wide>
-      <input class="mut-input mut-input--mono" type="text" :value="source.data ?? ''" data-wd-key="source-url" @change="setString('data', $event)" />
+      <UrlInput :model-value="source.data ?? ''" data-wd-key="source-url" @update:model-value="setStringValue('data', $event)" />
     </FieldBlock>
 
-    <FieldBlock v-else-if="mode === 'geojson_json'" :label="t('GeoJSON')" wide>
-      <JsonCodeEditor :model-value="geojsonData" lint-type="json" @update:model-value="onGeojsonJson" />
-    </FieldBlock>
+    <template v-else-if="mode === 'geojson_json'">
+      <FieldBlock :label="t('GeoJSON')" wide>
+        <JsonCodeEditor :model-value="geojsonData" lint-type="json" @update:model-value="onGeojsonJson" />
+      </FieldBlock>
+      <FieldBlock :label="t('Cluster')">
+        <label class="mut-checkbox">
+          <input type="checkbox" :checked="!!source.cluster" data-wd-key="source-cluster" @change="setBoolean('cluster', $event)" />
+          <span>{{ source.cluster ? "true" : "false" }}</span>
+        </label>
+      </FieldBlock>
+    </template>
 
-    <FieldBlock v-else-if="isTileList" :label="t('Tiles')" wide>
-      <div class="mut-list-editor">
-        <div v-for="(tile, index) in tiles" :key="index" class="mut-list-editor__row">
-          <input
-            class="mut-input mut-input--mono"
-            type="text"
-            :value="tile"
-            :placeholder="index === tiles.length - 1 ? t('Add tile URL') : ''"
-            :aria-label="`${t('Tiles')} ${index + 1}`"
-            data-wd-key="source-tile-url"
-            @change="updateListItem('tiles', index, ($event.target as HTMLInputElement).value)"
-          />
-          <button v-if="tile !== ''" type="button" class="mut-icon-btn mut-icon-btn--danger" :aria-label="t('Remove')" @click="removeListItem('tiles', index)">×</button>
-        </div>
-        <button v-if="tiles[tiles.length - 1] !== ''" type="button" class="mut-btn mut-btn--ghost" @click="addListItem('tiles')">+ {{ t("Add tile URL") }}</button>
-      </div>
-    </FieldBlock>
+    <template v-else-if="isTileList">
+      <FieldBlock :label="t('Tile URL')" wide>
+        <DynamicArrayInput
+          :model-value="source.tiles"
+          :default-value="[]"
+          type="url"
+          :aria-label="t('Tile URL')"
+          item-data-wd-key="source-tile-url"
+          add-data-wd-key="source-tile-url-add"
+          @update:model-value="patch({ tiles: $event })"
+        />
+      </FieldBlock>
+      <FieldBlock :label="t('Scheme Type')">
+        <select class="mut-select" :value="source.scheme ?? 'xyz'" data-wd-key="source-scheme" @change="setString('scheme', $event)">
+          <option value="xyz">xyz (Slippy map tilenames scheme)</option>
+          <option value="tms">tms (OSGeo spec scheme)</option>
+        </select>
+      </FieldBlock>
+      <FieldBlock :label="t('Min Zoom')">
+        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? 0" data-wd-key="source-minzoom" @change="setNumber('minzoom', $event)" />
+      </FieldBlock>
+      <FieldBlock :label="t('Max Zoom')">
+        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? 22" data-wd-key="source-maxzoom" @change="setNumber('maxzoom', $event)" />
+      </FieldBlock>
+      <FieldBlock v-if="isTileSizeMode" :label="t('Tile Size')">
+        <input
+          class="mut-input mut-input--number"
+          type="number"
+          :value="source.tileSize ?? (isRasterDemMode ? 256 : 512)"
+          data-wd-key="source-tile-size"
+          @change="setNumber('tileSize', $event)"
+        />
+      </FieldBlock>
+      <FieldBlock v-if="isRasterDemMode" :label="t('Encoding')">
+        <select class="mut-select" :value="source.encoding ?? 'mapbox'" data-wd-key="source-encoding" @change="setString('encoding', $event)">
+          <option value="mapbox">Mapbox</option>
+          <option value="terrarium">Terrarium</option>
+        </select>
+      </FieldBlock>
+    </template>
 
     <FieldBlock v-else-if="mode === 'image'" :label="t('Image URL')" wide>
-      <input class="mut-input mut-input--mono" type="text" :value="source.url ?? ''" data-wd-key="source-url" @change="setString('url', $event)" />
+      <UrlInput :model-value="source.url ?? ''" data-wd-key="source-url" @update:model-value="setStringValue('url', $event)" />
     </FieldBlock>
 
-    <FieldBlock v-else-if="mode === 'video'" :label="t('Video URLs')" wide>
-      <div class="mut-list-editor">
-        <div v-for="(url, index) in urls" :key="index" class="mut-list-editor__row">
-          <input
-            class="mut-input mut-input--mono"
-            type="text"
-            :value="url"
-            :placeholder="index === urls.length - 1 ? t('Add video URL') : ''"
-            :aria-label="`${t('Video URLs')} ${index + 1}`"
-            data-wd-key="source-video-url"
-            @change="updateListItem('urls', index, ($event.target as HTMLInputElement).value)"
-          />
-          <button v-if="url !== ''" type="button" class="mut-icon-btn mut-icon-btn--danger" :aria-label="t('Remove')" @click="removeListItem('urls', index)">×</button>
-        </div>
-        <button v-if="urls[urls.length - 1] !== ''" type="button" class="mut-btn mut-btn--ghost" @click="addListItem('urls')">+ {{ t("Add video URL") }}</button>
-      </div>
-    </FieldBlock>
+    <template v-else-if="mode === 'video'">
+      <FieldBlock :label="t('Video URL')" wide>
+        <DynamicArrayInput
+          :model-value="source.urls"
+          :default-value="[]"
+          type="string"
+          :aria-label="t('Video URL')"
+          item-data-wd-key="source-video-url"
+          add-data-wd-key="source-video-url-add"
+          @update:model-value="patch({ urls: $event })"
+        />
+      </FieldBlock>
+    </template>
 
     <div v-if="isImageOrVideo" class="mut-form-grid">
       <FieldBlock
@@ -201,68 +246,39 @@ function onGeojsonJson(value: unknown) {
       </FieldBlock>
     </div>
 
-    <div v-if="isTileSource || isImageOrVideo" class="mut-form-grid">
-      <FieldBlock v-if="isTileSource" :label="t('Scheme')">
-        <select class="mut-select" :value="source.scheme ?? 'xyz'" data-wd-key="source-scheme" @change="setString('scheme', $event)">
-          <option value="xyz">XYZ</option>
-          <option value="tms">TMS</option>
-        </select>
-      </FieldBlock>
-      <FieldBlock v-if="isTileSource" :label="t('Min Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? ''" data-wd-key="source-minzoom" @change="setNumber('minzoom', $event)" />
-      </FieldBlock>
-      <FieldBlock v-if="isTileSource" :label="t('Max Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? ''" data-wd-key="source-maxzoom" @change="setNumber('maxzoom', $event)" />
-      </FieldBlock>
-      <FieldBlock v-if="isRaster" :label="t('Tile Size')">
-        <input class="mut-input mut-input--number" type="number" :value="source.tileSize ?? ''" data-wd-key="source-tile-size" @change="setNumber('tileSize', $event)" />
-      </FieldBlock>
-      <FieldBlock v-if="isRasterDem" :label="t('Encoding')">
-        <select class="mut-select" :value="source.encoding ?? 'mapbox'" data-wd-key="source-encoding" @change="setString('encoding', $event)">
-          <option value="mapbox">Mapbox</option>
-          <option value="terrarium">Terrarium</option>
-        </select>
-      </FieldBlock>
-      <FieldBlock v-if="isTileSource" :label="t('Attribution')" wide>
-        <input class="mut-input" type="text" :value="source.attribution ?? ''" data-wd-key="source-attribution" @change="setString('attribution', $event)" />
-      </FieldBlock>
-      <FieldBlock v-if="isVector || isRaster" :label="t('Volatile')">
-        <label class="mut-checkbox">
-          <input type="checkbox" :checked="!!source.volatile" data-wd-key="source-volatile" @change="setBoolean('volatile', $event)" />
-          <span>{{ source.volatile ? "true" : "false" }}</span>
-        </label>
-      </FieldBlock>
-    </div>
-
+    <!-- 所有 GeoJSON 源都支持的字段 -->
     <div v-if="isGeojson" class="mut-form-grid">
-      <FieldBlock :label="t('Cluster')">
-        <label class="mut-checkbox">
-          <input type="checkbox" :checked="!!source.cluster" data-wd-key="source-cluster" @change="setBoolean('cluster', $event)" />
-          <span>{{ source.cluster ? "true" : "false" }}</span>
-        </label>
-      </FieldBlock>
-      <FieldBlock :label="t('Line Metrics')">
+      <FieldBlock :label="t('Line metrics')">
         <label class="mut-checkbox">
           <input type="checkbox" :checked="!!source.lineMetrics" data-wd-key="source-line-metrics" @change="setBoolean('lineMetrics', $event)" />
           <span>{{ source.lineMetrics ? "true" : "false" }}</span>
         </label>
       </FieldBlock>
-      <FieldBlock :label="t('Generate ID')">
+    </div>
+
+    <!-- Feature ID 字段（GeoJSON / Vector 共用，语义与 React SourceFeatureIdFields 一致） -->
+    <div v-if="isGeojson || isVector" class="mut-form-grid">
+      <FieldBlock v-if="source.type === 'geojson'" :label="t('Generate feature IDs')">
         <label class="mut-checkbox">
-          <input type="checkbox" :checked="!!source.generateId" data-wd-key="source-generate-id" @change="setBoolean('generateId', $event)" />
+          <input type="checkbox" :checked="!!source.generateId" data-wd-key="source-generate-id" @change="onGenerateIdChange" />
           <span>{{ source.generateId ? "true" : "false" }}</span>
         </label>
       </FieldBlock>
-      <FieldBlock :label="t('Feature ID property')" :field-spec="{ doc: t('Name of the feature property to use as feature id.') }">
-        <input class="mut-input" type="text" :value="promoteIdString" data-wd-key="source-promote-id" @change="setString('promoteId', $event)" />
-      </FieldBlock>
-    </div>
-
-    <div v-if="isVector" class="mut-form-grid">
-      <FieldBlock :label="t('Feature ID property')" :field-spec="{ doc: t('Name or mapping of the feature property to use as feature id.') }">
-        <input class="mut-input" type="text" :value="promoteIdString" data-wd-key="source-promote-id" @change="setString('promoteId', $event)" />
+      <FieldBlock
+        :label="t('Feature ID property')"
+        :field-spec="{ doc: source.type === 'vector' ? t('Name or mapping of the feature property to use as feature id.') : t('Name of the feature property to use as feature id.') }"
+      >
+        <input
+          class="mut-input"
+          type="text"
+          :value="promoteIdString"
+          :aria-label="t('Feature ID property')"
+          data-wd-key="source-promote-id"
+          @change="onPromoteIdString(inputValue($event))"
+        />
       </FieldBlock>
       <FieldBlock
+        v-if="source.type === 'vector'"
         :label="t('Feature ID properties by source layer')"
         :error="promoteIdError"
         wide
@@ -272,6 +288,7 @@ function onGeojsonJson(value: unknown) {
           lint-type="json"
           optional
           :aria-label="t('Feature ID properties by source layer')"
+          data-wd-key="source-promote-id-mapping"
           @update:model-value="onPromoteIdMapping"
         />
       </FieldBlock>

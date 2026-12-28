@@ -11,8 +11,11 @@ import { t } from "../../i18n";
  * 导出样式弹窗（对应 React 版 ModalExport.tsx）：
  * 维护 access token，支持下载样式 JSON、另存为（File System Access API）与生成独立 HTML。
  */
-const props = defineProps<{ maplibreVersion?: string }>();
-const emit = defineEmits<{ (e: "close"): void }>();
+const props = defineProps<{ maplibreVersion?: string; fileHandle?: FileSystemFileHandle | null }>();
+const emit = defineEmits<{
+  (e: "close"): void;
+  (e: "set-file-handle", handle: FileSystemFileHandle | null): void;
+}>();
 
 const ctx = useCordis();
 const state = useStyleState(ctx);
@@ -31,10 +34,41 @@ function setToken(key: string, value: string) {
   ctx.style.setStyleMetadataProperty(key, value === "" ? undefined : value);
 }
 
-function exportJSON() {
-  const name = `${exportBaseName(style.value)}.json`;
-  downloadText(name, serializeExportStyle(style.value), "application/json");
+async function writeHandle(handle: FileSystemFileHandle, text: string, name: string) {
+  const writable = await handle.createWritable();
+  await writable.write(text);
+  await writable.close();
   status.value = `${t("Saved")} ${name}`;
+  emit("close");
+}
+
+async function pickHandle(name: string): Promise<FileSystemFileHandle | null> {
+  const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
+  if (typeof picker !== "function") return null;
+  try {
+    const handle = await picker({
+      suggestedName: name,
+      types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
+    }) as FileSystemFileHandle;
+    emit("set-file-handle", handle);
+    return handle;
+  } catch (err: any) {
+    if (err?.name === "AbortError") return null;
+    throw err;
+  }
+}
+
+async function exportJSON() {
+  const name = `${exportBaseName(style.value)}.json`;
+  const text = serializeExportStyle(style.value);
+  const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
+  if (typeof picker !== "function") {
+    downloadText(name, text, "application/json");
+    status.value = `${t("Saved")} ${name}`;
+    return;
+  }
+  const handle = props.fileHandle ?? await pickHandle(name);
+  if (handle) await writeHandle(handle, text, name);
 }
 
 async function saveAs() {
@@ -46,18 +80,8 @@ async function saveAs() {
     status.value = `${t("Saved")} ${name}`;
     return;
   }
-  try {
-    const handle = await picker({
-      suggestedName: name,
-      types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
-    });
-    const writable = await handle.createWritable();
-    await writable.write(text);
-    await writable.close();
-    status.value = `${t("Saved")} ${name}`;
-  } catch (err: any) {
-    if (err?.name !== "AbortError") throw err;
-  }
+  const handle = await pickHandle(name);
+  if (handle) await writeHandle(handle, text, name);
 }
 
 function exportHTML() {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount } from "vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
 
@@ -40,10 +40,21 @@ function toggle(key: typeof toggles[number], event: Event) {
   emit("update:debug", { [key]: (event.target as HTMLInputElement).checked });
 }
 
+let maxZoomTimer: number | undefined;
+
 function onMaxZoom(event: Event) {
   const raw = (event.target as HTMLInputElement).value;
-  emit("update:debug", { maxZoom: raw === "" ? undefined : Number(raw) });
+  const value = raw === "" ? undefined : Number(raw);
+  if (maxZoomTimer !== undefined) window.clearTimeout(maxZoomTimer);
+  maxZoomTimer = window.setTimeout(() => {
+    maxZoomTimer = undefined;
+    emit("update:debug", { maxZoom: value });
+  }, 500);
 }
+
+onBeforeUnmount(() => {
+  if (maxZoomTimer !== undefined) window.clearTimeout(maxZoomTimer);
+});
 
 const osmLink = computed(() => {
   const view = props.view;

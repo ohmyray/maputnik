@@ -82,6 +82,8 @@ describe("StyleService（Cordis 服务）", () => {
 
   it("撤销 / 重做与 redo 分支清理", () => {
     const ctx = makeCtx({ initialStyle: demoStyle() });
+    const infos = vi.fn();
+    ctx.on("style/infos", infos);
     expect(ctx.style.undo()).toBe(false);
 
     ctx.style.addLayer("background"); // 新增第 3 个图层
@@ -92,9 +94,13 @@ describe("StyleService（Cordis 服务）", () => {
     expect(ctx.style.layers).toHaveLength(2);
     expect(ctx.style.canRedo).toBe(true);
     expect(ctx.style.selectedLayerIndex).toBe(1);
+    expect(infos).toHaveBeenCalled();
+    expect(ctx.style.infos.length).toBeGreaterThan(0);
+    expect(ctx.style.infos.every(message => message.startsWith("Undo "))).toBe(true);
 
     expect(ctx.style.redo()).toBe(true);
     expect(ctx.style.layers).toHaveLength(3);
+    expect(ctx.style.infos.every(message => message.startsWith("Redo "))).toBe(true);
 
     ctx.style.undo();
     ctx.style.renameLayer(0, "bg-renamed");

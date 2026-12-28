@@ -2,8 +2,8 @@ import { styleSpec } from "./spec";
 import { cloneJson } from "./helpers";
 import type { SourceWithLayers, StyleLayer } from "./types";
 
-/** 不引用 source 的图层类型（与 React 版 libs/non-source-layers 保持一致）。 */
-export const NON_SOURCE_LAYERS = ["background", "sky"];
+/** 不支持 source-layer 的图层类型（与 React 版 libs/non-source-layers 保持一致）。 */
+export const NON_SOURCE_LAYERS = ["background", "raster", "hillshade", "heatmap", "color-relief"];
 
 /**
  * 修改图层类型，同时清理新类型不再支持的 paint/layout 属性；

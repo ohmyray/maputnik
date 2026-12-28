@@ -188,8 +188,10 @@ describe("MapPreview 组件", () => {
     const wrapper = mountPreview(ctx);
     await flushPromises();
     const map = getMap();
-    expect(map.controls).toHaveLength(1);
+    expect(map.controls).toHaveLength(2);
+    expect(map.controls[0][0].constructor.name).toBe("ZoomControl");
     expect(map.controls[0][1]).toBe("top-right");
+    expect(map.controls[1][1]).toBe("top-right");
 
     ctx.style.selectLayer(1);
     ctx.map.setInspectMode(true);

@@ -34,6 +34,8 @@ declare module "@cordisjs/core" {
     "style/selection"(index: number): void;
     /** 撤销/重做可用状态变化 */
     "style/history"(state: HistoryState): void;
+    /** 撤销/重做时生成的 diff 说明信息（对应 React AppMessagePanel infos） */
+    "style/infos"(messages: string[]): void;
     /** 源的 vector_layers 目录（用于 source-layer 与过滤器补全）更新 */
     "style/sources"(): void;
     /** 样式规范里的字体 / 图标列表变化 */

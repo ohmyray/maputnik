@@ -195,12 +195,15 @@ describe("MapService 检查器、调试选项、导航与搜索", () => {
     await ctx.map.attach(container());
     const map = maps[0];
     ctx.map.addNavigationControl("top-right", { showZoom: true });
-    expect(map.controls).toHaveLength(1);
+    expect(map.controls).toHaveLength(2);
     expect(map.controls[0][0]).toBe("add");
     expect(map.controls[0][2]).toBe("top-right");
+    expect(map.controls[1][0]).toBe("add");
+    expect(map.controls[1][2]).toBe("top-right");
     ctx.map.removeNavigationControl();
-    expect(map.controls).toHaveLength(2);
-    expect(map.controls[1][0]).toBe("remove");
+    expect(map.controls).toHaveLength(4);
+    expect(map.controls[2][0]).toBe("remove");
+    expect(map.controls[3][0]).toBe("remove");
   });
 
   it("search 使用 searchProvider，flyToSearchResult 优先 fitBounds；空查询返回 []", async () => {

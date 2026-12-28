@@ -1210,3 +1210,117 @@
   color: var(--mut-danger);
   background: #fee2e2;
 }
+
+/* ------------------------------ 对齐 React 的输入控件补充样式 ------------------------------ */
+
+.mut-number-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.mut-number-container .mut-input-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--mut-accent);
+}
+
+.mut-number-container .mut-input--number {
+  width: 72px;
+  flex: none;
+}
+
+.mut-textarea {
+  min-height: 56px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+.mut-dropzone {
+  cursor: pointer;
+}
+
+.mut-dropzone--active {
+  border-color: var(--mut-accent);
+  background: var(--mut-accent-soft);
+}
+
+.mut-enum-radio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mut-enum-radio__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  cursor: pointer;
+}
+
+.mut-enum-radio__option.is-selected {
+  border-color: var(--mut-accent);
+  background: var(--mut-accent-soft);
+  color: var(--mut-accent);
+}
+
+.mut-color-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.mut-color-input__swatch {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+}
+
+.mut-dynamic-array {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.mut-dynamic-array__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mut-dynamic-array__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.mut-autocomplete-input,
+.mut-url-input {
+  width: 100%;
+}
+
+.mut-url-input__error {
+  margin-top: 4px;
+  color: var(--mut-warning);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mut-modal-error__close {
+  margin-left: auto;
+}

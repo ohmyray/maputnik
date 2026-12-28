@@ -33,21 +33,39 @@ describe("SpecValueInput", () => {
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([true]);
   });
 
-  it("enum：渲染空选项 + 规范枚举值（首字母大写展示），选择空值发送 undefined", async () => {
+  it("enum：短枚举渲染按钮式单选（不包含空选项），选择发送对应值", async () => {
     const wrapper = mount(SpecValueInput, {
       props: {
         modelValue: "visible",
         fieldSpec: { type: "enum", values: { visible: { doc: "" }, none: { doc: "" } } },
       },
     });
-    const select = wrapper.find("select");
-    expect(select.findAll("option").map(option => option.text())).toEqual(["无值", "Visible", "None"]);
+    expect(wrapper.find("select").exists()).toBe(false);
+    const radios = wrapper.findAll(".mut-enum-radio input[type='radio']");
+    expect(radios.map(radio => (radio.element as HTMLInputElement).value)).toEqual(["visible", "none"]);
+    expect(wrapper.text()).toContain("Visible");
+    expect(wrapper.text()).toContain("None");
+    expect(wrapper.text()).not.toContain("无值");
 
-    await select.setValue("none");
+    await radios[1].setValue();
     expect(wrapper.emitted("update:modelValue")![0]).toEqual(["none"]);
+  });
 
-    await select.setValue("");
-    expect(wrapper.emitted("update:modelValue")![1]).toEqual([undefined]);
+  it("enum：超过 3 个选项时渲染原生下拉框且无空选项", async () => {
+    const wrapper = mount(SpecValueInput, {
+      props: {
+        modelValue: "a",
+        fieldSpec: {
+          type: "enum",
+          values: { a: { doc: "" }, b: { doc: "" }, c: { doc: "" }, d: { doc: "" } },
+        },
+      },
+    });
+    const select = wrapper.find("select");
+    expect(select.exists()).toBe(true);
+    expect(select.findAll("option").map(option => option.text())).toEqual(["A", "B", "C", "D"]);
+    await select.setValue("d");
+    expect(wrapper.emitted("update:modelValue")![0]).toEqual(["d"]);
   });
 
   it("color：颜色色块与文本输入联动，短 hex 会展开", async () => {
@@ -88,7 +106,7 @@ describe("SpecValueInput", () => {
 
   it("未知/复杂类型退化为 JSON 字面量输入框，仅提交合法 JSON", async () => {
     const wrapper = mount(SpecValueInput, {
-      props: { modelValue: [1, 2], fieldSpec: { type: "array", default: [0] } },
+      props: { modelValue: { a: 1 }, fieldSpec: { type: "unknown-complex" } },
     });
     const input = wrapper.find(".mut-json-literal input");
     expect(input.exists()).toBe(true);

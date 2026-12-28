@@ -17,3 +17,5 @@ export * from "./metadata";
 export * from "./settings";
 export * from "./catalog";
 export * from "./store";
+export * from "./urlopen";
+export * from "./diff";

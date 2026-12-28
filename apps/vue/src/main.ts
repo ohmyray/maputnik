@@ -3,7 +3,7 @@ import { createApp } from "vue";
 import { Context } from "cordis";
 import { SpecService, StyleService, assetCatalogPlugin, sourceCatalogPlugin } from "@maputnik/cordis";
 import { MapService } from "@maputnik/map";
-import { LocalStorageStyleStore } from "@maputnik/core";
+import { LocalStorageStyleStore, getStyleUrlFromAddressbarAndRemoveItIfNeeded, loadStyleUrl } from "@maputnik/core";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@maputnik/vue-ui/style.css";
@@ -20,13 +20,19 @@ import { expressionPresetsPlugin } from "./plugins/expression-presets";
 async function bootstrap() {
   const store = new LocalStorageStyleStore();
   let initialStyle = createDemoStyle();
-  try {
-    const latest = await store.getLatestStyle();
-    if (latest.layers.length > 0) {
-      initialStyle = latest;
+  const styleUrl = getStyleUrlFromAddressbarAndRemoveItIfNeeded();
+  const useStyleUrl = Boolean(styleUrl) && window.confirm(`Load style from URL: ${styleUrl} and discard current changes?`);
+  if (useStyleUrl && styleUrl) {
+    initialStyle = await loadStyleUrl(styleUrl);
+  } else {
+    try {
+      const latest = await store.getLatestStyle();
+      if (latest.layers.length > 0) {
+        initialStyle = latest;
+      }
+    } catch {
+      // 恢复失败时回退到演示样式
     }
-  } catch {
-    // 恢复失败时回退到演示样式
   }
 
   // 1. 装配 Cordis 服务与插件

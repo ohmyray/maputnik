@@ -116,14 +116,41 @@ describe("LayerList", () => {
     const groupToggle = wrapper.find("[data-wd-key='layer-group:road']");
     expect(groupToggle.exists()).toBe(true);
     expect(groupToggle.text()).toContain("2");
+    // 对应 React：分组默认折叠，但当前选中图层（road-line，索引 4）仍可见
+    expect(groupToggle.attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("[data-layer-index='4']").exists()).toBe(true);
+    expect(wrapper.find("[data-layer-index='3']").exists()).toBe(false);
 
     await groupToggle.trigger("click");
-    expect(groupToggle.attributes("aria-expanded")).toBe("false");
-    // 选中图层（road-line 为当前选中）保持可见，其余组内图层隐藏
-    expect(wrapper.find("[data-layer-index='4']").exists()).toBe(true);
-    expect(wrapper.find("[data-layer-index='5']").exists()).toBe(false);
+    expect(groupToggle.attributes("aria-expanded")).toBe("true");
+    expect(wrapper.find("[data-layer-index='3']").exists()).toBe(true);
 
     await wrapper.find("[data-wd-key='layer-collapse-all']").trigger("click");
+    expect(wrapper.find("[data-wd-key='layer-group:road']").attributes("aria-expanded")).toBe("false");
+  });
+
+
+  it("删除图层后保留分组的展开状态（含删除组内首层）", async () => {
+    const ctx = createTestContext();
+    ctx.style.addLayer("fill", { id: "road-bg", source: "places" });
+    ctx.style.addLayer("line", { id: "road-line", source: "places" });
+    const wrapper = mountWithCordis(LayerList, ctx);
+    await wrapper.find("[data-wd-key='layer-group:road']").trigger("click");
     expect(wrapper.find("[data-wd-key='layer-group:road']").attributes("aria-expanded")).toBe("true");
+
+    // 删除 road-bg（索引 3），剩下 road-line 单层；再补一层形成同前缀组仍保持展开
+    ctx.style.removeLayer(3);
+    ctx.style.addLayer("fill", { id: "road-bg2", source: "places" });
+    await wrapper.vm.$nextTick();
+    const group = wrapper.find("[data-wd-key='layer-group:road']");
+    expect(group.exists()).toBe(true);
+    expect(group.attributes("aria-expanded")).toBe("true");
+  });
+
+  it("头部 Add Layer 按钮打开 ModalAddLayer 弹窗", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(LayerList, ctx);
+    await wrapper.find("[data-wd-key='layer-list:add-layer']").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:add-layer']").exists()).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useCordis, useStyleState } from "../../context";
 import FieldBlock from "../FieldBlock.vue";
 import JsonLiteralInput from "../JsonLiteralInput.vue";
+import UrlInput from "../UrlInput.vue";
 import SpecValueInput from "../SpecValueInput.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
@@ -151,10 +152,10 @@ function useCurrentView() {
         <input class="mut-input mut-input--mono" type="text" :value="spriteText" data-wd-key="modal:settings.sprite" @change="onSpriteChange" />
       </FieldBlock>
       <FieldBlock :label="t('Glyphs URL')" :field-spec="spec.$root?.glyphs ?? {}" wide>
-        <input class="mut-input mut-input--mono" type="text" :value="style.glyphs ?? ''" data-wd-key="modal:settings.glyphs" @change="onText('glyphs', $event)" />
+        <UrlInput :model-value="style.glyphs ?? ''" data-wd-key="modal:settings.glyphs" @update:model-value="setRoot('glyphs', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Font faces')" :field-spec="spec.$root?.['font-faces'] ?? {}" wide>
-        <JsonLiteralInput :model-value="style['font-faces']" @update:model-value="setRoot('font-faces', $event)" />
+        <JsonLiteralInput :model-value="style['font-faces']" data-wd-key="modal:settings.font-faces" @update:model-value="setRoot('font-faces', $event)" />
       </FieldBlock>
 
       <FieldBlock
@@ -286,6 +287,20 @@ function useCurrentView() {
             <option value="mercator">Mercator</option>
             <option value="globe">Globe</option>
             <option value="vertical-perspective">Vertical Perspective</option>
+          </select>
+        </FieldBlock>
+        <FieldBlock
+          :label="t('Style renderer')"
+          :field-spec="{ doc: t('Renderer used to display the style in the editor.') }"
+        >
+          <select
+            class="mut-select"
+            :value="metadata['maputnik:renderer'] || 'mlgljs'"
+            data-wd-key="modal:settings.maputnik:renderer"
+            @change="setMetadata('maputnik:renderer', textOf($event))"
+          >
+            <option value="mlgljs">MapLibreGL JS</option>
+            <option value="ol">{{ t("OpenLayers (experimental)") }}</option>
           </select>
         </FieldBlock>
       </div>

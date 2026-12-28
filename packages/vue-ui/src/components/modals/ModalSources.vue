@@ -31,13 +31,20 @@ const protocol = typeof window !== "undefined" && ["http:", "https:"].includes(w
   ? window.location.protocol
   : "https:";
 
-const newSourceId = ref("");
-const newSourceMode = ref<SourceEditorMode>("geojson_json");
+const newSourceId = ref(generateUid("source"));
+const newSourceMode = ref<SourceEditorMode>("tilejson_vector");
 const newSource = ref<Record<string, any>>(createDefaultSource(newSourceMode.value, protocol) as Record<string, any>);
 const addError = ref("");
 
 function onNewModeChange() {
-  newSource.value = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
+  const prev = newSource.value as Record<string, any>;
+  const base = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
+  // 对应 React defaultSource：切换编辑模式时沿用已有的 url/tiles/zoom/scheme/tileSize 等字段
+  for (const key of ["url", "tiles", "minzoom", "maxzoom", "scheme", "tileSize"]) {
+    if (prev[key]) base[key] = prev[key];
+  }
+  if (newSourceMode.value === "geojson_json") base.cluster = Boolean(prev.cluster);
+  newSource.value = base;
   addError.value = "";
 }
 
@@ -61,7 +68,7 @@ function addNewSource() {
   }
   addError.value = "";
   ctx.style.addSource(id, newSource.value as SourceSpecification);
-  newSourceId.value = "";
+  newSourceId.value = generateUid("source");
   newSource.value = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
 }
 
@@ -126,7 +133,6 @@ function suggestSourceId() {
               placeholder="source-id"
               aria-label="Source ID"
               data-wd-key="modal:sources.add-id"
-              @change="suggestSourceId"
             />
             <button type="button" class="mut-btn" @click="suggestSourceId">{{ t("Generate") }}</button>
           </div>

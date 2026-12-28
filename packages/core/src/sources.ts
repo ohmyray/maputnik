@@ -72,7 +72,17 @@ export async function fetchSourceCatalog(
     }
 
     if (url.startsWith("pmtiles://")) {
-      // PMTiles 的 TileJSON 由地图协议的 range 请求提供，目录抓取暂不支持
+      // 与 React 版一致：通过 PMTiles 协议读取 TileJSON（vector_layers）用于 source-layer / 字段补全
+      try {
+        const { PMTiles } = await import("pmtiles");
+        const json = await new PMTiles(url.substring("pmtiles://".length)).getTileJson("");
+        const catalog = normalizeVectorLayers(json);
+        layers = catalog.layers;
+        fields = catalog.fields;
+        catalogLoaded = true;
+      } catch (err) {
+        console.error(`Failed to process PMTiles source for url: '${url}', ${err}`);
+      }
       sourceList[key] = { ...source, layers, fields, catalogLoaded };
       continue;
     }

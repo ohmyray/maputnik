@@ -587,3 +587,20 @@ body {
 .mut-app--view-filter-achromatopsia .mut-map-preview__canvas {
   filter: url("#achromatopsia");
 }
+
+.mut-app__info-list {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 72px;
+  overflow: auto;
+  font-size: 12px;
+  color: var(--mut-text-muted);
+}
+
+.mut-app__info-list li {
+  line-height: 1.5;
+}
+
+.mut-layer-list__add-layer {
+  margin-left: auto;
+}

@@ -4,6 +4,7 @@ import { collectLayerErrors, getLayerTypes } from "@maputnik/core";
 import type { StyleLayer } from "@maputnik/core";
 import { useCordis } from "../context";
 import { useStyleState } from "../composables/useStyleState";
+import ModalAddLayer from "./modals/ModalAddLayer.vue";
 import { t } from "../i18n";
 
 /**
@@ -20,6 +21,7 @@ const listEl = ref<HTMLElement | null>(null);
 const collapsed = ref<Record<string, boolean>>({});
 const dragSourceIndex = ref<number | null>(null);
 const dragTargetIndex = ref<number | null>(null);
+const addModalOpen = ref(false);
 
 function layerPrefix(name: string): string {
   return name.replace(" ", "-").replace("_", "-").split("-")[0] || "(unnamed)";
@@ -34,40 +36,75 @@ const rows = computed(() => state.layers.value.map((layer, index) => {
   };
 }).reverse());
 
-const groups = computed(() => {
-  const result: Array<{ key: string; prefix: string; rows: typeof rows.value }> = [];
-  for (const row of rows.value) {
+function buildGroups(layerList: StyleLayer[]): Array<{ key: string; prefix: string; rows: typeof rows.value }> {
+  const ordered = layerList.map((layer, index) => ({
+    layer,
+    index,
+    errorCount: Object.keys(collectLayerErrors(state.errors.value, index)).length,
+  })).reverse();
+  const result: Array<{ key: string; prefix: string; rows: typeof ordered }> = [];
+  for (const row of ordered) {
     const prefix = layerPrefix(row.layer.id);
     const last = result[result.length - 1];
     if (last && last.prefix === prefix) {
       last.rows.push(row);
     } else {
-      result.push({ key: `${prefix}-${result.length}`, prefix, rows: [row] });
+      const start = row.index;
+      result.push({ key: `${prefix}-${start}`, prefix, rows: [row] });
     }
   }
   return result;
+}
+
+const groups = computed(() => buildGroups(state.layers.value));
+
+// 对应 React preserveLayerGroupState：按存活的 layer id 延续折叠/展开状态，
+// 删除后相邻组合并时，只要有一边原本展开，合并后的组保持展开。
+let previousLayers: StyleLayer[] | null = null;
+watch(() => state.layers.value, (nextLayers) => {
+  if (!previousLayers) {
+    previousLayers = nextLayers;
+    return;
+  }
+  const collapsedByLayer = new Map<string, boolean>();
+  for (const group of buildGroups(previousLayers)) {
+    const collapsedValue = isGroupCollapsed(group.key);
+    for (const row of group.rows) collapsedByLayer.set(row.layer.id, collapsedValue);
+  }
+  const next: Record<string, boolean> = {};
+  for (const group of buildGroups(nextLayers)) {
+    next[group.key] = group.rows.every(row => collapsedByLayer.get(row.layer.id) !== false);
+  }
+  collapsed.value = next;
+  previousLayers = nextLayers;
 });
 
 const collapsibleGroups = computed(() => groups.value.filter(group => group.rows.length > 1));
+// 对应 React LayerList：collapsedGroups 中未记录的组默认视为折叠
+function isGroupCollapsed(groupKey: string): boolean {
+  const value = collapsed.value[groupKey];
+  return value === undefined ? true : value;
+}
 const allCollapsed = computed(() =>
-  collapsibleGroups.value.length > 0 && collapsibleGroups.value.every(group => collapsed.value[group.key]));
+  collapsibleGroups.value.length > 0 && collapsibleGroups.value.every(group => isGroupCollapsed(group.key)));
 
 function isHidden(layer: StyleLayer): boolean {
   return (layer as any).layout?.visibility === "none";
 }
 
-function isRowVisible(groupKey: string, index: number): boolean {
-  return !collapsed.value[groupKey] || index === state.selectedLayerIndex.value;
+function isRowVisible(group: { key: string; rows: unknown[] }, index: number): boolean {
+  if (group.rows.length <= 1) return true;
+  return !isGroupCollapsed(group.key) || index === state.selectedLayerIndex.value;
 }
 
 function toggleGroup(groupKey: string) {
-  collapsed.value = { ...collapsed.value, [groupKey]: !collapsed.value[groupKey] };
+  collapsed.value = { ...collapsed.value, [groupKey]: !isGroupCollapsed(groupKey) };
 }
 
 function toggleAllGroups() {
-  const next = !allCollapsed.value;
+  const nextCollapsed = !allCollapsed.value;
   const map: Record<string, boolean> = {};
-  for (const group of collapsibleGroups.value) map[group.key] = next;
+  for (const group of collapsibleGroups.value) map[group.key] = nextCollapsed;
   collapsed.value = map;
 }
 
@@ -138,7 +175,15 @@ watch(() => state.selectedLayerIndex.value, async () => {
         data-wd-key="layer-collapse-all"
         @click="toggleAllGroups"
       >{{ allCollapsed ? "展开全部" : "折叠全部" }}</button>
+      <button
+        type="button"
+        class="mut-btn mut-btn--primary mut-layer-list__add-layer"
+        data-wd-key="layer-list:add-layer"
+        @click="addModalOpen = true"
+      >＋ {{ t("Add Layer") }}</button>
     </header>
+
+    <ModalAddLayer v-if="addModalOpen" @close="addModalOpen = false" />
 
     <div class="mut-layer-list__add">
       <select v-model="newLayerType" class="mut-select" :aria-label="t('Layer type')" data-wd-key="layer-type-select">
@@ -158,19 +203,19 @@ watch(() => state.selectedLayerIndex.value, async () => {
           <button
             type="button"
             class="mut-layer-group__toggle"
-            :aria-expanded="!collapsed[group.key]"
+            :aria-expanded="!isGroupCollapsed(group.key)"
             :data-wd-key="`layer-group:${group.prefix}`"
             @click="toggleGroup(group.key)"
           >
-            <span class="mut-layer-group__caret">{{ collapsed[group.key] ? "▸" : "▾" }}</span>
+            <span class="mut-layer-group__caret">{{ isGroupCollapsed(group.key) ? "▸" : "▾" }}</span>
             <span>{{ group.prefix }}</span>
             <span class="mut-layer-group__count">{{ group.rows.length }}</span>
           </button>
         </div>
-        <ul v-show="group.rows.length === 1 || !collapsed[group.key]" class="mut-layer-list__group-items">
+        <ul v-show="group.rows.length === 1 || !isGroupCollapsed(group.key)" class="mut-layer-list__group-items">
           <template v-for="row in group.rows" :key="`${row.index}:${row.layer.id}`">
             <li
-              v-if="isRowVisible(group.key, row.index)"
+              v-if="isRowVisible(group, row.index)"
               class="mut-layer-item"
               :class="{
                 'is-selected': row.index === state.selectedLayerIndex.value,
@@ -178,6 +223,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 'is-drop-target': dragTargetIndex === row.index && dragSourceIndex !== row.index,
               }"
               :data-selected="row.index === state.selectedLayerIndex.value ? 'true' : undefined"
+              :data-wd-key="`layer-list-item:${row.layer.id}`"
               :data-layer-index="row.index"
               draggable="true"
               @dragstart="onDragStart(row.index, $event)"

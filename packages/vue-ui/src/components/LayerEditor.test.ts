@@ -89,7 +89,7 @@ describe("LayerEditor", () => {
     expect((ctx.style.layers[1] as any).metadata?.["maputnik:comment"]).toBeUndefined();
   });
 
-  it("source 为 vector 且已抓取 vector_layers 时，source-layer 使用下拉框", async () => {
+  it("source 为 vector 且已抓取 vector_layers 时，source-layer 使用输入框 + datalist 自动补全", async () => {
     const ctx = createTestContext(groupedStyle());
     ctx.style.setSourceCatalog({
       ...ctx.style.sourceCatalog,
@@ -99,8 +99,10 @@ describe("LayerEditor", () => {
 
     await wrapper.find("[data-wd-key='layer-source']").setValue("roads");
     const sourceLayer = wrapper.find("[data-wd-key='layer-source-layer']");
-    expect(sourceLayer.element.tagName).toBe("SELECT");
-    expect(sourceLayer.findAll("option").map(o => o.text())).toEqual(["无值", "road", "rail"]);
+    expect(sourceLayer.element.tagName).toBe("INPUT");
+    expect(sourceLayer.attributes("list")).toBeTruthy();
+    const listId = sourceLayer.attributes("list")!;
+    expect(wrapper.findAll(`#${listId} option`).map(o => o.attributes("value"))).toEqual(["road", "rail"]);
 
     await sourceLayer.setValue("road");
     expect((ctx.style.layers[1] as any)["source-layer"]).toBe("road");

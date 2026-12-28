@@ -24,6 +24,7 @@ import type { StyleSpecificationWithId } from "@maputnik/core";
 import { createEmptyStyle } from "@maputnik/core";
 import { buildPreviewStyle, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "./preview-style";
 import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
+import { ZoomControl } from "./zoom-control";
 import type {
   MapBounds,
   MapDebugOptions,
@@ -102,6 +103,7 @@ export class MapService extends Service<MapServiceConfig> {
   private mode: MapMode;
   private debugOptions: MapDebugOptions;
   private navControl: IControl | undefined;
+  private zoomControl: IControl | undefined;
 
   constructor(ctx: Context, config: MapServiceConfig = {}) {
     super(ctx, "map", true);
@@ -291,13 +293,23 @@ export class MapService extends Service<MapServiceConfig> {
       ? [Number(preview.center[0]), Number(preview.center[1])]
       : (this.config.center ?? DEFAULT_MAP_CENTER);
     const zoom = typeof preview.zoom === "number" ? preview.zoom : (this.config.zoom ?? DEFAULT_MAP_ZOOM);
+    const mapOptions = this.config.mapOptions ?? {};
     const options: MapOptions = {
-      ...this.config.mapOptions,
+      ...mapOptions,
       container,
       style: style as unknown as MapOptions["style"],
       center: center as unknown as LngLatLike,
       zoom,
-      attributionControl: this.config.mapOptions?.attributionControl ?? { compact: true },
+      hash: mapOptions.hash ?? true,
+      transformRequest: mapOptions.transformRequest ?? ((url: string) => {
+        let nextUrl = url;
+        if (nextUrl.startsWith("/") && typeof window !== "undefined" && window.location) {
+          nextUrl = `${window.location.origin}${nextUrl}`;
+        }
+        return { url: nextUrl };
+      }),
+      localIdeographFontFamily: mapOptions.localIdeographFontFamily ?? false,
+      attributionControl: mapOptions.attributionControl ?? { compact: true },
     };
 
     let map: MaplibreMap;
@@ -327,6 +339,7 @@ export class MapService extends Service<MapServiceConfig> {
 
     this.map = map;
     this.navControl = undefined;
+    this.zoomControl = undefined;
     this.bindMapEvents(map);
     this.applyDebugOptions();
     this.updateView();
@@ -339,6 +352,7 @@ export class MapService extends Service<MapServiceConfig> {
     this.map = undefined;
     this.container = undefined;
     this.navControl = undefined;
+    this.zoomControl = undefined;
     if (map) {
       try {
         map.remove();
@@ -428,9 +442,27 @@ export class MapService extends Service<MapServiceConfig> {
     return this;
   }
 
-  /** 添加 MapLibre 导航控件（缩放 + 指北针，默认右上角）；未挂载时安全 no-op。 */
+  /** 添加自定义缩放文本控件（对应 React ZoomControl）；未挂载时安全 no-op。 */
+  addZoomControl(position: ControlPosition = "top-right", label = "Zoom:"): this {
+    if (!this.map || typeof (this.map as any).addControl !== "function") return this;
+    if (this.zoomControl) this.map.removeControl(this.zoomControl);
+    const control = new ZoomControl(label);
+    this.map.addControl(control, position);
+    this.zoomControl = control;
+    return this;
+  }
+
+  removeZoomControl(): this {
+    if (this.map && this.zoomControl) this.map.removeControl(this.zoomControl);
+    this.zoomControl = undefined;
+    return this;
+  }
+
+  /** 添加 MapLibre 导航控件（缩放文本 + 指北针，默认右上角）；未挂载时安全 no-op。 */
   addNavigationControl(position: ControlPosition = "top-right", options?: NavigationControlOptions): this {
     if (!this.map || typeof (this.map as any).addControl !== "function") return this;
+    if (this.navControl) this.map.removeControl(this.navControl);
+    this.addZoomControl(position);
     const control = new maplibregl.NavigationControl({ visualizePitch: true, ...(options ?? {}) });
     this.map.addControl(control, position);
     this.navControl = control;
@@ -440,6 +472,7 @@ export class MapService extends Service<MapServiceConfig> {
   removeNavigationControl(): this {
     if (this.map && this.navControl) this.map.removeControl(this.navControl);
     this.navControl = undefined;
+    this.removeZoomControl();
     return this;
   }
 

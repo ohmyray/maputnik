@@ -220,6 +220,10 @@ describe("MapService（ctx.map）", () => {
     expect(ctx.map.attached).toBe(true);
     expect(receivedOptions[0].container).toBeDefined();
     expect(receivedOptions[0].attributionControl).toEqual({ compact: true });
+    expect(receivedOptions[0].hash).toBe(true);
+    expect(receivedOptions[0].localIdeographFontFamily).toBe(false);
+    const transformRequest = receivedOptions[0].transformRequest;
+    expect(typeof transformRequest).toBe("function");
     expect(receivedOptions[0].center).toEqual([113.3, 23.127]);
     expect(receivedOptions[0].zoom).toBe(12);
     expect((receivedOptions[0].style as any).layers[0].paint["background-color"]).toBe("#123456");

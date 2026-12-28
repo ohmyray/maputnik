@@ -59,6 +59,24 @@ export function cloneJson<T>(value: T): T {
 
 let uidCounter = 0;
 
+/**
+ * 与 `string-hash` 包一致的 32 位字符串哈希（djb2 变体），
+ * 用于 URL 中 `layer=<hash>~<index>` 的样式指纹校验。
+ */
+export function stringHash(input: string): number {
+  let hash = 5381;
+  let i = input.length;
+  while (i) {
+    hash = (hash * 33) ^ input.charCodeAt(--i);
+  }
+  return hash >>> 0;
+}
+
+/** 计算样式 JSON 的指纹哈希（与 React 版 `hash(JSON.stringify(style))` 一致）。 */
+export function hashStyle(style: unknown): number {
+  return stringHash(JSON.stringify(style));
+}
+
 /** 生成简单可读的唯一 id（用于 UI 列表 key 等非持久化场景）。 */
 export function generateUid(prefix = "id"): string {
   uidCounter += 1;
