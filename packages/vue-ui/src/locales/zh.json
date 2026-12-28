@@ -332,5 +332,11 @@
   "Toolbar": "工具栏",
   "Delete source": "删除数据源",
   "Name of the feature property to use as feature id.": "用作要素 ID 的要素属性名称。",
-  "Name or mapping of the feature property to use as feature id.": "用作要素 ID 的要素属性名称或映射。"
+  "Name or mapping of the feature property to use as feature id.": "用作要素 ID 的要素属性名称或映射。",
+  "Renderer version": "渲染器版本",
+  "Engine version used to display the style. Mapbox GL JS 1.13 loads the local fork build.": "用于显示样式的引擎版本；Mapbox GL JS 1.13 会加载本地 fork 构建。",
+  "MapLibre GL JS 6.23.1": "MapLibre GL JS 6.23.1",
+  "Mapbox GL JS 3.37.1 (npm)": "Mapbox GL JS 3.37.1（npm）",
+  "Mapbox GL JS 1.13.3 (local fork)": "Mapbox GL JS 1.13.3（本地 fork）",
+  "OpenLayers 10.11.0 (experimental)": "OpenLayers 10.11.0（实验）"
 }

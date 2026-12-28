@@ -447,6 +447,14 @@ body {
   inset: 0;
 }
 
+/* Mapbox GL JS 1.13 fork CSS 在运行时动态插入，其 .mapboxgl-map{position:relative} 与基础规则同权重，
+   会在后置加载时覆盖 inset 布局导致容器高度塌陷，这里用双类选择器保持全尺寸铺满。 */
+.mut-map-preview__canvas.maplibregl-map,
+.mut-map-preview__canvas.mapboxgl-map {
+  position: absolute;
+  inset: 0;
+}
+
 .mut-map-preview__hud {
   position: absolute;
   top: 10px;

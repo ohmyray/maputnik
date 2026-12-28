@@ -1,8 +1,12 @@
 import "./events";
 
 export {
+  DEFAULT_MAPBOXGL_113_CSS_URL,
+  DEFAULT_MAPBOXGL_113_SCRIPT_URL,
   MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR,
   MapService,
+  engineFromStyle,
+  loadMapboxGl113FromScript,
   mapboxTokenFromStyle,
   parseNominatimResults,
   rendererFromStyle,

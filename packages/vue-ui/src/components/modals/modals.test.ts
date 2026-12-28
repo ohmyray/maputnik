@@ -118,16 +118,28 @@ describe("ModalSettings", () => {
     expect(ctx.style.style.sprite).toBeUndefined();
   });
 
-  it("支持设置 maputnik:renderer 渲染器与 Mapbox 访问令牌元数据", async () => {
+  it("支持设置 maputnik:renderer 渲染器、引擎版本与 Mapbox 访问令牌元数据", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalSettings, ctx);
     const select = wrapper.find("[data-wd-key='modal:settings.maputnik:renderer']");
     expect((select.element as HTMLSelectElement).value).toBe("mlgljs");
     expect(select.findAll("option").map(option => option.attributes("value"))).toEqual(["mlgljs", "mapboxgl", "ol"]);
+    expect(wrapper.find("[data-wd-key='modal:settings.maputnik:renderer_version']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").exists()).toBe(false);
 
     await select.setValue("mapboxgl");
     expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("mapboxgl");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("3");
+    const versionSelect = wrapper.find("[data-wd-key='modal:settings.maputnik:renderer_version']");
+    expect(versionSelect.exists()).toBe(true);
+    expect((versionSelect.element as HTMLSelectElement).value).toBe("3");
+    expect(versionSelect.findAll("option").map(option => [option.attributes("value"), option.text()])).toEqual([
+      ["3", "Mapbox GL JS 3.37.1（npm）"],
+      ["1.13", "Mapbox GL JS 1.13.3（本地 fork）"],
+    ]);
+    await versionSelect.setValue("1.13");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("1.13");
+
     const tokenInput = wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']");
     expect(tokenInput.exists()).toBe(true);
     await tokenInput.setValue("pk.test-token");
@@ -135,9 +147,30 @@ describe("ModalSettings", () => {
 
     await select.setValue("ol");
     expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("ol");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("10");
+    expect(wrapper.find("[data-wd-key='modal:settings.maputnik:renderer_version']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").exists()).toBe(false);
     await select.setValue("mlgljs");
     expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("mlgljs");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("6");
+    await select.setValue("mapboxgl");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("3");
+  });
+
+  it("内联渲染器后缀（mapboxgl@1.13）可在 UI 中识别，切换版本后归一化 metadata", async () => {
+    const style = testStyle();
+    (style as any).metadata = { "maputnik:renderer": "mapboxgl@1.13" };
+    const ctx = createTestContext(style);
+    const wrapper = mountWithCordis(ModalSettings, ctx);
+    const select = wrapper.find("[data-wd-key='modal:settings.maputnik:renderer']");
+    const versionSelect = wrapper.find("[data-wd-key='modal:settings.maputnik:renderer_version']");
+    expect((select.element as HTMLSelectElement).value).toBe("mapboxgl");
+    expect((versionSelect.element as HTMLSelectElement).value).toBe("1.13");
+    expect(wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").exists()).toBe(true);
+
+    await versionSelect.setValue("3");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("mapboxgl");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("3");
   });
 
   it("palette 颜色输入与 anchor 选择", async () => {

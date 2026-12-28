@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import {
+  engineFromMetadata,
+  enginesForRenderer,
+  rendererFromMetadata,
+  type MapRendererFamily,
+} from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
 import FieldBlock from "../FieldBlock.vue";
 import JsonLiteralInput from "../JsonLiteralInput.vue";
@@ -66,6 +72,32 @@ function onSectionNumber(section: "light" | "terrain" | "sky" | "transition" | "
 }
 
 const metadata = computed<Record<string, any>>(() => (style.value.metadata as Record<string, any>) ?? {});
+const renderer = computed<MapRendererFamily>(() => rendererFromMetadata(metadata.value));
+const engineOptions = computed(() => enginesForRenderer(renderer.value));
+const currentEngine = computed(() => engineFromMetadata(metadata.value));
+
+function updateMetadata(patch: Record<string, unknown>) {
+  const nextMetadata = { ...((ctx.style.style.metadata as Record<string, unknown> | undefined) ?? {}), ...patch };
+  ctx.style.updateStyle({ ...ctx.style.style, metadata: nextMetadata as any });
+}
+
+function onRendererChange(event: Event) {
+  const nextRenderer = textOf(event) as MapRendererFamily;
+  const defaultVersion = enginesForRenderer(nextRenderer)[0]?.version;
+  updateMetadata({
+    "maputnik:renderer": nextRenderer,
+    ...(defaultVersion ? { "maputnik:renderer_version": defaultVersion } : {}),
+  });
+}
+
+function onEngineVersionChange(event: Event) {
+  // 归一化为家族主值 + 独立版本字段，避免内联后缀（如 mapboxgl@1.13）继续覆盖用户选择
+  updateMetadata({
+    "maputnik:renderer": renderer.value,
+    "maputnik:renderer_version": textOf(event),
+  });
+}
+
 const tokens = [
   { key: "maputnik:openmaptiles_access_token", label: "OpenMapTiles / MapTiler access token" },
   { key: "maputnik:thunderforest_access_token", label: "Thunderforest access token" },
@@ -295,9 +327,9 @@ function useCurrentView() {
         >
           <select
             class="mut-select"
-            :value="metadata['maputnik:renderer'] || 'mlgljs'"
+            :value="renderer"
             data-wd-key="modal:settings.maputnik:renderer"
-            @change="setMetadata('maputnik:renderer', textOf($event))"
+            @change="onRendererChange"
           >
             <option value="mlgljs">MapLibreGL JS</option>
             <option value="mapboxgl">Mapbox GL JS</option>
@@ -305,7 +337,23 @@ function useCurrentView() {
           </select>
         </FieldBlock>
         <FieldBlock
-          v-if="(metadata['maputnik:renderer'] || 'mlgljs') === 'mapboxgl'"
+          v-if="engineOptions.length > 1"
+          :label="t('Renderer version')"
+          :field-spec="{ doc: t('Engine version used to display the style. Mapbox GL JS 1.13 loads the local fork build.') }"
+        >
+          <select
+            class="mut-select"
+            :value="currentEngine.version"
+            data-wd-key="modal:settings.maputnik:renderer_version"
+            @change="onEngineVersionChange"
+          >
+            <option v-for="engine in engineOptions" :key="engine.id" :value="engine.version">
+              {{ t(engine.label) }}
+            </option>
+          </select>
+        </FieldBlock>
+        <FieldBlock
+          v-if="renderer === 'mapboxgl'"
           :label="t('Mapbox access token')"
           :field-spec="{ doc: t('Access token used by the Mapbox GL JS renderer for mapbox:// URLs. Falls back to VITE_MAPBOX_ACCESS_TOKEN.') }"
           wide

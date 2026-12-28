@@ -7,6 +7,8 @@ import type { StyleSpecificationWithId } from "@maputnik/core";
 import {
   MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR,
   MapService,
+  engineFromStyle,
+  loadMapboxGl113FromScript,
   mapboxTokenFromStyle,
   rendererFromStyle,
 } from "./index";
@@ -198,8 +200,9 @@ class FakeMapboxNavigationControl {
 
 interface SetupOptions {
   initialStyle?: StyleSpecificationWithId;
-  config?: Omit<MapServiceConfig, "createMap" | "loadMapboxGl">;
+  config?: Omit<MapServiceConfig, "createMap" | "loadMapboxGl" | "loadMapboxGl113">;
   loader?: () => Promise<MapboxGlRuntime>;
+  loader113?: () => Promise<MapboxGlRuntime>;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -213,18 +216,17 @@ function setup(options: SetupOptions = {}) {
   });
   const maps: FakeMapboxMap[] = [];
   const libremaps: any[] = [];
-  const loader = vi.fn(async () => {
-    if (options.loader) return options.loader();
-    return {
-      Map: class extends FakeMapboxMap {
-        constructor(mapOptions: any) {
-          super(mapOptions);
-          maps.push(this);
-        }
-      },
-      NavigationControl: FakeMapboxNavigationControl,
-    } as unknown as MapboxGlRuntime;
-  });
+  const createRuntime = async () => ({
+    Map: class extends FakeMapboxMap {
+      constructor(mapOptions: any) {
+        super(mapOptions);
+        maps.push(this);
+      }
+    },
+    NavigationControl: FakeMapboxNavigationControl,
+  } as unknown as MapboxGlRuntime);
+  const loader = vi.fn(async () => options.loader ? options.loader() : createRuntime());
+  const loader113 = vi.fn(async () => options.loader113 ? options.loader113() : createRuntime());
   ctx.plugin(MapService, {
     ...(options.config ?? {}),
     createMap: (mapOptions: any) => {
@@ -263,8 +265,9 @@ function setup(options: SetupOptions = {}) {
       return map as any;
     },
     loadMapboxGl: loader,
+    loadMapboxGl113: loader113,
   });
-  return { ctx, maps, libremaps, loader };
+  return { ctx, maps, libremaps, loader, loader113 };
 }
 
 const sleep = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
@@ -276,6 +279,19 @@ describe("rendererFromStyle / mapboxTokenFromStyle", () => {
     expect(rendererFromStyle(makeStyle({ "maputnik:renderer": "mlgljs" }))).toBe("mlgljs");
     expect(rendererFromStyle(makeStyle())).toBe("mlgljs");
     expect(rendererFromStyle(makeStyle({ "maputnik:renderer": "unknown" }))).toBe("mlgljs");
+    expect(rendererFromStyle(makeStyle({ "maputnik:renderer": "mapboxgl-1.13" }))).toBe("mapboxgl");
+    expect(rendererFromStyle(makeStyle({ "maputnik:renderer": "mapboxgl@1.13" }))).toBe("mapboxgl");
+    expect(engineFromStyle(makeStyle({ "maputnik:renderer": "mapboxgl" })).id).toBe("mapboxgl");
+    expect(engineFromStyle(makeStyle({
+      "maputnik:renderer": "mapboxgl",
+      "maputnik:renderer_version": "1.13",
+    })).id).toBe("mapboxgl-1.13");
+    expect(engineFromStyle(makeStyle({
+      "maputnik:renderer": "mapboxgl",
+      "maputnik:renderer_version": "1.13.2",
+    })).id).toBe("mapboxgl-1.13");
+    expect(engineFromStyle(makeStyle({ "maputnik:renderer": "mapboxgl@1.13" })).id).toBe("mapboxgl-1.13");
+    expect(engineFromStyle(makeStyle({ "maputnik:renderer": "mapboxgl" }), "1.13").id).toBe("mapboxgl-1.13");
     expect(mapboxTokenFromStyle(makeStyle({ "maputnik:mapbox_access_token": "  pk.style  " }))).toBe("pk.style");
     expect(mapboxTokenFromStyle(makeStyle({ "maputnik:mapbox_access_token": "   " }))).toBeUndefined();
     expect(mapboxTokenFromStyle(makeStyle())).toBeUndefined();
@@ -504,6 +520,136 @@ describe("MapService Mapbox GL 后端", () => {
     expect(maps[1].removed).toBe(1);
     expect(ctx.map.attached).toBe(false);
     expect(ctx.map.renderer).toBeUndefined();
+  });
+
+  it("可指定 Mapbox GL JS 1.13 本地 fork 版本：无需令牌即可挂载，并按需加载/移除 fork 样式", async () => {
+    const container = document.createElement("div");
+    const { ctx, maps, loader, loader113 } = setup({
+      initialStyle: makeStyle({
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:renderer_version": "1.13",
+      }),
+      config: { mapboxGl113CssUrl: "/engines/mapbox-gl-1.13/mapbox-gl.css" },
+    });
+    await ctx.map.attach(container);
+    expect(loader).not.toHaveBeenCalled();
+    expect(loader113).toHaveBeenCalledTimes(1);
+    expect(maps).toHaveLength(1);
+    expect(ctx.map.attached).toBe(true);
+    expect(ctx.map.renderer).toBe("mapboxgl");
+    expect(ctx.map.engine?.id).toBe("mapboxgl-1.13");
+    expect(ctx.map.engine?.version).toBe("1.13");
+    expect(ctx.map.error).toBe("");
+    expect(maps[0].options.accessToken).toBeUndefined();
+    expect(document.head.querySelector("link[data-maputnik-engine='mapboxgl-1.13']")?.getAttribute("href"))
+      .toContain("/engines/mapbox-gl-1.13/mapbox-gl.css");
+
+    // 切换到 npm Mapbox GL JS 3：无令牌时降级提示并移除 fork 样式，填写令牌后挂载
+    ctx.style.setStyleMetadataProperty("maputnik:renderer_version", "3");
+    await sleep();
+    expect(maps[0].removed).toBe(1);
+    expect(ctx.map.error).toBe(MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR);
+    expect(document.head.querySelector("link[data-maputnik-engine='mapboxgl-1.13']")).toBeNull();
+    ctx.style.setStyleMetadataProperty("maputnik:mapbox_access_token", "pk.v3");
+    await sleep();
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(maps).toHaveLength(2);
+    expect(ctx.map.engine?.id).toBe("mapboxgl");
+    expect(maps[1].options.accessToken).toBe("pk.v3");
+
+    // 再切回 1.13；卸载后 fork 样式被清理
+    ctx.style.setStyleMetadataProperty("maputnik:renderer_version", "1.13");
+    await sleep();
+    expect(loader113).toHaveBeenCalledTimes(2);
+    expect(maps).toHaveLength(3);
+    expect(ctx.map.engine?.id).toBe("mapboxgl-1.13");
+    expect(document.head.querySelector("link[data-maputnik-engine='mapboxgl-1.13']")).not.toBeNull();
+    ctx.map.detach();
+    expect(document.head.querySelector("link[data-maputnik-engine='mapboxgl-1.13']")).toBeNull();
+  });
+
+  it("缺少令牌的 v3 切换到 1.13 fork 后自动恢复挂载；配置默认版本也可指定 1.13", async () => {
+    const { ctx, maps, loader, loader113 } = setup({
+      initialStyle: makeStyle({ "maputnik:renderer": "mapboxgl" }),
+    });
+    const container = document.createElement("div");
+    await ctx.map.attach(container);
+    expect(ctx.map.error).toBe(MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR);
+    expect(maps).toHaveLength(0);
+
+    ctx.style.setStyleMetadataProperty("maputnik:renderer_version", "1.13");
+    await sleep();
+    expect(loader).not.toHaveBeenCalled();
+    expect(loader113).toHaveBeenCalledTimes(1);
+    expect(maps).toHaveLength(1);
+    expect(ctx.map.error).toBe("");
+    expect(ctx.map.engine?.id).toBe("mapboxgl-1.13");
+
+    // MapService 配置 rendererVersion 作为 metadata 缺省版本
+    const configured = setup({
+      initialStyle: makeStyle({ "maputnik:renderer": "mapboxgl" }),
+      config: { rendererVersion: "1.13.2" },
+    });
+    await configured.ctx.map.attach(document.createElement("div"));
+    expect(configured.loader).not.toHaveBeenCalled();
+    expect(configured.loader113).toHaveBeenCalledTimes(1);
+    expect(configured.ctx.map.engine?.id).toBe("mapboxgl-1.13");
+    expect(configured.ctx.map.attached).toBe(true);
+  });
+
+  it("1.13 fork 加载失败时记录错误，切回 v3 可自动恢复", async () => {
+    const { ctx, maps, loader, loader113 } = setup({
+      initialStyle: makeStyle({
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:renderer_version": "1.13",
+      }),
+      loader113: async () => { throw new Error("fork asset missing"); },
+    });
+    await ctx.map.attach(document.createElement("div"));
+    expect(ctx.map.attached).toBe(false);
+    expect(ctx.map.error).toBe("fork asset missing");
+
+    ctx.style.setStyleMetadataProperty("maputnik:renderer_version", "3");
+    ctx.style.setStyleMetadataProperty("maputnik:mapbox_access_token", "pk.recover");
+    await sleep();
+    expect(loader113).toHaveBeenCalledTimes(1);
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(maps).toHaveLength(1);
+    expect(ctx.map.error).toBe("");
+    expect(ctx.map.attached).toBe(true);
+  });
+
+  it("loadMapboxGl113FromScript 复用已存在的 1.13 全局运行时，并在脚本加载失败后清理缓存", async () => {
+    const win = window as any;
+    const previous = win.mapboxgl;
+    const fakeRuntime = {
+      version: "1.13.3",
+      Map: FakeMapboxMap as unknown as MapboxGlRuntime["Map"],
+      NavigationControl: FakeMapboxNavigationControl,
+    };
+    try {
+      win.mapboxgl = fakeRuntime;
+      const runtime = await loadMapboxGl113FromScript("http://example.test/mapbox-gl.js");
+      expect(runtime.version).toBe("1.13.3");
+      expect(runtime.Map).toBe(fakeRuntime.Map);
+
+      // 全局不是 1.13 时走 script 加载；模拟 onerror 验证失败可重试
+      win.mapboxgl = { version: "3.0.0" };
+      const originalAppend = document.head.appendChild.bind(document.head);
+      document.head.appendChild = ((node: any) => {
+        if (node?.tagName === "SCRIPT") {
+          queueMicrotask(() => node.onerror?.(new Event("error")));
+          return node;
+        }
+        return originalAppend(node);
+      }) as typeof document.head.appendChild;
+      await expect(loadMapboxGl113FromScript("http://example.test/missing-mapbox-gl.js"))
+        .rejects.toThrow("Failed to load Mapbox GL JS 1.13");
+      document.head.appendChild = originalAppend;
+    } finally {
+      document.head.appendChild = document.head.appendChild.bind(document.head);
+      win.mapboxgl = previous;
+    }
   });
 
   it("Mapbox 样式变化调用 setStyle；加载器失败或加载期间 detach 时记录错误且不泄漏", async () => {
