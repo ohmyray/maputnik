@@ -6,6 +6,7 @@ import { MapService } from "@maputnik/map";
 import { LocalStorageStyleStore, getStyleUrlFromAddressbarAndRemoveItIfNeeded, loadStyleUrl } from "@maputnik/core";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "mapbox-gl/dist/mapbox-gl.css";
 import "ol/ol.css";
 import "@maputnik/vue-ui/style.css";
 import "./styles.css";
@@ -42,7 +43,9 @@ async function bootstrap() {
   ctx.plugin(StyleService, { initialStyle, store });
   ctx.plugin(sourceCatalogPlugin);
   ctx.plugin(assetCatalogPlugin);
-  ctx.plugin(MapService);
+  ctx.plugin(MapService, {
+    mapboxAccessToken: import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || undefined,
+  });
   ctx.plugin(UiService);
   ctx.plugin(layerListPlugin);
   ctx.plugin(layerEditorPlugin);

@@ -102,6 +102,21 @@ describe("AppToolbar", () => {
     expect(wrapper.find("[data-wd-key='root:skip:map-view']").exists()).toBe(true);
   });
 
+  it("地图跳过链接优先聚焦当前渲染器画布（含 Mapbox GL canvas）", async () => {
+    const ctx = createCtx();
+    const wrapper = mountToolbar(ctx);
+    const mapboxCanvas = document.createElement("div");
+    mapboxCanvas.className = "mapboxgl-canvas";
+    mapboxCanvas.tabIndex = 0;
+    document.body.appendChild(mapboxCanvas);
+    try {
+      await wrapper.find("[data-wd-key='root:skip:map-view']").trigger("click");
+      expect(document.activeElement).toBe(mapboxCanvas);
+    } finally {
+      mapboxCanvas.remove();
+    }
+  });
+
   it("宽度不足时把低优先级入口收进 nav:menu 溢出菜单", async () => {
     const ctx = createCtx();
     const wrapper = mountToolbar(ctx);

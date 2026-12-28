@@ -118,13 +118,24 @@ describe("ModalSettings", () => {
     expect(ctx.style.style.sprite).toBeUndefined();
   });
 
-  it("支持设置 maputnik:renderer 渲染器元数据", async () => {
+  it("支持设置 maputnik:renderer 渲染器与 Mapbox 访问令牌元数据", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalSettings, ctx);
     const select = wrapper.find("[data-wd-key='modal:settings.maputnik:renderer']");
     expect((select.element as HTMLSelectElement).value).toBe("mlgljs");
+    expect(select.findAll("option").map(option => option.attributes("value"))).toEqual(["mlgljs", "mapboxgl", "ol"]);
+    expect(wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").exists()).toBe(false);
+
+    await select.setValue("mapboxgl");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("mapboxgl");
+    const tokenInput = wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']");
+    expect(tokenInput.exists()).toBe(true);
+    await tokenInput.setValue("pk.test-token");
+    expect((ctx.style.style.metadata as any)["maputnik:mapbox_access_token"]).toBe("pk.test-token");
+
     await select.setValue("ol");
     expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("ol");
+    expect(wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").exists()).toBe(false);
     await select.setValue("mlgljs");
     expect((ctx.style.style.metadata as any)["maputnik:renderer"]).toBe("mlgljs");
   });
@@ -470,6 +481,19 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("ModalDebug 在 Mapbox GL 渲染器下显示与 MapLibre 相同的调试开关", async () => {
+    const wrapper = mount(ModalDebug, {
+      props: {
+        debugOptions: { showTileBoundaries: true },
+        renderer: "mapboxgl",
+        view: { center: [113.3, 23.1], zoom: 12 },
+      },
+    });
+    expect(wrapper.find("[data-wd-key='modal:debug.showTileBoundaries']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='modal:debug.max-zoom']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='modal:debug.debugToolbox']").exists()).toBe(false);
   });
 
   it("ModalDebug 在 OpenLayers 渲染器下只显示 debugToolbox 选项", async () => {

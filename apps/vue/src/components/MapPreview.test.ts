@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { Context } from "cordis";
@@ -95,10 +95,10 @@ class FakeMap {
   }
 }
 
-function createCtx(options: Record<string, unknown> = {}) {
+function createCtx(options: Record<string, unknown> = {}, initialStyle = createDemoStyle()) {
   const ctx = new Context();
   ctx.plugin(SpecService);
-  ctx.plugin(StyleService, { initialStyle: createDemoStyle() });
+  ctx.plugin(StyleService, { initialStyle });
   let created: FakeMap | undefined;
   ctx.plugin(MapService, {
     ...options,
@@ -117,6 +117,81 @@ function mountPreview(ctx: Context) {
 }
 
 describe("MapPreview 组件", () => {
+  it("metadata 为 mapboxgl 时通过 ctx.map 挂载 Mapbox GL 并添加 Mapbox 样式控件", async () => {
+    const style = createDemoStyle();
+    style.metadata = { "maputnik:renderer": "mapboxgl", "maputnik:mapbox_access_token": "pk.preview" };
+    const createdMaps: FakeMap[] = [];
+    class FakeMapboxNavigationControl {
+      constructor(public options?: any) {}
+    }
+    const ctx = new Context();
+    ctx.plugin(SpecService);
+    ctx.plugin(StyleService, { initialStyle: style });
+    ctx.plugin(MapService, {
+      loadMapboxGl: async () => ({
+        Map: class extends FakeMap {
+          constructor(options: any) {
+            super(options);
+            createdMaps.push(this);
+          }
+        } as any,
+        NavigationControl: FakeMapboxNavigationControl as any,
+      }),
+    });
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+
+    expect(ctx.map.renderer).toBe("mapboxgl");
+    expect(ctx.map.attached).toBe(true);
+    expect(createdMaps[0]?.options.accessToken).toBe("pk.preview");
+    expect(createdMaps[0]?.controls).toHaveLength(2);
+    expect(createdMaps[0]?.controls[0][0].constructor.name).toBe("ZoomControl");
+    expect(createdMaps[0]?.controls[1][0]).toBeInstanceOf(FakeMapboxNavigationControl);
+    expect(ctx.map.renderer).toBe("mapboxgl");
+
+    wrapper.unmount();
+    expect(createdMaps[0]?.removed).toBe(1);
+    expect(ctx.map.attached).toBe(false);
+  });
+
+  it("缺少 Mapbox 令牌时展示本地化指引，填写令牌后自动挂载 Mapbox GL", async () => {
+    const style = createDemoStyle();
+    style.metadata = { "maputnik:renderer": "mapboxgl" };
+    const createdMaps: FakeMap[] = [];
+    const loader = vi.fn(async () => ({
+      Map: class extends FakeMap {
+        constructor(options: any) {
+          super(options);
+          createdMaps.push(this);
+        }
+      } as any,
+      NavigationControl: class {
+        constructor(public options?: any) {}
+      } as any,
+    }));
+    const ctx = new Context();
+    ctx.plugin(SpecService);
+    ctx.plugin(StyleService, { initialStyle: style });
+    ctx.plugin(MapService, { loadMapboxGl: loader });
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+
+    expect(loader).not.toHaveBeenCalled();
+    expect(createdMaps).toHaveLength(0);
+    expect(ctx.map.attached).toBe(false);
+    expect(wrapper.find(".mut-map-preview__error").text()).toContain("Mapbox GL JS 需要有效的访问令牌");
+
+    ctx.style.setStyleMetadataProperty("maputnik:mapbox_access_token", "pk.after");
+    await flushPromises();
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(createdMaps[0]?.options.accessToken).toBe("pk.after");
+    expect(ctx.map.attached).toBe(true);
+    expect(wrapper.find(".mut-map-preview__error").exists()).toBe(false);
+
+    wrapper.unmount();
+    expect(createdMaps[0]?.removed).toBe(1);
+  });
+
   it("挂载时通过 ctx.map 创建地图并渲染 HUD 缩放，卸载时 detach 释放", async () => {
     const { ctx, getMap } = createCtx();
     const wrapper = mountPreview(ctx);

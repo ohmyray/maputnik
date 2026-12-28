@@ -18,6 +18,7 @@
     "@maputnik/vue-ui": "*",
     "buffer": "^6.0.3",
     "cordis": "^3.18.1",
+    "mapbox-gl": "^3.37.1",
     "maplibre-gl": "^6.23.1",
     "vue": "^3.5.48"
   },

@@ -13,12 +13,16 @@ import type {
   LngLatBoundsLike,
   LngLatLike,
   Map as MaplibreMap,
-  MapGeoJSONFeature,
   MapOptions,
   NavigationControlOptions,
   PointLike,
   QueryRenderedFeaturesOptions,
 } from "maplibre-gl";
+import type {
+  Map as MapboxMap,
+  MapOptions as MapboxMapOptions,
+  NavigationControlOptions as MapboxNavigationControlOptions,
+} from "mapbox-gl/esm";
 import type {} from "@maputnik/cordis";
 import type { StyleSpecificationWithId } from "@maputnik/core";
 import { createEmptyStyle } from "@maputnik/core";
@@ -45,16 +49,37 @@ import type {
 /** 可注入的地图实例工厂，默认使用 `maplibre-gl` 的 `Map`；测试可替换为假实现。 */
 export type MapFactory = (options: MapOptions) => MaplibreMap | Promise<MaplibreMap>;
 
+/** 支持的渲染器：MapLibre GL JS（默认）、Mapbox GL JS、OpenLayers（实验）。 */
+export type MapRenderer = "mlgljs" | "mapboxgl" | "ol";
+
+/** MapLibre 与 Mapbox GL 共享的底层 GL 地图实例联合类型。 */
+export type GlMap = MaplibreMap | MapboxMap;
+
+/** Mapbox GL 运行时模块（按需动态加载，测试可注入假实现）。 */
+export interface MapboxGlRuntime {
+  Map: new (options: MapboxMapOptions) => MapboxMap;
+  NavigationControl: new (options?: MapboxNavigationControlOptions) => unknown;
+}
+
+/** 加载 Mapbox GL 运行时模块的工厂（默认动态 import `mapbox-gl/esm`）。 */
+export type MapboxGlLoader = () => Promise<MapboxGlRuntime>;
+
 /** 地理编码搜索提供者（默认使用 Nominatim），测试或私有部署可注入。 */
 export type MapSearchProvider = (query: string) => Promise<MapSearchResult[]>;
 
 export interface MapServiceConfig {
-  /** 自定义地图工厂（测试或替换地图引擎时使用） */
+  /** 自定义地图工厂（测试或替换 MapLibre 引擎时使用） */
   createMap?: MapFactory;
+  /** 自定义 Mapbox GL 运行时加载器（测试或替换 Mapbox 引擎时使用） */
+  loadMapboxGl?: MapboxGlLoader;
   /** 自定义 OpenLayers 后端工厂（测试或替换 OpenLayers 引擎时使用） */
   createOpenLayersBackend?: (callbacks: OpenLayersCallbacks) => OpenLayersBackendLike;
   /** 传给 MapLibre Map 的额外初始化选项 */
   mapOptions?: Partial<MapOptions>;
+  /** 传给 Mapbox GL Map 的额外初始化选项 */
+  mapboxMapOptions?: Partial<MapboxMapOptions>;
+  /** Mapbox GL 访问令牌回退值；样式 metadata `maputnik:mapbox_access_token` 优先 */
+  mapboxAccessToken?: string;
   /** 空样式预览时的背景层颜色 */
   previewBackgroundColor?: string;
   /** 样式里没有 center 时的默认中心点 */
@@ -75,10 +100,39 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 从样式 metadata 读取渲染器类型，默认 mlgljs；仅识别 ol 实验渲染器。 */
-export function rendererFromStyle(style: StyleSpecificationWithId): "mlgljs" | "ol" {
+/** 从样式 metadata 读取渲染器类型，默认 mlgljs；识别 mapboxgl 与 ol 实验渲染器。 */
+export function rendererFromStyle(style: StyleSpecificationWithId): MapRenderer {
   const renderer = (style as any)?.metadata?.["maputnik:renderer"];
-  return renderer === "ol" ? "ol" : "mlgljs";
+  if (renderer === "ol") return "ol";
+  if (renderer === "mapboxgl") return "mapboxgl";
+  return "mlgljs";
+}
+
+/** 缺少 Mapbox 访问令牌时统一使用的错误标记（界面层据此展示本地化指引）。 */
+export const MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR = "MAPBOX_ACCESS_TOKEN_REQUIRED";
+
+/** 从样式 metadata 读取 Mapbox 访问令牌（`maputnik:mapbox_access_token`）。 */
+export function mapboxTokenFromStyle(style: StyleSpecificationWithId): string | undefined {
+  const token = (style as any)?.metadata?.["maputnik:mapbox_access_token"];
+  if (typeof token !== "string") return undefined;
+  const trimmed = token.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function transformRequestUrl(url: string): { url: string } {
+  let nextUrl = url;
+  if (nextUrl.startsWith("/") && typeof window !== "undefined" && window.location) {
+    nextUrl = `${window.location.origin}${nextUrl}`;
+  }
+  return { url: nextUrl };
+}
+
+async function defaultLoadMapboxGl(): Promise<MapboxGlRuntime> {
+  const mod = await import("mapbox-gl/esm");
+  return {
+    Map: mod.Map as unknown as MapboxGlRuntime["Map"],
+    NavigationControl: mod.NavigationControl as unknown as MapboxGlRuntime["NavigationControl"],
+  };
 }
 
 let pmtilesRegistered = false;
@@ -94,21 +148,23 @@ function ensurePmtilesProtocol(): void {
 }
 
 /**
- * MapService（`ctx.map`）：把 MapLibre 地图的生命周期、样式同步、相机命令、
- * 要素查询与交互事件统一封装为一个 Cordis 服务。
+ * MapService（`ctx.map`）：把 MapLibre GL / Mapbox GL / OpenLayers 地图的生命周期、
+ * 样式同步、相机命令、要素查询与交互事件统一封装为一个 Cordis 服务。
  *
  * 职责边界：
  * - 地图预览样式由 `ctx.style` 的 `style/changed` 事件驱动（有校验错误时使用 dirtyStyle）；
  * - 组件只负责把容器挂载到 `ctx.map.attach(container)`，并通过 `map/view` 等事件同步界面；
  * - 后续地图交互（相机移动、要素拾取、点击/悬停事件、控件等）都通过本服务完成，
- *   MapLibre 实例保持私有，避免组件或插件绕过 Cordis 层直接操作地图。
+ *   底层地图实例保持私有，避免组件或插件绕过 Cordis 层直接操作地图。
  */
 export class MapService extends Service<MapServiceConfig> {
   static inject = ["style"];
 
-  private map: MaplibreMap | undefined;
+  private map: GlMap | undefined;
   private ol: OpenLayersBackendLike | undefined;
-  private activeRenderer: "mlgljs" | "ol" | undefined;
+  private activeRenderer: MapRenderer | undefined;
+  private mapboxRuntime: MapboxGlRuntime | undefined;
+  private mapboxToken: string | undefined;
   private container: HTMLElement | undefined;
   private attachToken = 0;
   private state: MapViewState;
@@ -154,7 +210,7 @@ export class MapService extends Service<MapServiceConfig> {
   }
 
   /** 当前挂载的渲染器类型；未挂载时返回 undefined。 */
-  get renderer(): "mlgljs" | "ol" | undefined {
+  get renderer(): MapRenderer | undefined {
     return this.activeRenderer;
   }
 
@@ -236,6 +292,31 @@ export class MapService extends Service<MapServiceConfig> {
   refreshStyle(): void {
     const style = this.getActiveStyle();
     const targetRenderer = rendererFromStyle(style);
+    const nextMapboxToken = mapboxTokenFromStyle(style)
+      ?? (this.config.mapboxAccessToken?.trim() || undefined);
+    if (this.container && !this.map && !this.ol) {
+      // 之前因缺少 Mapbox 访问令牌未能挂载：令牌补齐或切换到其他渲染器时重新挂载
+      const shouldAttach = targetRenderer !== this.activeRenderer
+        || (targetRenderer === "mapboxgl" && Boolean(nextMapboxToken));
+      if (!shouldAttach) return;
+      const container = this.container;
+      this.detach();
+      void this.attach(container);
+      return;
+    }
+    if (
+      this.map &&
+      this.container &&
+      this.activeRenderer === "mapboxgl" &&
+      targetRenderer === "mapboxgl" &&
+      nextMapboxToken !== this.mapboxToken
+    ) {
+      // 样式里的 Mapbox 访问令牌变化时重新挂载，使 mapbox:// 请求使用新令牌
+      const container = this.container;
+      this.detach();
+      void this.attach(container);
+      return;
+    }
     if (this.isAttached() && this.container && targetRenderer !== this.activeRenderer) {
       // 渲染器切换（对应 React App 中 maputnik:renderer 变化时重新挂载地图组件）
       void this.attach(this.container);
@@ -252,7 +333,7 @@ export class MapService extends Service<MapServiceConfig> {
     }
     if (!this.map) return;
     try {
-      this.map.setStyle(style as any);
+      (this.map as any).setStyle(style as any);
       this.clearError();
     } catch (error) {
       this.setError(errorMessage(error));
@@ -336,6 +417,8 @@ export class MapService extends Service<MapServiceConfig> {
       ? [Number(preview.center[0]), Number(preview.center[1])]
       : (this.config.center ?? DEFAULT_MAP_CENTER);
     const zoom = typeof preview.zoom === "number" ? preview.zoom : (this.config.zoom ?? DEFAULT_MAP_ZOOM);
+    const nextMapboxToken = mapboxTokenFromStyle(style)
+      ?? (this.config.mapboxAccessToken?.trim() || undefined);
 
     if (targetRenderer === "ol") {
       const backendRef: { current: OpenLayersBackendLike | undefined } = { current: undefined };
@@ -423,44 +506,76 @@ export class MapService extends Service<MapServiceConfig> {
       return;
     }
 
-    const mapOptions = this.config.mapOptions ?? {};
-    const options: MapOptions = {
-      ...mapOptions,
-      container,
-      style: style as unknown as MapOptions["style"],
-      center: center as unknown as LngLatLike,
-      zoom,
-      hash: mapOptions.hash ?? true,
-      transformRequest: mapOptions.transformRequest ?? ((url: string) => {
-        let nextUrl = url;
-        if (nextUrl.startsWith("/") && typeof window !== "undefined" && window.location) {
-          nextUrl = `${window.location.origin}${nextUrl}`;
-        }
-        return { url: nextUrl };
-      }),
-      localIdeographFontFamily: mapOptions.localIdeographFontFamily ?? false,
-      attributionControl: mapOptions.attributionControl ?? { compact: true },
-    };
+    let map: GlMap | undefined;
 
-    let map: MaplibreMap;
-    try {
-      if (this.config.createMap) {
-        map = await this.config.createMap(options);
-      } else {
-        ensurePmtilesProtocol();
-        map = new maplibregl.Map(options);
+    if (targetRenderer === "mapboxgl") {
+      if (!nextMapboxToken) {
+        // Mapbox GL JS v2+ 强制要求访问令牌；缺少时先给出明确提示，待填写令牌后自动挂载
+        this.setError(MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR);
+        return;
       }
-    } catch (error) {
-      if (token === this.attachToken) {
-        this.container = undefined;
-        this.setError(errorMessage(error));
+      const mapOptions = this.config.mapboxMapOptions ?? {};
+      const options: MapboxMapOptions = {
+        ...mapOptions,
+        container,
+        style: style as unknown as MapboxMapOptions["style"],
+        center: center as unknown as MapboxMapOptions["center"],
+        zoom,
+        hash: mapOptions.hash ?? true,
+        transformRequest: mapOptions.transformRequest ?? transformRequestUrl,
+        attributionControl: typeof mapOptions.attributionControl === "boolean" ? mapOptions.attributionControl : true,
+      };
+      if (nextMapboxToken) options.accessToken = nextMapboxToken;
+      try {
+        const loader = this.config.loadMapboxGl ?? defaultLoadMapboxGl;
+        const runtime = await loader();
+        if (token !== this.attachToken) return;
+        map = new runtime.Map(options) as unknown as GlMap;
+        this.mapboxRuntime = runtime;
+        this.mapboxToken = nextMapboxToken;
+      } catch (error) {
+        if (token === this.attachToken) {
+          this.mapboxRuntime = undefined;
+          this.mapboxToken = undefined;
+          this.container = undefined;
+          this.activeRenderer = undefined;
+          this.setError(errorMessage(error));
+        }
+        return;
       }
-      return;
+    } else {
+      const mapOptions = this.config.mapOptions ?? {};
+      const options: MapOptions = {
+        ...mapOptions,
+        container,
+        style: style as unknown as MapOptions["style"],
+        center: center as unknown as LngLatLike,
+        zoom,
+        hash: mapOptions.hash ?? true,
+        transformRequest: mapOptions.transformRequest ?? transformRequestUrl,
+        localIdeographFontFamily: mapOptions.localIdeographFontFamily ?? false,
+        attributionControl: mapOptions.attributionControl ?? { compact: true },
+      };
+      try {
+        if (this.config.createMap) {
+          map = await this.config.createMap(options);
+        } else {
+          ensurePmtilesProtocol();
+          map = new maplibregl.Map(options);
+        }
+      } catch (error) {
+        if (token === this.attachToken) {
+          this.container = undefined;
+          this.setError(errorMessage(error));
+        }
+        return;
+      }
     }
 
+    if (!map) return;
     if (token !== this.attachToken) {
       try {
-        map.remove();
+        (map as any).remove();
       } catch {
         // 地图从未真正初始化成功时 remove 可能抛错，忽略即可
       }
@@ -468,6 +583,7 @@ export class MapService extends Service<MapServiceConfig> {
     }
 
     this.map = map;
+    this.state = { ...this.state, error: "" };
     this.navControl = undefined;
     this.zoomControl = undefined;
     this.bindMapEvents(map);
@@ -480,10 +596,13 @@ export class MapService extends Service<MapServiceConfig> {
     this.attachToken++;
     const map = this.map;
     const ol = this.ol;
+    const hadState = Boolean(map || ol || this.container || this.state.error);
     this.map = undefined;
     this.ol = undefined;
     this.container = undefined;
     this.activeRenderer = undefined;
+    this.mapboxRuntime = undefined;
+    this.mapboxToken = undefined;
     this.navControl = undefined;
     this.zoomControl = undefined;
     if (map) {
@@ -501,97 +620,97 @@ export class MapService extends Service<MapServiceConfig> {
       }
     }
     this.state = { ...this.state, ready: false, bounds: null, error: "" };
-    if (map || ol) this.ctx.emit("map/view", this.getViewState());
+    if (hadState) this.ctx.emit("map/view", this.getViewState());
   }
 
   /* ------------------------------ 相机命令 ------------------------------ */
 
   flyTo(options: FlyToOptions): this {
     if (this.ol) this.ol.flyTo(options);
-    else this.map?.flyTo(options);
+    else (this.map as any)?.flyTo(options);
     return this;
   }
 
   easeTo(options: EaseToOptions): this {
     if (this.ol) this.ol.easeTo(options);
-    else this.map?.easeTo(options);
+    else (this.map as any)?.easeTo(options);
     return this;
   }
 
   jumpTo(options: JumpToOptions): this {
     if (this.ol) this.ol.jumpTo(options);
-    else this.map?.jumpTo(options);
+    else (this.map as any)?.jumpTo(options);
     return this;
   }
 
   fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions): this {
     if (this.ol) this.ol.fitBounds(bounds, options);
-    else this.map?.fitBounds(bounds, options);
+    else (this.map as any)?.fitBounds(bounds, options);
     return this;
   }
 
   zoomIn(options?: AnimationOptions): this {
     if (this.ol) this.ol.zoomIn(options);
-    else this.map?.zoomIn(options);
+    else (this.map as any)?.zoomIn(options);
     return this;
   }
 
   zoomOut(options?: AnimationOptions): this {
     if (this.ol) this.ol.zoomOut(options);
-    else this.map?.zoomOut(options);
+    else (this.map as any)?.zoomOut(options);
     return this;
   }
 
   setZoom(zoom: number): this {
     if (this.ol) this.ol.setZoom(zoom);
-    else this.map?.setZoom(zoom);
+    else (this.map as any)?.setZoom(zoom);
     return this;
   }
 
   setCenter(center: LngLatLike): this {
     if (this.ol) this.ol.setCenter(center);
-    else this.map?.setCenter(center);
+    else (this.map as any)?.setCenter(center);
     return this;
   }
 
   setBearing(bearing: number): this {
     if (this.ol) this.ol.setBearing(bearing);
-    else this.map?.setBearing(bearing);
+    else (this.map as any)?.setBearing(bearing);
     return this;
   }
 
   setPitch(pitch: number): this {
     if (this.ol) this.ol.setPitch(pitch);
-    else this.map?.setPitch(pitch);
+    else (this.map as any)?.setPitch(pitch);
     return this;
   }
 
   resetNorth(options?: AnimationOptions): this {
     if (this.ol) this.ol.resetNorth(options);
-    else this.map?.resetNorth(options);
+    else (this.map as any)?.resetNorth(options);
     return this;
   }
 
   /** 停止当前正在执行的相机动画。 */
   stopAnimation(): this {
     if (this.ol) this.ol.stop();
-    else this.map?.stop();
+    else (this.map as any)?.stop();
     return this;
   }
 
   resize(): this {
     if (this.ol) this.ol.resize();
-    else this.map?.resize();
+    else (this.map as any)?.resize();
     return this;
   }
 
   addControl(control: IControl, position?: ControlPosition): this {
-    if (!this.ol) this.map?.addControl(control, position);
+    if (!this.ol) (this.map as any)?.addControl(control, position);
     return this;
   }
 
   removeControl(control: IControl): this {
-    if (!this.ol) this.map?.removeControl(control);
+    if (!this.ol) (this.map as any)?.removeControl(control);
     return this;
   }
 
@@ -601,11 +720,13 @@ export class MapService extends Service<MapServiceConfig> {
       this.ol.addZoomControl?.(position, label);
       return this;
     }
-    if (!this.map || typeof (this.map as any).addControl !== "function") return this;
-    if (this.zoomControl) this.map.removeControl(this.zoomControl);
-    const control = new ZoomControl(label);
-    this.map.addControl(control, position);
-    this.zoomControl = control;
+    const map = this.map as any;
+    if (!map || typeof map.addControl !== "function") return this;
+    if (this.zoomControl) map.removeControl(this.zoomControl);
+    const engine = this.activeRenderer === "mapboxgl" ? "mapboxgl" : "maplibregl";
+    const control = new ZoomControl(label, engine);
+    map.addControl(control, position);
+    this.zoomControl = control as unknown as IControl;
     return this;
   }
 
@@ -614,23 +735,31 @@ export class MapService extends Service<MapServiceConfig> {
       this.ol.removeZoomControl?.();
       return this;
     }
-    if (this.map && this.zoomControl) this.map.removeControl(this.zoomControl);
+    const map = this.map as any;
+    if (map && this.zoomControl) map.removeControl(this.zoomControl);
     this.zoomControl = undefined;
     return this;
   }
 
-  /** 添加 MapLibre 导航控件（缩放文本 + 指北针，默认右上角）；未挂载时安全 no-op。 */
+  /** 添加导航控件（缩放文本 + 指北针 + 缩放按钮，默认右上角）；未挂载时安全 no-op。 */
   addNavigationControl(position: ControlPosition = "top-right", options?: NavigationControlOptions): this {
     if (this.ol) {
       this.ol.addNavigationControl?.(position, options);
       return this;
     }
-    if (!this.map || typeof (this.map as any).addControl !== "function") return this;
-    if (this.navControl) this.map.removeControl(this.navControl);
+    const map = this.map as any;
+    if (!map || typeof map.addControl !== "function") return this;
+    if (this.navControl) map.removeControl(this.navControl);
     this.addZoomControl(position);
-    const control = new maplibregl.NavigationControl({ visualizePitch: true, ...(options ?? {}) });
-    this.map.addControl(control, position);
-    this.navControl = control;
+    let control: unknown;
+    if (this.activeRenderer === "mapboxgl") {
+      if (!this.mapboxRuntime) return this;
+      control = new this.mapboxRuntime.NavigationControl({ visualizePitch: true, ...(options ?? {}) });
+    } else {
+      control = new maplibregl.NavigationControl({ visualizePitch: true, ...(options ?? {}) });
+    }
+    map.addControl(control, position);
+    this.navControl = control as IControl;
     return this;
   }
 
@@ -639,7 +768,8 @@ export class MapService extends Service<MapServiceConfig> {
       this.ol.removeNavigationControl?.();
       return this;
     }
-    if (this.map && this.navControl) this.map.removeControl(this.navControl);
+    const map = this.map as any;
+    if (map && this.navControl) map.removeControl(this.navControl);
     this.navControl = undefined;
     this.removeZoomControl();
     return this;
@@ -694,15 +824,16 @@ export class MapService extends Service<MapServiceConfig> {
       return this.ol.queryFeatures(geometryOrOptions, layers ? { layers } : undefined);
     }
     if (!this.map) return [];
+    const map = this.map as any;
     try {
-      let features: MapGeoJSONFeature[];
+      let features: any[];
       if (geometryOrOptions === undefined || this.isQueryOptions(geometryOrOptions)) {
         const queryOptions = (geometryOrOptions ?? options) as QueryRenderedFeaturesOptions | undefined;
         features = queryOptions
-          ? this.map.queryRenderedFeatures(queryOptions)
-          : this.map.queryRenderedFeatures();
+          ? map.queryRenderedFeatures(queryOptions)
+          : map.queryRenderedFeatures();
       } else {
-        features = this.map.queryRenderedFeatures(this.toMaplibreGeometry(geometryOrOptions), options);
+        features = map.queryRenderedFeatures(this.toMaplibreGeometry(geometryOrOptions), options);
       }
       return features.map(feature => this.toFeatureInfo(feature));
     } catch {
@@ -714,7 +845,7 @@ export class MapService extends Service<MapServiceConfig> {
   project(lngLat: LngLatLike): MapPoint | null {
     if (this.ol) return this.ol.project(lngLat);
     if (!this.map) return null;
-    const point = this.map.project(lngLat);
+    const point = (this.map as any).project(lngLat);
     return { x: point.x, y: point.y };
   }
 
@@ -723,7 +854,7 @@ export class MapService extends Service<MapServiceConfig> {
     if (this.ol) return this.ol.unproject(point);
     if (!this.map) return null;
     const position = Array.isArray(point) ? point : [point.x, point.y];
-    const lngLat = this.map.unproject(position as PointLike);
+    const lngLat = (this.map as any).unproject(position as PointLike);
     return [lngLat.lng, lngLat.lat];
   }
 
@@ -753,7 +884,7 @@ export class MapService extends Service<MapServiceConfig> {
 
   private updateView(): void {
     if (!this.map) return;
-    const map = this.map;
+    const map = this.map as any;
     try {
       const center = map.getCenter();
       const bounds = map.getBounds();
@@ -778,7 +909,7 @@ export class MapService extends Service<MapServiceConfig> {
     this.ctx.emit("map/view", this.getViewState());
   }
 
-  private toFeatureInfo(feature: MapGeoJSONFeature): MapFeatureInfo {
+  private toFeatureInfo(feature: any): MapFeatureInfo {
     const layer = feature.layer as any;
     return {
       id: feature.id,
@@ -803,7 +934,7 @@ export class MapService extends Service<MapServiceConfig> {
     };
   }
 
-  private bindMapEvents(map: MaplibreMap): void {
+  private bindMapEvents(map: GlMap): void {
     const listen = (type: string, listener: (event: any) => void) => {
       (map as any).on(type, listener);
     };
@@ -818,7 +949,13 @@ export class MapService extends Service<MapServiceConfig> {
     listen("error", (event: any) => {
       if (this.map !== map) return;
       const message = event?.error?.message;
-      if (typeof message === "string" && message) this.setError(message);
+      if (typeof message !== "string" || !message) return;
+      // Mapbox GL 的令牌缺失/无效错误统一映射为标记，由界面展示本地化指引
+      if (this.activeRenderer === "mapboxgl" && /access token/i.test(message) && /mapbox/i.test(message)) {
+        this.setError(MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR);
+        return;
+      }
+      this.setError(message);
     });
 
     for (const type of ["zoom", "moveend", "rotateend", "pitchend", "resize"]) {

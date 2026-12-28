@@ -300,8 +300,26 @@ function useCurrentView() {
             @change="setMetadata('maputnik:renderer', textOf($event))"
           >
             <option value="mlgljs">MapLibreGL JS</option>
+            <option value="mapboxgl">Mapbox GL JS</option>
             <option value="ol">{{ t("OpenLayers (experimental)") }}</option>
           </select>
+        </FieldBlock>
+        <FieldBlock
+          v-if="(metadata['maputnik:renderer'] || 'mlgljs') === 'mapboxgl'"
+          :label="t('Mapbox access token')"
+          :field-spec="{ doc: t('Access token used by the Mapbox GL JS renderer for mapbox:// URLs. Falls back to VITE_MAPBOX_ACCESS_TOKEN.') }"
+          wide
+        >
+          <input
+            class="mut-input mut-input--mono"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="pk..."
+            :value="metadata['maputnik:mapbox_access_token'] ?? ''"
+            data-wd-key="modal:settings.maputnik:mapbox_access_token"
+            @change="setMetadata('maputnik:mapbox_access_token', textOf($event))"
+          />
         </FieldBlock>
       </div>
     </section>

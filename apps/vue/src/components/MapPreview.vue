@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { t, useCordis, useStyleState } from "@maputnik/vue-ui";
-import { featureColor } from "@maputnik/map";
+import { featureColor, MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR } from "@maputnik/map";
 import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
 import { useMapState } from "../composables/useMapState";
 
 /**
  * 地图预览面板（应用级插件注册到右侧区域）。
  *
- * 不直接引入或操作 MapLibre：挂载/卸载、样式同步、搜索、检查器、弹窗数据与错误
+ * 不直接引入或操作 MapLibre / Mapbox / OpenLayers：挂载/卸载、样式同步、搜索、检查器、弹窗数据与错误
  * 全部走 `ctx.map`（MapService）及其 `map/*` 事件；组件只负责容器、浮层与输入交互。
  */
 const ctx = useCordis();
@@ -17,6 +17,11 @@ const { zoom, error: mapError, inspect } = useMapState(ctx);
 
 const container = ref<HTMLDivElement | null>(null);
 const errorCount = computed(() => state.errors.value.length);
+const mapErrorText = computed(() => (
+  mapError.value === MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR
+    ? t("Mapbox GL JS requires a valid access token. Add it in Style Settings or set VITE_MAPBOX_ACCESS_TOKEN.")
+    : mapError.value
+));
 
 type PopupState = {
   kind: "layer" | "feature";
@@ -283,7 +288,7 @@ function closeMapError() {
     </div>
 
     <div v-if="mapError" class="mut-map-preview__error">
-      {{ mapError }}
+      {{ mapErrorText }}
       <button type="button" class="mut-link-btn" @click="closeMapError">关闭</button>
     </div>
   </div>

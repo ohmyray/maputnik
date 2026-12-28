@@ -217,7 +217,7 @@ function onKeyup(event: KeyboardEvent) {
       mapView.value = mapView.value === "map" ? "inspect" : "map";
       break;
     case "m": {
-      const canvas = document.querySelector(".maplibregl-canvas") as HTMLElement | null;
+      const canvas = document.querySelector(".maplibregl-canvas, .mapboxgl-canvas") as HTMLElement | null;
       canvas?.focus();
       break;
     }

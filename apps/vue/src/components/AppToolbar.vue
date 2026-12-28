@@ -63,9 +63,10 @@ function openModal(modal: ModalName) {
 
 function skipTo(target: "layer-list" | "layer-editor" | "map") {
   if (typeof document === "undefined") return;
-  // 与 React 一致：地图跳转聚焦当前渲染器可聚焦的交互容器（MapLibre 画布 / OpenLayers viewport）。
+  // 与 React 一致：地图跳转聚焦当前渲染器可聚焦的交互容器（MapLibre / Mapbox 画布 / OpenLayers viewport）。
   const element = target === "map"
     ? document.querySelector(".maplibregl-canvas")
+      ?? document.querySelector(".mapboxgl-canvas")
       ?? document.querySelector(".ol-viewport")
       ?? document.querySelector("#skip-target-map")
     : document.querySelector(`#skip-target-${target}`);

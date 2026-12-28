@@ -6,13 +6,13 @@
 packages/
 ├── core/      @maputnik/core     纯逻辑层（零框架依赖：无 Vue / React / Cordis）
 ├── cordis/    @maputnik/cordis   Cordis 服务层（ctx.style / ctx.spec / sourceCatalogPlugin）
-├── map/       @maputnik/map      Cordis 地图服务层（ctx.map：封装 MapLibre / OpenLayers 与地图交互）
+├── map/       @maputnik/map      Cordis 地图服务层（ctx.map：封装 MapLibre / Mapbox GL / OpenLayers 与地图交互）
 └── vue-ui/    @maputnik/vue-ui   Vue 3 组件层（SFC + 组合式桥接 + ctx.ui 扩展点 + 面板插件）
 apps/
 └── vue/       @maputnik/vue-app  可运行的编辑器应用（装配 Cordis、工具栏、演示样式、地图预览面板）
 ```
 
-依赖方向严格单向：`apps/vue → vue-ui → cordis → core`，`apps/vue → map → cordis → core`。`core` 不知道 Vue/Cordis 的存在，`vue-ui` 与 `cordis` 不知道地图引擎的存在；只有 `map` 包接触 MapLibre GL / OpenLayers 实例，并统一通过 `ctx.map`（MapService）向应用与插件暴露地图能力。
+依赖方向严格单向：`apps/vue → vue-ui → cordis → core`，`apps/vue → map → cordis → core`。`core` 不知道 Vue/Cordis 的存在，`vue-ui` 与 `cordis` 不知道地图引擎的存在；只有 `map` 包接触 MapLibre GL / Mapbox GL JS / OpenLayers 实例，并统一通过 `ctx.map`（MapService）向应用与插件暴露地图能力。
 
 ## 分层职责
 
@@ -20,7 +20,7 @@ apps/
 | --- | --- | --- | --- |
 | 逻辑层 | `@maputnik/core` | 样式规范查询、图层增删改/移动/复制、过滤器构建与迁移、属性形态判断与函数转换（字面量 ⇄ zoom 函数 ⇄ 数据函数 ⇄ 表达式）、样式校验与错误映射、表达式 lint、撤销历史、vector source 目录抓取、localStorage 存储 | 状态订阅、事件派发、任何 UI |
 | 服务层 | `@maputnik/cordis` | 用 Cordis `Service` 持有可变状态：`ctx.style`（StyleService）、`ctx.spec`（SpecService）；统一入口 `updateStyle` / `applyStyle` 串联「校验 → dirtyStyle → 历史 → 持久化 → 事件」；`sourceCatalogPlugin` 监听 `style/changed` 抓取矢量源 `vector_layers` | DOM、Vue 组件 |
-| 地图服务层 | `@maputnik/map` | Cordis `MapService`（`ctx.map`）：MapLibre / OpenLayers 双渲染后端生命周期 `attach` / `detach`、`style/changed` 自动同步预览样式（dirtyStyle / 空图层补背景）、按 `metadata["maputnik:renderer"]` 切换渲染器、视图状态快照与 `map/*` 交互事件、相机与控件命令、要素查询与投影、检查器与调试选项 | Vue 组件、样式编辑业务（全部调用 core / cordis） |
+| 地图服务层 | `@maputnik/map` | Cordis `MapService`（`ctx.map`）：MapLibre / Mapbox GL / OpenLayers 三渲染后端生命周期 `attach` / `detach`、`style/changed` 自动同步预览样式（dirtyStyle / 空图层补背景）、按 `metadata["maputnik:renderer"]` 切换渲染器、Mapbox 访问令牌解析与缺失降级、视图状态快照与 `map/*` 交互事件、相机与控件命令、要素查询与投影、检查器与调试选项 | Vue 组件、样式编辑业务（全部调用 core / cordis） |
 | 视图层 | `@maputnik/vue-ui` | Vue 3 SFC（表达式编辑器、属性分组、zoom/数据函数面板、过滤器编辑器、图层列表/编辑器）、`useStyleState` / `useSpecState` 把 Cordis 事件桥接为 Vue 响应式、`ctx.ui`（UiService）扩展点注册表、面板注册插件 | 具体业务变换（全部调用 `core`） |
 | 应用层 | `@maputnik/vue-app` | 装配 Cordis 服务与插件（Style / Spec / Map / Ui）、可拖拽三栏布局外壳、响应式工具栏（品牌/版本、`nav:*` 入口、溢出菜单、撤销/重做、导入导出/示例样式）、底部消息面板、地图预览面板（只使用 `ctx.map` 与 `useMapState`）、表达式预设示例插件 | 可复用的组件逻辑 |
 
@@ -73,18 +73,19 @@ apps/
 
 ### `ctx.map` — MapService
 
-把 MapLibre GL / OpenLayers 双渲染后端封装为一个 Cordis 服务，是应用与插件操作地图的唯一入口（引擎实例保持私有，不直接暴露）。配置：`{ createMap?, createOpenLayersBackend?, mapOptions?, previewBackgroundColor?, center?, zoom?, queryHoverFeatures? }`。
+把 MapLibre GL / Mapbox GL JS / OpenLayers 三个渲染后端封装为一个 Cordis 服务，是应用与插件操作地图的唯一入口（引擎实例保持私有，不直接暴露）。配置：`{ createMap?, loadMapboxGl?, createOpenLayersBackend?, mapOptions?, mapboxMapOptions?, mapboxAccessToken?, previewBackgroundColor?, center?, zoom?, queryHoverFeatures? }`。
 
-- **渲染器切换**：`rendererFromStyle(style)` 读取 `metadata["maputnik:renderer"]`（默认 `mlgljs`，`ol` 为 OpenLayers 实验渲染器）。`attach` 按当前样式选择后端；`style/changed` 中检测到渲染器变化时自动卸载旧后端并重新挂载到同一容器。MapService 暴露只读 `renderer` getter，整条地图操作链仍统一走 `ctx.map`。
+- **渲染器切换**：`rendererFromStyle(style)` 读取 `metadata["maputnik:renderer"]`（默认 `mlgljs`，`mapboxgl` 为 Mapbox GL JS，`ol` 为 OpenLayers 实验渲染器）。`attach` 按当前样式选择后端；`style/changed` 中检测到渲染器变化时自动卸载旧后端并重新挂载到同一容器。MapService 暴露只读 `renderer` getter，整条地图操作链仍统一走 `ctx.map`。
+- **Mapbox GL JS 后端**：选择 `metadata["maputnik:renderer"] = "mapboxgl"` 后懒加载 `mapbox-gl/esm` 并创建 Mapbox 地图（测试可注入 `loadMapboxGl`）。令牌优先级为样式 metadata `maputnik:mapbox_access_token` > `MapServiceConfig.mapboxAccessToken`；缺少令牌时不构造地图，而是通过 `map/error` / `map/view` 暴露 `MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR`（`"MAPBOX_ACCESS_TOKEN_REQUIRED"`），之后填写令牌或切换到其他渲染器会自动重新挂载；Mapbox 自身的令牌错误事件也会归一化为该标记。导航/缩放控件、调试选项（瓦片边界 / 碰撞框 / overdraw / maxZoom）、事件、要素查询、投影与检查器模式复用与 MapLibre 相同的链路，缩放控件键名为 `mapboxgl:ctrl-zoom`（MapLibre 为 `maplibre:ctrl-zoom`）。Mapbox CSS 由应用入口引入（`mapbox-gl/dist/mapbox-gl.css`）。
 - **生命周期**：`attach(container)` 异步创建并挂载地图（MapLibre 默认 `new maplibre.Map`，`createMap` 可注入；OpenLayers 默认 `OpenLayersBackend`，`createOpenLayersBackend` 可注入）；重复 `attach` 同一容器且渲染器不变时幂等，切换容器/渲染器先卸载旧后端；创建期间调用 `detach()` 会销毁迟到实例。`detach()` 释放资源并重置 `ready / bounds / error`。
 - **样式同步**：构造函数监听 `style/changed`，自动将 `getActiveStyle()` 应用到当前后端；`getActiveStyle()` 使用 `dirtyStyle`（有校验错误时剔除非法属性）、空样式补 `__preview-background` 背景层，检查器模式下使用高亮样式，且不修改 StyleService 持有的原始样式。`refreshStyle()` 可手动重放，错误进入统一错误通道。OpenLayers 后端用 `ol-mapbox-style` 的 `apply` 重建图层，并按 React 版节流 200ms、串行化应用避免竞态。
 - **OpenLayers 后端**：`OpenLayersBackend` 支持样式应用、相机命令（`flyTo` / `easeTo` / `jumpTo` / `fitBounds` / `zoomIn` / `zoomOut` / `setZoom` / `setCenter` / `setBearing` / `resetNorth` / `stopAnimation` / `resize`，`setPitch` 为 no-op）、`queryFeatures`（点查询 `forEachFeatureAtPixel`，矩形查询遍历 vector source，并归一化 `mapbox-layer` 为 `MapFeatureInfo`）、`project` / `unproject`、点击/双击/右键/悬停事件、默认 OL 控件，以及与 React `MapOpenLayers` 一致的 `.maputnik-ol-zoom` 文本浮层与 `.maputnik-ol-debug`（debugToolbox：cursor / center / rotation）。`addZoomControl` / `addNavigationControl` 在 OL 下为安全 no-op（OL 自带默认控件）。
 - **状态读取**：`getViewState()` 返回 `{ ready, zoom, center, bearing, pitch, bounds, error }` 快照；同时提供只读 getter：`attached / renderer / ready / zoom / center / bearing / pitch / bounds / error`。
-- **相机与控件**：`flyTo` / `easeTo` / `jumpTo` / `fitBounds` / `zoomIn` / `zoomOut` / `setZoom` / `setCenter` / `setBearing` / `setPitch` / `resetNorth` / `stopAnimation` / `resize` / `addControl` / `removeControl` / `addZoomControl` / `removeZoomControl` / `addNavigationControl` / `removeNavigationControl`；统一返回 `this`，未挂载时为安全 no-op。MapLibre 下内置 `ZoomControl`（`maplibre:ctrl-zoom`，实时显示 `Zoom: xx.xx`）与导航控件。
-- **初始化对齐 React**：MapLibre 默认 `hash: true`、`localIdeographFontFamily: false`、`transformRequest` 将站内 `/` 相对路径补全为同源绝对地址（可由 `mapOptions` 覆盖）。
+- **相机与控件**：`flyTo` / `easeTo` / `jumpTo` / `fitBounds` / `zoomIn` / `zoomOut` / `setZoom` / `setCenter` / `setBearing` / `setPitch` / `resetNorth` / `stopAnimation` / `resize` / `addControl` / `removeControl` / `addZoomControl` / `removeZoomControl` / `addNavigationControl` / `removeNavigationControl`；统一返回 `this`，未挂载时为安全 no-op。MapLibre 与 Mapbox 下均内置 `ZoomControl`（分别带 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom`，实时显示 `Zoom: xx.xx`）与导航控件。
+- **初始化对齐 React**：MapLibre 默认 `hash: true`、`localIdeographFontFamily: false`、`transformRequest` 将站内 `/` 相对路径补全为同源绝对地址（可由 `mapOptions` 覆盖）；Mapbox 后端同样应用 `hash: true`、`attributionControl` 与 `transformRequest`，额外选项可由 `mapboxMapOptions` 覆盖。
 - **查询与投影**：`queryFeatures(geometryOrOptions?, options?)`（接受 `{ x, y }`、`[x, y]`、`[[x1, y1], [x2, y2]]` 或 `{ layers, filter, ... }` 查询选项），返回归一化的 `MapFeatureInfo[]`（`id / layerId / source / sourceLayer / properties / geometry`，最上层在前）；`project(lngLat)`、`unproject(point)`；未挂载或查询失败时返回 `[] / null` 而不抛错。
-- **调试选项**：`setDebugOptions()` 支持 MapLibre 的 `showTileBoundaries / showCollisionBoxes / showOverdrawInspector / maxZoom`，以及 OpenLayers 的 `debugToolbox`（同步切换 `.maputnik-ol-debug` 调试浮层）。
-- **错误处理**：`clearError()` 清空最近一次地图错误并派发 `map/view`；MapLibre `error` 事件、`setStyle` 异常与 OpenLayers 样式应用异常都会进入同一错误通道。
+- **调试选项**：`setDebugOptions()` 支持 MapLibre / Mapbox 的 `showTileBoundaries / showCollisionBoxes / showOverdrawInspector / maxZoom`，以及 OpenLayers 的 `debugToolbox`（同步切换 `.maputnik-ol-debug` 调试浮层）。
+- **错误处理**：`clearError()` 清空最近一次地图错误并派发 `map/view`；MapLibre / Mapbox 的 `error` 事件、`setStyle` 异常与 OpenLayers 样式应用异常都会进入同一错误通道，其中 Mapbox 令牌缺失/无效错误会归一化为 `MAPBOX_ACCESS_TOKEN_REQUIRED`。
 
 事件（`declare module "@cordisjs/core"` 扩充）：
 
@@ -172,12 +173,12 @@ createApp(App).use(vueCordisPlugin, ctx).mount("#app");
 
 ## @maputnik/vue-app
 
-- `src/main.ts`：支持地址栏 `?style=<url>`（确认后用 `loadStyleUrl` 加载并移除参数），否则恢复 `LocalStorageStyleStore` 最新样式 / 演示样式，注册 `SpecService` / `StyleService` / `MapService` / `UiService` 与全部插件后挂载应用。
+- `src/main.ts`：支持地址栏 `?style=<url>`（确认后用 `loadStyleUrl` 加载并移除参数），否则恢复 `LocalStorageStyleStore` 最新样式 / 演示样式，注册 `SpecService` / `StyleService` / `MapService` / `UiService` 与全部插件后挂载应用；引入 `mapbox-gl/dist/mapbox-gl.css`，并把 `VITE_MAPBOX_ACCESS_TOKEN` 作为 `mapboxAccessToken` 回退传入 MapService。
 - `src/App.vue`：可拖拽三栏布局（`sidebar-panel` 内左/中区域分别渲染 `ctx.ui.panelsIn(...)`，右区域地图；默认 200/370px、最小 100/150/200px，支持指针拖拽、方向键 / Shift 大步长 / Home / End、双击重置与 `localStorage` 持久化）+ 底部消息面板（对应 React `AppMessagePanel`，仅在有校验错误或撤销/重做 diff 信息时显示，错误行 `Layer <id>: message` 可点击切换到对应图层）+ 全局撤销/重做快捷键（输入控件或 CodeMirror 聚焦时不拦截）+ 多弹窗同时打开（URL `modal=a,b,c`）+ URL 状态同步（`layer=<样式哈希>~<索引>` 校验哈希、`view` 视图）+ File System Access 句柄在打开/导出弹窗间复用。
 - `src/composables/useSidebarLayout.ts`：三栏宽度状态与视口归一化（`normalizeSidebarWidths` 按最小宽度与地图至少 200px 收缩）、拖拽/键盘处理、`maputnik:vue:sidebar-layout` 持久化；对应 React `AppLayout` 的 `react-resizable-panels` 行为。
 - `src/components/AppToolbar.vue` + `ToolbarItem.vue` + `src/toolbar-layout.ts`：品牌 logo 链接与版本号、撤销/重做、校验状态徽标、键盘跳转链接；核心入口按 React 优先级（open → export → codeEditor → sources → settings → globalState → view → language → maplibreSettings → help）排列，`nav:*` / `maputnik-select` / `maputnik-lang-select` 直接挂在可交互控件上，空间不足时通过 `calculateVisibleToolbarCount` 预留 `nav:menu` 并收起低优先级入口；额外的载入演示样式、新建空白样式、导入/导出 JSON 入口排在核心入口之后一起参与溢出。
 - `src/components/MapPreview.vue`：Preview 根节点与容器补充 `maplibre:map` / `maplibre:container`、图层/属性弹窗使用 React 同款 `feature-layer-popup` / `feature-property-popup` data-wd-key。
-- `src/components/MapPreview.vue`：MapLibre / OpenLayers 预览面板。不再直接引用 `maplibre-gl` 或 `ol`：挂载/卸载调用 `ctx.map.attach(container)` / `ctx.map.detach()`，通过 `useMapState` 渲染缩放级别、检查器徽标与地图错误；样式同步、dirtyStyle 预览、渲染器切换、自定义 ZoomControl / 导航控件与 OpenLayers 浮层均由 MapService 完成；通过 `src/maplibre-init.ts` 显式注册 worker，并在 `main.ts` 引入 `ol/ol.css`；地图容器带 `maplibre:map` / `maplibre:container` 与弹窗 React 同款键名。
+- `src/components/MapPreview.vue`：MapLibre / Mapbox GL / OpenLayers 预览面板。不再直接引用 `maplibre-gl`、`mapbox-gl` 或 `ol`：挂载/卸载调用 `ctx.map.attach(container)` / `ctx.map.detach()`，通过 `useMapState` 渲染缩放级别、检查器徽标与地图错误；样式同步、dirtyStyle 预览、渲染器切换、自定义 ZoomControl / 导航控件与 OpenLayers 浮层均由 MapService 完成；通过 `src/maplibre-init.ts` 显式注册 worker，并在 `main.ts` 引入 `ol/ol.css` 与 Mapbox CSS；地图容器带 `maplibre:map` / `maplibre:container` 与弹窗 React 同款键名；Mapbox 缺少令牌时展示本地化指引（来源于 `MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR` 映射）。
 - `src/composables/useMapState.ts`：把 `ctx.map.getViewState()` 与 `map/view` 事件桥接为 `view / ready / zoom / center / bearing / pitch / bounds / error` 响应式 ref/computed，作用域销毁时自动解绑。
 - `src/plugins/map-preview.ts`：将 `MapPreview` 注册到 `right` 面板（`order: 30`，`inject: ["ui", "map"]`）。
 - `src/plugins/expression-presets.ts`：示例插件，注册「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个表达式预设。
@@ -185,7 +186,7 @@ createApp(App).use(vueCordisPlugin, ctx).mount("#app");
 ## 自动化测试
 
 ```bash
-npm run test-workspace       # 依次运行 core / cordis / vue-ui / vue-app 的单测与组件测试
+npm run test-workspace       # 依次运行 core / cordis / map / vue-ui / vue-app 的单测与组件测试
 npm run typecheck-workspace  # tsc / vue-tsc 类型检查
 npm run vue:build            # vue-tsc + vite build（apps/vue）
 ```
@@ -196,9 +197,9 @@ npm run vue:build            # vue-tsc + vite build（apps/vue）
 | --- | --- | --- | --- |
 | `@maputnik/core` | 10 | 79 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录 |
 | `@maputnik/cordis` | 2 | 19 | StyleService 提交/历史/选中/图层命令/源目录/diff infos，SpecService，sourceCatalogPlugin / assetCatalogPlugin |
-| `@maputnik/map` | 3 | 25 | MapService：attach/detach、预览样式与 dirtyStyle 同步、错误通道、相机/控件命令、点击/悬停要素事件、查询/投影、检查器/调试选项/搜索、异步挂载竞态；OpenLayers 后端分支、渲染器切换、事件/查询/调试路由 |
-| `@maputnik/vue-ui` | 20 | 126 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + 弹窗标题本地化与关闭 key + OpenLayers 调试弹窗 |
-| `@maputnik/vue-app` | 7 | 37 | 演示样式校验、App 外壳（可拖拽三栏布局/键盘调整/持久化/消息面板/多弹窗/URL 哈希/快捷键）、工具栏（品牌/视图/语言/跳过链接/溢出菜单）、MapPreview（ctx.map 挂载/样式同步/错误关闭/控件）、useSidebarLayout（归一化/拖拽/持久化/边界）、toolbar-layout 可见数量算法、useMapState |
+| `@maputnik/map` | 4 | 32 | MapService：attach/detach、预览样式与 dirtyStyle 同步、错误通道、相机/控件命令、点击/悬停要素事件、查询/投影、检查器/调试选项/搜索、异步挂载竞态；Mapbox GL 后端（懒加载、令牌优先级与缺失降级、事件/查询/调试路由、失败/过期挂载）；OpenLayers 后端分支、渲染器互相切换 |
+| `@maputnik/vue-ui` | 20 | 127 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + 弹窗标题本地化与关闭 key + OpenLayers 调试弹窗 |
+| `@maputnik/vue-app` | 7 | 40 | 演示样式校验、App 外壳（可拖拽三栏布局/键盘调整/持久化/消息面板/多弹窗/URL 哈希/快捷键）、工具栏（品牌/视图/语言/跳过链接/溢出菜单）、MapPreview（ctx.map 挂载/样式同步/错误关闭/控件）、useSidebarLayout（归一化/拖拽/持久化/边界）、toolbar-layout 可见数量算法、useMapState |
 
 `@maputnik/vue-ui` 组件测试使用 **Vitest + happy-dom + @vue/test-utils**：
 
@@ -212,6 +213,7 @@ npm run vue:build            # vue-tsc + vite build（apps/vue）
 
 - 样式规范字段支持表、校验逻辑与界面颗粒度按 React 版对齐：设置弹窗（含 `font-faces` / `sky` / projection / `maputnik:renderer`）、源类型编辑器（TileJSON / Tile URLs / PMTiles / GeoJSON / Image / Video、Feature ID 字段、Line metrics）、打开/导出弹窗（File System Access 句柄复用、URL 校验、拖拽）、多弹窗、URL 状态哈希、撤销/重做 diff 信息等均已实现。
 - **OpenLayers 实验渲染器已接入**：选择 `metadata["maputnik:renderer"] = "ol"` 后，`ctx.map` 自动切换到 `OpenLayersBackend`（`ol` + `ol-mapbox-style`），支持样式应用、查询/投影/点击/悬停、相机命令、`.maputnik-ol-zoom` 缩放文本、调试弹窗 `debugToolbox` 开关及 `.maputnik-ol-debug` 浮层；此时检查器选项禁用并回到普通视图，切换回 `mlgljs` 会重新挂载 MapLibre 后端。OpenLayers 自身不支持 pitch（保持 0），也不提供 MapLibre 的瓦片/碰撞框等调试开关（与 React 版一致）。
+- **Mapbox GL JS 渲染器**：选择 `metadata["maputnik:renderer"] = "mapboxgl"` 后由 `ctx.map` 懒加载 `mapbox-gl/esm` 渲染，支持样式同步、相机/导航/缩放控件、调试选项、事件、要素查询/投影与检查器模式，以及切回 MapLibre / OpenLayers。Mapbox GL JS v3 强制校验访问令牌：令牌优先取样式 metadata `maputnik:mapbox_access_token`（可在「样式设置」填写），否则回退到 `VITE_MAPBOX_ACCESS_TOKEN`；没有令牌时预览区显示本地化指引并且不创建空地图，填写令牌或切换渲染器后自动重新挂载。当前 Mapbox 分支未注册 PMTiles 协议（PMTiles 仍仅在 MapLibre 后端可用），`mapbox://` 资源由 Mapbox GL JS 使用访问令牌直接加载。
 - **多语言**：语言选择器与语言列表已对齐 React 版（当前两边都内置简体中文 `zh`，词典完整复用 React `translation.json` 的全部 key 并补充 Vue 新增文案）；后续新增语言只需在 `supportedLanguages` 与 `locales` 中登记即可。
 - 组件 `data-wd-key`：React 版用于工具栏、弹窗、跳过链接、图层列表/编辑器头部、min/max zoom 与 comment、sources 新源表单、global-state、open URL/file、modal 关闭按钮、地图容器与要素弹窗的键名已全部对齐（`nav:*`、`modal:*`、`layer-list.header`、`layer-editor.header`、`min-zoom` / `max-zoom` / `layer-comment` / `global-state-*`、`feature-layer-popup` / `feature-property-popup`、`skip-target-*` 等）；Vue 额外保留的便捷入口（演示/空白/导入/下载 JSON、撤销/重做按钮）与图层编辑操作按钮仍使用 `toolbar-*` / `layer-*` 键名。
 - 各 workspace 包以源码形式直出（`main/types/exports` 指向 `./src/index.ts`），由下游的 Vite / vitest / vue-tsc 直接消费，没有单独的构建产物；这是为了在 monorepo 内获得改代码即热更新的开发体验。

@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 
 /**
  * 调试设置弹窗（对应 React 版 ModalDebug.tsx / Maplibre Settings）：
- * MapLibre 渲染器下开关瓦片边界、碰撞框、过绘制检查并设置 maxZoom；
+ * MapLibre / Mapbox GL 渲染器下开关瓦片边界、碰撞框、过绘制检查并设置 maxZoom；
  * OpenLayers 渲染器下只提供 debugToolbox（坐标/中心/旋转调试浮层）开关。
  */
 type DebugOptions = {

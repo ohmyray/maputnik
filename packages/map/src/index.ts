@@ -1,7 +1,20 @@
 import "./events";
 
-export { MapService, parseNominatimResults, rendererFromStyle } from "./map-service";
-export type { MapFactory, MapServiceConfig } from "./map-service";
+export {
+  MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR,
+  MapService,
+  mapboxTokenFromStyle,
+  parseNominatimResults,
+  rendererFromStyle,
+} from "./map-service";
+export type {
+  GlMap,
+  MapboxGlLoader,
+  MapboxGlRuntime,
+  MapFactory,
+  MapRenderer,
+  MapServiceConfig,
+} from "./map-service";
 export { OpenLayersBackend } from "./openlayers-backend";
 export type { OpenLayersBackendLike, OpenLayersCallbacks, OpenLayersViewSnapshot } from "./openlayers-backend";
 export {
@@ -34,3 +47,4 @@ export {
   type InspectFeatureGroup,
 } from "./inspect";
 export { ZoomControl } from "./zoom-control";
+export type { ZoomControlEngine } from "./zoom-control";
