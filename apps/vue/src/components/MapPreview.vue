@@ -198,7 +198,9 @@ function closeMapError() {
 
 <template>
   <div id="skip-target-map" tabindex="-1" class="mut-map-preview" data-wd-key="map-preview-panel">
-    <div ref="container" class="mut-map-preview__canvas" role="region" :aria-label="t('Map view')"></div>
+    <div class="mut-map-preview__map" data-wd-key="maplibre:map">
+      <div ref="container" class="mut-map-preview__canvas" role="region" :aria-label="t('Map view')" data-wd-key="maplibre:container"></div>
+    </div>
 
     <div class="mut-map-preview__hud">
       <span class="mut-map-preview__title">地图预览</span>
@@ -240,7 +242,7 @@ function closeMapError() {
       class="mut-map-popup"
       :class="`mut-map-popup--${popup.kind}`"
       :style="popupStyle"
-      :data-wd-key="popup.kind === 'layer' ? 'map-layer-popup' : 'map-feature-popup'"
+      :data-wd-key="popup.kind === 'layer' ? 'feature-layer-popup' : 'feature-property-popup'"
     >
       <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="popup = null">×</button>
 

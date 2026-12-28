@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted } from "vue";
 import { t } from "../../i18n";
 
 /**
@@ -20,6 +20,10 @@ const emit = defineEmits<{
   (e: "close"): void;
 }>();
 
+/** 弹窗标题与 React 版一样通过 t() 本地化（调用方传入英文 key）。 */
+const displayTitle = computed(() => t(props.title));
+const closeButtonWdKey = computed(() => (props.dataWdKey ? `${props.dataWdKey}.close-modal` : undefined));
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") emit("close");
 }
@@ -39,16 +43,17 @@ function onBackdrop() {
       :class="`mut-modal--${size}`"
       role="dialog"
       aria-modal="true"
-      :aria-label="title"
+      :aria-label="displayTitle"
       :data-wd-key="dataWdKey"
     >
       <header class="mut-modal__header">
-        <h2 class="mut-modal__title">{{ title }}</h2>
+        <h2 class="mut-modal__title">{{ displayTitle }}</h2>
         <button
           type="button"
           class="mut-icon-btn mut-modal__close"
-          :aria-label="t('Close')"
-          :title="t('Close')"
+          :aria-label="t('Close modal')"
+          :title="t('Close modal')"
+          :data-wd-key="closeButtonWdKey"
           @click="emit('close')"
         >×</button>
       </header>

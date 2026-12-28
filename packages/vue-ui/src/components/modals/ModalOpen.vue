@@ -159,7 +159,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
 
 <template>
   <ModalShell title="Open Style" data-wd-key="modal:open" size="lg" @close="emit('close')">
-    <div v-if="loading" class="mut-modal-loading" data-wd-key="modal:open.loading">
+    <div v-if="loading" class="mut-modal-loading" data-wd-key="modal:loading">
       <span>{{ t("Loading") }} {{ loadingLabel }}…</span>
       <button type="button" class="mut-btn" @click="cancelLoading">{{ t("Cancel") }}</button>
     </div>
@@ -189,7 +189,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
             type="file"
             accept=".json,application/json"
             aria-label="Style file"
-            data-wd-key="modal:open.file-input"
+            data-wd-key="modal:open.file.input"
             @click.stop
             @change="onFileChange"
           />
@@ -203,11 +203,11 @@ function onDropzoneKeydown(event: KeyboardEvent) {
             :model-value="url"
             placeholder="https://example.com/style.json"
             aria-label="Style URL"
-            data-wd-key="modal:open.url"
+            data-wd-key="modal:open.url.input"
             @update:model-value="url = $event ?? ''"
             @keydown.enter="loadFromUrl()"
           />
-          <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:open.load" @click="loadFromUrl()">
+          <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:open.url.button" @click="loadFromUrl()">
             {{ t("Load") }}
           </button>
         </div>

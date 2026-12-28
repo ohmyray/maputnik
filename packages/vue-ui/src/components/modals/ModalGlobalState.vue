@@ -25,12 +25,11 @@ function commit(next: GlobalStateVariable[]) {
 }
 
 function addVariable() {
-  const base = "variable";
-  let key = base;
-  let index = 1;
   const existing = new Set(variables.value.map(item => item.key));
-  while (existing.has(key)) key = `${base}-${++index}`;
-  commit([...variables.value, { key, value: "" }]);
+  let index = 1;
+  let key = `key${index}`;
+  while (existing.has(key)) key = `key${++index}`;
+  commit([...variables.value, { key, value: "value" }]);
 }
 
 function rename(index: number, event: Event) {
@@ -53,14 +52,16 @@ function remove(index: number) {
 
 <template>
   <ModalShell title="Global State Variables" data-wd-key="modal:global-state" size="md" @close="emit('close')">
-    <p v-if="variables.length === 0" class="mut-empty">{{ t("No global state variables") }}</p>
+    <p v-if="variables.length === 0" class="mut-empty">
+      {{ t("No global state variables defined. Add variables to create reusable values in your style.") }}
+    </p>
     <div v-for="(variable, index) in variables" :key="index" class="mut-state-row" :data-wd-key="`global-state-row:${index}`">
       <input
         class="mut-input mut-input--mono"
         type="text"
         :value="variable.key"
         :aria-label="`${t('Key')} ${index + 1}`"
-        data-wd-key="global-state-key"
+        :data-wd-key="`global-state-variable-key:${index}`"
         @change="rename(index, $event)"
       />
       <input
@@ -68,14 +69,21 @@ function remove(index: number) {
         type="text"
         :value="formatGlobalStateValue(variable.value)"
         :aria-label="`${t('Value')} ${index + 1}`"
-        data-wd-key="global-state-value"
+        :data-wd-key="`global-state-variable-value:${index}`"
         @change="setValue(index, $event)"
       />
-      <button type="button" class="mut-icon-btn mut-icon-btn--danger" :aria-label="t('Remove')" data-wd-key="global-state-remove" @click="remove(index)">×</button>
+      <button
+        type="button"
+        class="mut-icon-btn mut-icon-btn--danger"
+        :aria-label="t('Remove variable')"
+        :title="t('Remove variable')"
+        data-wd-key="global-state-remove-variable"
+        @click="remove(index)"
+      >×</button>
     </div>
     <div class="mut-modal-actions">
-      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="global-state-add" @click="addVariable">
-        + {{ t("Add variable") }}
+      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="global-state-add-variable" @click="addVariable">
+        + {{ t("Add Variable") }}
       </button>
     </div>
   </ModalShell>

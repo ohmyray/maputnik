@@ -161,20 +161,25 @@ watch(() => state.selectedLayerIndex.value, async () => {
 </script>
 
 <template>
-  <section id="skip-target-layer-list" tabindex="-1" class="mut-layer-list" data-wd-key="layer-list">
-    <header class="mut-panel-header">
+  <section
+    class="mut-layer-list"
+    role="complementary"
+    :aria-label="t('Layers list')"
+    data-wd-key="layer-list"
+  >
+    <header class="mut-panel-header" data-wd-key="layer-list.header">
       <h2 class="mut-panel-header__title">
         {{ t("Layers") }}
         <span class="mut-badge">{{ rows.length }}</span>
       </h2>
       <button
-        v-if="collapsibleGroups.length > 0"
+        id="skip-target-layer-list"
         type="button"
         class="mut-btn mut-layer-list__collapse-all"
-        :title="allCollapsed ? '展开全部图层组' : '折叠全部图层组'"
-        data-wd-key="layer-collapse-all"
+        :title="allCollapsed ? t('Expand') : t('Collapse')"
+        data-wd-key="skip-target-layer-list"
         @click="toggleAllGroups"
-      >{{ allCollapsed ? "展开全部" : "折叠全部" }}</button>
+      >{{ allCollapsed ? t("Expand") : t("Collapse") }}</button>
       <button
         type="button"
         class="mut-btn mut-btn--primary mut-layer-list__add-layer"

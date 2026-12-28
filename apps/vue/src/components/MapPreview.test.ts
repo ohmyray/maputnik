@@ -222,7 +222,7 @@ describe("MapPreview 组件", () => {
     ];
     map.emit("click", { point: { x: 40, y: 50 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();
-    const popup = wrapper.find("[data-wd-key='map-layer-popup']");
+    const popup = wrapper.find("[data-wd-key='feature-layer-popup']");
     expect(popup.exists()).toBe(true);
     expect(popup.text()).toContain("places");
     expect(popup.find(`[data-wd-key='map-popup-layer:${layer.id}']`).text()).toContain("× 2");
@@ -231,13 +231,13 @@ describe("MapPreview 组件", () => {
 
     await popup.find(`[data-wd-key='map-popup-layer:${otherId}']`).trigger("click");
     expect(ctx.style.selectedLayerIndex).toBe(2);
-    expect(wrapper.find("[data-wd-key='map-layer-popup']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='feature-layer-popup']").exists()).toBe(false);
 
     // 点击空白关闭
     map.features = [];
     map.emit("click", { point: { x: 10, y: 10 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();
-    expect(wrapper.find("[data-wd-key='map-layer-popup']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='feature-layer-popup']").exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -267,7 +267,7 @@ describe("MapPreview 组件", () => {
     ];
     map.emit("mousemove", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();
-    const popup = wrapper.find("[data-wd-key='map-feature-popup']");
+    const popup = wrapper.find("[data-wd-key='feature-property-popup']");
     expect(popup.exists()).toBe(true);
     expect(popup.text()).toContain("places: water × 2");
     expect(popup.text()).toContain("$typePolygon");
@@ -277,11 +277,11 @@ describe("MapPreview 组件", () => {
     // 点击也会显示属性弹窗
     map.emit("click", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();
-    expect(wrapper.find("[data-wd-key='map-feature-popup']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(true);
 
     map.emit("mouseout", {});
     await nextTick();
-    expect(wrapper.find("[data-wd-key='map-feature-popup']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(false);
     wrapper.unmount();
   });
 

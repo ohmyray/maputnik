@@ -33,7 +33,6 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
   flex-shrink: 0;
   height: 48px;
   padding: 0 14px;
@@ -43,6 +42,16 @@ body {
   z-index: 5;
 }
 
+.mut-toolbar__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
 .mut-toolbar__brand {
   display: flex;
   align-items: center;
@@ -50,38 +59,50 @@ body {
   flex-shrink: 0;
 }
 
-.mut-toolbar__logo {
+.mut-toolbar__logo-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
+  gap: 7px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.mut-toolbar__name {
-  color: var(--mut-text);
+.mut-toolbar__logo {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.mut-toolbar__brand-text {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
 
-.mut-toolbar__tag {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--mut-accent-soft);
-  color: var(--mut-accent);
+.mut-toolbar__name {
+  color: var(--mut-text);
+}
+
+.mut-toolbar__version {
+  color: var(--mut-text-muted);
   font-size: 10px;
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 500;
+}
+
+.mut-toolbar__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .mut-toolbar__style {
-  max-width: 200px;
+  max-width: 160px;
   overflow: hidden;
   color: var(--mut-text-muted);
   font-size: 12px;
@@ -93,23 +114,131 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-left: 10px;
+  padding-left: 8px;
   border-left: 1px solid var(--mut-bg-muted);
 }
 
 .mut-toolbar__btn {
   height: 28px;
+  padding: 0 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mut-toolbar__actions-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.mut-toolbar__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mut-toolbar__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mut-text);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mut-toolbar__action:hover {
+  background: var(--mut-bg-subtle);
+  border-color: var(--mut-border);
+}
+
+.mut-toolbar__menu-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.mut-toolbar__menu-button {
+  width: 36px;
+  padding: 0;
+  border-color: var(--mut-border);
+  background: var(--mut-bg);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.mut-toolbar__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius);
+  background: var(--mut-bg);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.mut-toolbar__menu .mut-toolbar__action {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.mut-toolbar__menu .mut-toolbar__select-label {
+  justify-content: space-between;
+  padding: 2px 6px;
+}
+
+.mut-toolbar__measure {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 1px;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mut-toolbar__measure-item {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .mut-toolbar__file {
   display: none;
 }
 
-.mut-toolbar__spacer {
-  flex: 1;
-}
-
 .mut-toolbar__status {
+  flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 11px;
@@ -144,39 +273,103 @@ body {
   background: var(--mut-danger);
 }
 
-/* ------------------------------ 三栏布局 ------------------------------ */
+.mut-toolbar__link {
+  text-decoration: none;
+}
+
+.mut-toolbar__select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mut-text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mut-toolbar__select {
+  height: 28px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+/* ------------------------------ 可调整三栏布局 ------------------------------ */
 
 .mut-app__body {
   display: flex;
   flex: 1;
   min-height: 0;
+  min-width: 0;
+}
+
+.mut-app__sidebar {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--mut-bg);
 }
 
 .mut-app__pane {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   background: var(--mut-bg);
 }
 
 .mut-app__pane--left {
-  flex: 0 0 280px;
+  flex: 0 0 200px;
   border-right: 1px solid var(--mut-border);
   overflow: hidden;
 }
 
 .mut-app__pane--center {
-  flex: 0 0 440px;
-  border-right: 1px solid var(--mut-border);
+  flex: 1 1 auto;
+  min-width: 150px;
   overflow-y: auto;
   background: var(--mut-bg-subtle);
 }
 
 .mut-app__pane--right {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 200px;
   background: #dfe6ec;
   overflow: hidden;
+}
+
+.mut-app__resize-handle {
+  position: relative;
+  flex: 0 0 5px;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  z-index: 2;
+}
+
+.mut-app__resize-handle::before {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: var(--mut-border);
+  transition: background 0.12s ease;
+}
+
+.mut-app__resize-handle:hover::before,
+.mut-app__resize-handle.is-dragging::before,
+.mut-app__resize-handle:focus-visible::before {
+  background: var(--mut-accent);
+}
+
+.mut-app--resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.mut-app--resizing .mut-app__pane--right {
+  pointer-events: none;
 }
 
 .mut-app__panel {
@@ -195,68 +388,43 @@ body {
   height: 100%;
 }
 
-/* ------------------------------ 底部校验栏 ------------------------------ */
+/* ------------------------------ 底部消息面板 ------------------------------ */
 
 .mut-app__status {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
   flex-shrink: 0;
-  min-height: 30px;
-  padding: 4px 12px;
+  max-height: 120px;
+  padding: 6px 12px;
   border-top: 1px solid var(--mut-border);
   background: var(--mut-bg);
   color: var(--mut-text-muted);
   font-size: 12px;
-}
-
-.mut-app__status.is-ok {
-  justify-content: flex-end;
-}
-
-.mut-app__status-ok {
-  color: var(--mut-success);
+  line-height: 1.4;
+  overflow-y: auto;
 }
 
 .mut-app__status.has-errors {
   background: #fff8f8;
 }
 
-.mut-app__status-count {
-  flex-shrink: 0;
-  color: var(--mut-danger);
-  font-weight: 600;
-}
-
-.mut-app__error-list {
-  display: flex;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
+.mut-app__message {
   margin: 0;
-  padding: 0 0 2px;
-  list-style: none;
-  overflow-x: auto;
 }
 
-.mut-app__error-item {
-  max-width: 420px;
-  padding: 2px 8px;
-  border: 1px solid #f0c2c2;
-  border-radius: 999px;
-  background: var(--mut-danger-soft);
+.maputnik-message-panel-error {
   color: var(--mut-danger);
-  font-family: var(--mut-font-mono);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.mut-app__error-item:hover {
-  border-color: var(--mut-danger);
+.maputnik-message-panel__switch-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ------------------------------ 地图预览 ------------------------------ */
@@ -267,6 +435,11 @@ body {
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+
+.mut-map-preview__map {
+  position: absolute;
+  inset: 0;
 }
 
 .mut-map-preview__canvas {
@@ -499,75 +672,17 @@ body {
 
 /* ------------------------------ 窄屏适配 ------------------------------ */
 
-@media (max-width: 1180px) {
-  .mut-app {
-    overflow: auto;
-  }
-
-  .mut-app__body {
-    flex-direction: column;
-    flex: none;
-  }
-
-  .mut-app__pane--left,
-  .mut-app__pane--center {
-    flex: none;
-    width: 100%;
-    max-height: none;
-    border-right: none;
-    border-bottom: 1px solid var(--mut-border);
-    overflow: visible;
-  }
-
-  .mut-app__pane--left .mut-app__panel {
-    max-height: 320px;
-  }
-
-  .mut-app__pane--right {
-    flex: none;
-    height: 420px;
-  }
-
-  .mut-toolbar {
-    height: auto;
-    min-height: 48px;
-    flex-wrap: wrap;
-    padding: 6px 12px;
-  }
-
+/* 与 React 版一致：保持三栏并排，由可拖拽布局约束最小宽度；工具栏通过溢出菜单收纳条目 */
+@media (max-width: 1120px) {
   .mut-toolbar__style {
     display: none;
   }
 }
-/* ------------------------------ 工具栏补充控件 ------------------------------ */
 
-.mut-toolbar {
-  flex-wrap: wrap;
-  height: auto;
-  min-height: 48px;
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-
-.mut-toolbar__link {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-.mut-toolbar__select-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--mut-text-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.mut-toolbar__select {
-  height: 28px;
-  padding: 0 6px;
-  font-size: 11px;
+@media (max-width: 960px) {
+  .mut-toolbar__version {
+    display: none;
+  }
 }
 
 /* ------------------------------ 色觉无障碍滤镜 ------------------------------ */

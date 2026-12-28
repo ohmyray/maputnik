@@ -82,17 +82,27 @@ function addPublicSource(key: string) {
 function suggestSourceId() {
   if (newSourceId.value === "") newSourceId.value = generateUid("source");
 }
+
+function removeSourceLabel(id: string): string {
+  return t("Remove '{{sourceId}}' source").replace("{{sourceId}}", id);
+}
 </script>
 
 <template>
   <ModalShell title="Sources" data-wd-key="modal:sources" size="lg" @close="emit('close')">
     <section class="mut-modal-section">
-      <h3>{{ t("Active sources") }}</h3>
+      <h3>{{ t("Active Sources") }}</h3>
       <p v-if="sourceIds.length === 0" class="mut-empty">{{ t("No sources in this style") }}</p>
       <article v-for="id in sourceIds" :key="id" class="mut-source-card" :data-wd-key="`source-item:${id}`">
         <header class="mut-source-card__header">
           <strong class="mut-source-card__id">#{{ id }}</strong>
-          <button type="button" class="mut-btn mut-btn--danger" :data-wd-key="`source-delete:${id}`" @click="deleteSource(id)">
+          <button
+            type="button"
+            class="mut-btn mut-btn--danger"
+            :aria-label="removeSourceLabel(id)"
+            :data-wd-key="`source-delete:${id}`"
+            @click="deleteSource(id)"
+          >
             {{ t("Delete source") }}
           </button>
         </header>
@@ -107,7 +117,8 @@ function suggestSourceId() {
     </section>
 
     <section class="mut-modal-section">
-      <h3>{{ t("Add public source") }}</h3>
+      <h3>{{ t("Choose Public Source") }}</h3>
+      <p class="mut-modal-hint">{{ t("Add one of the publicly available sources to your style.") }}</p>
       <p v-if="publicSourceEntries.length === 0" class="mut-empty">{{ t("All public sources are already added") }}</p>
       <div class="mut-source-public-list">
         <button
@@ -122,7 +133,8 @@ function suggestSourceId() {
     </section>
 
     <section class="mut-modal-section">
-      <h3>{{ t("Add new source") }}</h3>
+      <h3>{{ t("Add New Source") }}</h3>
+      <p class="mut-modal-hint">{{ t("Add a new source to your style. You can only choose the source type and id at creation time!") }}</p>
       <div class="mut-form-grid">
         <FieldBlock :label="t('Source ID')" :error="addError">
           <div class="mut-list-editor__row">
@@ -132,17 +144,17 @@ function suggestSourceId() {
               type="text"
               placeholder="source-id"
               aria-label="Source ID"
-              data-wd-key="modal:sources.add-id"
+              data-wd-key="modal:sources.add.source_id"
             />
             <button type="button" class="mut-btn" @click="suggestSourceId">{{ t("Generate") }}</button>
           </div>
         </FieldBlock>
-        <FieldBlock :label="t('Source type')">
+        <FieldBlock :label="t('Source Type')">
           <select
             v-model="newSourceMode"
             class="mut-select"
-            aria-label="Source type"
-            data-wd-key="modal:sources.mode"
+            aria-label="Source Type"
+            data-wd-key="modal:sources.add.source_type"
             @change="onNewModeChange"
           >
             <option v-for="option in SOURCE_EDITOR_MODES" :key="option.mode" :value="option.mode">{{ t(option.label) }}</option>
@@ -152,8 +164,8 @@ function suggestSourceId() {
       <div class="mut-source-card mut-source-card--draft">
         <SourceTypeEditor :source="newSource" :mode="newSourceMode" @update:source="newSource = $event" />
       </div>
-      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:sources.add" @click="addNewSource">
-        {{ t("Add source") }}
+      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:sources.add.add_source" @click="addNewSource">
+        {{ t("Add Source") }}
       </button>
     </section>
   </ModalShell>

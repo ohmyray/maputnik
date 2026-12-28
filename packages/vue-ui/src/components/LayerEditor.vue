@@ -178,14 +178,21 @@ function onLayerJsonChange(value: unknown) {
 </script>
 
 <template>
-  <section id="skip-target-layer-editor" tabindex="-1" class="mut-layer-editor" data-wd-key="layer-editor">
+  <section class="mut-layer-editor" data-wd-key="layer-editor">
+    <span
+      id="skip-target-layer-editor"
+      tabindex="-1"
+      class="mut-visually-hidden"
+      data-wd-key="skip-target-layer-editor"
+      :aria-label="t('Layer editor')"
+    ></span>
     <div v-if="!layer" class="mut-empty">
       {{ t("No layer selected") }}
     </div>
 
     <template v-else>
-      <header class="mut-layer-editor__header">
-        <h2 class="mut-layer-editor__title">{{ t("Layer") }} {{ formatLayerId(layer.id) }}</h2>
+      <header class="mut-layer-editor__header" data-wd-key="layer-editor.header">
+        <h2 class="mut-layer-editor__title">{{ t("Layer") }}: {{ formatLayerId(layer.id) }}</h2>
         <div class="mut-layer-editor__actions">
           <button
             type="button"
@@ -285,8 +292,8 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message">
-              <div class="mut-number-container">
+            <FieldBlock :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message" data-wd-key="min-zoom">
+              <div class="mut-number-container" data-wd-key="min-zoom.input">
                 <input
                   class="mut-input-range"
                   type="range"
@@ -295,7 +302,7 @@ function onLayerJsonChange(value: unknown) {
                   step="any"
                   :value="(layer as any).minzoom ?? 0"
                   :aria-label="`${t('Min Zoom')} range`"
-                  data-wd-key="layer-minzoom-range"
+                  data-wd-key="min-zoom.input-range"
                   @input="onMinzoomChange"
                 />
                 <input
@@ -306,14 +313,14 @@ function onLayerJsonChange(value: unknown) {
                   :value="(layer as any).minzoom ?? ''"
                   :placeholder="String(minZoomSpec.default ?? 0)"
                   :aria-label="t('Min Zoom')"
-                  data-wd-key="layer-minzoom"
+                  data-wd-key="min-zoom.input-text"
                   @change="onMinzoomChange"
                 />
               </div>
             </FieldBlock>
 
-            <FieldBlock :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message">
-              <div class="mut-number-container">
+            <FieldBlock :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message" data-wd-key="max-zoom">
+              <div class="mut-number-container" data-wd-key="max-zoom.input">
                 <input
                   class="mut-input-range"
                   type="range"
@@ -322,7 +329,7 @@ function onLayerJsonChange(value: unknown) {
                   step="any"
                   :value="(layer as any).maxzoom ?? 24"
                   :aria-label="`${t('Max Zoom')} range`"
-                  data-wd-key="layer-maxzoom-range"
+                  data-wd-key="max-zoom.input-range"
                   @input="onMaxzoomChange"
                 />
                 <input
@@ -333,7 +340,7 @@ function onLayerJsonChange(value: unknown) {
                   :value="(layer as any).maxzoom ?? ''"
                   :placeholder="String(maxZoomSpec.default ?? 24)"
                   :aria-label="t('Max Zoom')"
-                  data-wd-key="layer-maxzoom"
+                  data-wd-key="max-zoom.input-text"
                   @change="onMaxzoomChange"
                 />
               </div>
@@ -343,6 +350,7 @@ function onLayerJsonChange(value: unknown) {
               :label="t('Comments')"
               :field-spec="{ doc: t('Comments for the current layer. This is non-standard and not in the spec.') }"
               :error="layerErrors['comment']?.message"
+              data-wd-key="layer-comment"
             >
               <textarea
                 class="mut-input mut-textarea"
@@ -350,7 +358,7 @@ function onLayerJsonChange(value: unknown) {
                 :value="rawComment"
                 :placeholder="t('Comment...')"
                 :aria-label="t('Comments')"
-                data-wd-key="layer-comment"
+                data-wd-key="layer-comment.input"
                 @change="onCommentChange"
               ></textarea>
             </FieldBlock>

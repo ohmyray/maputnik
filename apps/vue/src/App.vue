@@ -10,12 +10,14 @@ import {
   ModalSettings,
   ModalShortcuts,
   ModalSources,
+  t,
   useCordis,
   useStyleState,
 } from "@maputnik/vue-ui";
-import { hashStyle, type MappedError, type StyleSpecificationWithId } from "@maputnik/core";
+import { formatLayerId, hashStyle, type MappedError, type StyleSpecificationWithId } from "@maputnik/core";
 import AppToolbar from "./components/AppToolbar.vue";
 import { useMapState } from "./composables/useMapState";
+import { useSidebarLayout } from "./composables/useSidebarLayout";
 import { filterNameForView, isMapViewMode, type MapViewMode, type ModalName } from "./map-view";
 
 /**
@@ -26,6 +28,19 @@ import { filterNameForView, isMapViewMode, type MapViewMode, type ModalName } fr
 const ctx = useCordis();
 const state = useStyleState(ctx);
 const { center, zoom, bearing, pitch, debug } = useMapState(ctx);
+const {
+  listWidth,
+  drawerWidth,
+  sidebarWidth,
+  minSidebarWidth,
+  maxSidebarWidth,
+  dragging,
+  startInnerDrag,
+  startSidebarDrag,
+  onInnerKeydown,
+  onSidebarKeydown,
+  resetLayout,
+} = useSidebarLayout();
 
 const leftPanels = computed(() => ctx.ui.panelsIn("left"));
 const centerPanels = computed(() => ctx.ui.panelsIn("center"));
@@ -33,7 +48,6 @@ const rightPanels = computed(() => ctx.ui.panelsIn("right"));
 
 const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 const errors = computed(() => state.errors.value);
-const visibleErrors = computed(() => errors.value.slice(0, 50));
 const infos = ref<string[]>(ctx.style.infos ? [...ctx.style.infos] : []);
 
 const MODAL_NAMES: ModalName[] = [
@@ -132,19 +146,12 @@ watch(() => state.style.value, syncUrl);
 watch(renderer, (value, previous) => {
   if (value !== previous && mapView.value !== "map") mapView.value = "map";
 });
-watch(() => state.errors.value, () => {
-  if (errors.value.length > 0) infos.value = [];
-});
 
-function errorLabel(error: MappedError): string {
-  if (error.parsed?.type === "layer") {
-    const layer = state.layers.value[error.parsed.data.index];
-    const id = layer ? layer.id : `#${error.parsed.data.index}`;
-    const message = error.parsed.data.message ?? error.message;
-    const switchText = state.selectedLayerIndex.value !== error.parsed.data.index ? " — switch to layer" : "";
-    return `Layer [${id}]: ${message}${switchText}`;
-  }
-  return error.message;
+/** 对应 React AppMessagePanel：图层错误显示为 `Layer 'id': message` + 切换到图层按钮。 */
+function layerIdLabel(error: MappedError): string {
+  if (error.parsed?.type !== "layer") return "";
+  const layer = state.layers.value[error.parsed.data.index];
+  return layer ? formatLayerId(layer.id) : `#${error.parsed.data.index}`;
 }
 
 function focusError(error: MappedError) {
@@ -240,39 +247,86 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="mut-app"
-    :class="filterName ? `mut-app--view-filter-${filterName}` : undefined"
+    :class="[
+      filterName ? `mut-app--view-filter-${filterName}` : undefined,
+      dragging ? `mut-app--resizing mut-app--resizing-${dragging}` : undefined,
+    ]"
     :data-map-view="mapView"
   >
     <AppToolbar :map-view="mapView" @open-modal="toggleModal" @update:map-view="mapView = $event" />
 
     <div class="mut-app__body">
-      <aside class="mut-app__pane mut-app__pane--left">
+      <aside
+        class="mut-app__sidebar"
+        :style="{ width: `${sidebarWidth}px`, flexBasis: `${sidebarWidth}px` }"
+        data-wd-key="sidebar-panel"
+      >
         <div
-          v-for="panel in leftPanels"
-          :key="panel.id"
-          class="mut-app__panel"
-          role="region"
-          :aria-label="panel.title"
-          :data-panel-id="panel.id"
+          class="mut-app__pane mut-app__pane--left"
+          :style="{ width: `${listWidth}px`, flexBasis: `${listWidth}px` }"
+          data-wd-key="layer-list-panel"
         >
-          <component :is="panel.component" v-bind="panel.props" />
+          <div
+            v-for="panel in leftPanels"
+            :key="panel.id"
+            class="mut-app__panel"
+            role="region"
+            :aria-label="panel.title"
+            :data-panel-id="panel.id"
+          >
+            <component :is="panel.component" v-bind="panel.props" />
+          </div>
         </div>
+
+        <div
+          class="mut-app__resize-handle"
+          :class="{ 'is-dragging': dragging === 'inner' }"
+          role="separator"
+          aria-orientation="vertical"
+          :aria-label="t('Drag to resize the layer list')"
+          :title="t('Drag to resize the layer list')"
+          :aria-valuenow="listWidth"
+          :aria-valuemin="100"
+          :aria-valuemax="listWidth + drawerWidth - 150"
+          tabindex="0"
+          data-wd-key="inner-resize-handle"
+          @pointerdown="startInnerDrag"
+          @keydown="onInnerKeydown"
+          @dblclick="resetLayout"
+        ></div>
+
+        <section class="mut-app__pane mut-app__pane--center">
+          <div
+            v-for="panel in centerPanels"
+            :key="panel.id"
+            class="mut-app__panel"
+            role="region"
+            :aria-label="panel.title"
+            :data-panel-id="panel.id"
+          >
+            <component :is="panel.component" v-bind="panel.props" />
+          </div>
+        </section>
       </aside>
 
-      <section class="mut-app__pane mut-app__pane--center">
-        <div
-          v-for="panel in centerPanels"
-          :key="panel.id"
-          class="mut-app__panel"
-          role="region"
-          :aria-label="panel.title"
-          :data-panel-id="panel.id"
-        >
-          <component :is="panel.component" v-bind="panel.props" />
-        </div>
-      </section>
+      <div
+        class="mut-app__resize-handle"
+        :class="{ 'is-dragging': dragging === 'sidebar' }"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="t('Drag to resize the sidebar')"
+        :title="t('Drag to resize the sidebar')"
+        :aria-valuenow="sidebarWidth"
+        :aria-valuemin="minSidebarWidth"
+        :aria-valuemax="maxSidebarWidth"
+        tabindex="0"
+        data-wd-key="sidebar-resize-handle"
+        @pointerdown="startSidebarDrag"
+        @keydown="onSidebarKeydown"
+        @dblclick="resetLayout"
+      ></div>
 
-      <main class="mut-app__pane mut-app__pane--right">
+      <main class="mut-app__pane mut-app__pane--right" data-wd-key="map-panel">
         <div
           v-for="panel in rightPanels"
           :key="panel.id"
@@ -286,28 +340,37 @@ onBeforeUnmount(() => {
       </main>
     </div>
 
+    <!-- 对应 React AppMessagePanel：仅在存在校验错误或撤销/重做信息时显示 -->
     <footer
-      class="mut-app__status"
+      v-if="errors.length > 0 || infos.length > 0"
+      class="mut-app__status maputnik-message-panel"
       :class="{ 'has-errors': errors.length > 0 }"
       data-wd-key="validation-status"
     >
       <template v-if="errors.length > 0">
-        <span class="mut-app__status-count">⚠ {{ errors.length }} 个校验错误</span>
-        <ul class="mut-app__error-list">
-          <li v-for="(error, idx) in visibleErrors" :key="idx">
-            <button
-              type="button"
-              class="mut-app__error-item"
-              :title="error.message"
-              @click="focusError(error)"
-            >{{ errorLabel(error) }}</button>
-          </li>
-        </ul>
+        <p
+          v-for="(error, idx) in errors"
+          :key="`error-${idx}`"
+          class="mut-app__message maputnik-message-panel-error"
+          :title="error.message"
+        >
+          <template v-if="error.parsed?.type === 'layer'">
+            {{ t("Layer") }} <span>{{ layerIdLabel(error) }}</span>: {{ error.parsed.data.message ?? error.message }}
+            <template v-if="state.selectedLayerIndex.value !== error.parsed.data.index">
+              &nbsp;&mdash;&nbsp;
+              <button
+                type="button"
+                class="mut-link-btn maputnik-message-panel__switch-button"
+                @click="focusError(error)"
+              >{{ t("switch to layer") }}</button>
+            </template>
+          </template>
+          <template v-else>{{ error.message }}</template>
+        </p>
       </template>
-      <ul v-if="infos.length > 0" class="mut-app__info-list" data-wd-key="message-panel-infos">
-        <li v-for="(info, idx) in infos" :key="idx">{{ info }}</li>
-      </ul>
-      <span v-if="errors.length === 0 && infos.length === 0" class="mut-app__status-ok">✓ 样式校验通过，没有发现错误</span>
+      <template v-if="infos.length > 0">
+        <p v-for="(info, idx) in infos" :key="`info-${idx}`" class="mut-app__message">{{ info }}</p>
+      </template>
     </footer>
 
     <ModalOpen

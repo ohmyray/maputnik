@@ -42,7 +42,7 @@ describe("LayerEditor", () => {
 
   it("展示标题、操作按钮与按图层类型生成的折叠分组", () => {
     const wrapper = mountEditor();
-    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层 'buildings'");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings'");
     const titles = wrapper.findAll(".mut-group__title").map(node => node.text());
     expect(titles).toEqual(["图层", "过滤器", "绘制属性", "布局属性", "JSON编辑器"]);
     expect(wrapper.find(".json-editor-stub").exists()).toBe(true);
@@ -75,16 +75,16 @@ describe("LayerEditor", () => {
     await wrapper.find("[data-wd-key='layer-source']").setValue("roads");
     expect((ctx.style.layers[1] as any).source).toBe("roads");
 
-    await wrapper.find("[data-wd-key='layer-minzoom']").setValue("5");
+    await wrapper.find("[data-wd-key='min-zoom.input-text']").setValue("5");
     expect((ctx.style.layers[1] as any).minzoom).toBe(5);
 
-    await wrapper.find("[data-wd-key='layer-maxzoom']").setValue("14");
+    await wrapper.find("[data-wd-key='max-zoom.input-text']").setValue("14");
     expect((ctx.style.layers[1] as any).maxzoom).toBe(14);
 
-    await wrapper.find("[data-wd-key='layer-comment']").setValue("城市建筑");
+    await wrapper.find("[data-wd-key='layer-comment.input']").setValue("城市建筑");
     expect((ctx.style.layers[1] as any).metadata["maputnik:comment"]).toBe("城市建筑");
 
-    await wrapper.find("[data-wd-key='layer-comment']").setValue("");
+    await wrapper.find("[data-wd-key='layer-comment.input']").setValue("");
     // 清空备注后按 core 的 changeProperty 规则移除整个 metadata
     expect((ctx.style.layers[1] as any).metadata?.["maputnik:comment"]).toBeUndefined();
   });
@@ -139,7 +139,7 @@ describe("LayerEditor", () => {
     await wrapper.find("[data-wd-key='layer-duplicate']").trigger("click");
     expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "buildings-copy", "buildings", "pois"]);
     expect(ctx.style.selectedLayerIndex).toBe(1);
-    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层 'buildings-copy'");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings-copy'");
 
     const visButton = wrapper.find("[data-wd-key='layer-visibility']");
     expect(visButton.text()).toBe("隐藏图层");

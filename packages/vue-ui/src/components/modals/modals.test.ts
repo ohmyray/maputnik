@@ -50,6 +50,13 @@ describe("ModalShell", () => {
     expect(wrapper.emitted("close")).toHaveLength(3);
   });
 
+  it("标题通过词典本地化，并生成 React 兼容的关闭按钮 key", () => {
+    const wrapper = mount(ModalShell, { props: { title: "Open Style", dataWdKey: "modal:open" } });
+    expect(wrapper.find(".mut-modal__title").text()).toBe("打开样式");
+    expect(wrapper.find("[data-wd-key='modal:open']").attributes("aria-label")).toBe("打开样式");
+    expect(wrapper.find("[data-wd-key='modal:open.close-modal']").exists()).toBe(true);
+  });
+
   it("closeOnBackdrop=false 时点击遮罩不关闭", async () => {
     const wrapper = mount(ModalShell, { props: { title: "Demo", closeOnBackdrop: false } });
     await wrapper.find(".mut-modal-overlay").trigger("click");
@@ -144,11 +151,11 @@ describe("SourceTypeEditor", () => {
     expect(wrapper.emitted("update:source")!.at(-1)![0]).toEqual({ type: "vector", url: "https://x/v2.json" });
 
     await wrapper.setProps({ mode: "tile_vector", source: { type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"] } });
-    await wrapper.find("[data-wd-key='source-scheme']").setValue("tms");
+    await wrapper.find("[data-wd-key='modal:sources.add.scheme_type']").setValue("tms");
     expect(await applySourceEmit(wrapper)).toMatchObject({ scheme: "tms", tiles: ["https://x/{z}/{x}/{y}.pbf"] });
-    await wrapper.find("[data-wd-key='source-minzoom']").setValue("2");
+    await wrapper.find("[data-wd-key='modal:sources.add.minzoom']").setValue("2");
     expect(await applySourceEmit(wrapper)).toMatchObject({ minzoom: 2 });
-    await wrapper.find("[data-wd-key='source-maxzoom']").setValue("14");
+    await wrapper.find("[data-wd-key='modal:sources.add.maxzoom']").setValue("14");
     expect(await applySourceEmit(wrapper)).toMatchObject({ minzoom: 2, maxzoom: 14 });
     await wrapper.find("[data-wd-key='source-tile-url-add']").trigger("click");
     await applySourceEmit(wrapper);
@@ -177,7 +184,7 @@ describe("SourceTypeEditor", () => {
     expect(wrapper.find("[data-wd-key='source-generate-id']").exists()).toBe(true);
 
     await wrapper.setProps({ mode: "pmtiles_vector", source: { type: "vector", url: "pmtiles://https://x/a.pmtiles" } });
-    await wrapper.find("[data-wd-key='source-url']").setValue("https://cdn.example.com/b.pmtiles");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_url']").setValue("https://cdn.example.com/b.pmtiles");
     expect(await applySourceEmit(wrapper)).toEqual({ type: "vector", url: "pmtiles://https://cdn.example.com/b.pmtiles" });
 
     await wrapper.setProps({ mode: "image", source: { type: "image", url: "https://x/a.png", coordinates: [[0, 0], [0, 0], [0, 0], [0, 0]] } });
@@ -202,7 +209,7 @@ describe("SourceTypeEditor", () => {
     const wrapper = mount(SourceTypeEditor, {
       props: { mode: "tilexyz_raster-dem" as const, source: { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"] } },
     });
-    await wrapper.find("[data-wd-key='source-tile-size']").setValue("256");
+    await wrapper.find("[data-wd-key='modal:sources.add.tile_size']").setValue("256");
     await applySourceEmit(wrapper);
     await wrapper.find("[data-wd-key='source-encoding']").setValue("terrarium");
     await applySourceEmit(wrapper);
@@ -250,13 +257,13 @@ describe("ModalSources", () => {
       url: "https://api.maptiler.com/tiles/v3-openmaptiles/tiles.json?key=get_your_own_OpIi9ZULNHzrESv6T2vL",
     });
 
-    await wrapper.find("[data-wd-key='modal:sources.add-id']").setValue("simple");
-    await wrapper.find("[data-wd-key='modal:sources.mode']").setValue("geojson_url");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("simple");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_type']").setValue("geojson_url");
     const newUrl = wrapper.find(".mut-source-card--draft [data-wd-key='source-url']");
     await newUrl.setValue("https://example.com/simple.geojson");
-    await wrapper.find("[data-wd-key='modal:sources.add']").trigger("click");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
     expect((ctx.style.style.sources as any).simple.data).toBe("https://example.com/simple.geojson");
-    expect((wrapper.find("[data-wd-key='modal:sources.add-id']").element as HTMLInputElement).value).toMatch(/^source-/);
+    expect((wrapper.find("[data-wd-key='modal:sources.add.source_id']").element as HTMLInputElement).value).toMatch(/^source-/);
   });
 
   it("重复或空 source id 会报错；无 source 时显示空状态", async () => {
@@ -264,16 +271,16 @@ describe("ModalSources", () => {
     const wrapper = mountWithCordis(ModalSources, ctx, {
       stubs: { JsonCodeEditor: { template: "<div class='json-editor-stub' />" } },
     });
-    expect(wrapper.find(".mut-empty").text()).toContain("No sources in this style");
-    await wrapper.find("[data-wd-key='modal:sources.add-id']").setValue("");
-    await wrapper.find("[data-wd-key='modal:sources.add']").trigger("click");
-    expect(wrapper.text()).toContain("Source ID cannot be empty");
-    await wrapper.find("[data-wd-key='modal:sources.add-id']").setValue("dup");
-    await wrapper.find("[data-wd-key='modal:sources.add']").trigger("click");
+    expect(wrapper.find(".mut-empty").text()).toContain("此样式中没有数据源");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
+    expect(wrapper.text()).toContain("数据源 ID 不能为空");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("dup");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
     expect(ctx.style.style.sources).toHaveProperty("dup");
-    await wrapper.find("[data-wd-key='modal:sources.add-id']").setValue("dup");
-    await wrapper.find("[data-wd-key='modal:sources.add']").trigger("click");
-    expect(wrapper.text()).toContain("A source with this ID already exists");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("dup");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
+    expect(wrapper.text()).toContain("已存在相同 ID 的数据源");
   });
 });
 
@@ -282,29 +289,29 @@ describe("ModalOpen", () => {
     const style = testStyle();
     vi.stubGlobal("fetch", vi.fn(async () => response(style)));
     const wrapper = mount(ModalOpen);
-    await wrapper.find("[data-wd-key='modal:open.url']").setValue("https://example.com/style.json");
-    await wrapper.find("[data-wd-key='modal:open.load']").trigger("click");
+    await wrapper.find("[data-wd-key='modal:open.url.input']").setValue("https://example.com/style.json");
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
     await vi.waitFor(() => expect(wrapper.emitted("open")).toBeTruthy());
     expect((wrapper.emitted("open")![0][0] as StyleSpecificationWithId).layers).toHaveLength(3);
 
     vi.stubGlobal("fetch", vi.fn(async () => response({ version: 8 })));
-    await wrapper.find("[data-wd-key='modal:open.load']").trigger("click");
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
     await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open.error']").exists()).toBe(true));
     expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("layers");
   });
 
   it("空 URL 报错；加载中可取消；支持本地文件和公共画廊", async () => {
     const wrapper = mount(ModalOpen);
-    await wrapper.find("[data-wd-key='modal:open.load']").trigger("click");
-    expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("Please enter a style URL");
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("请输入样式 URL");
 
     let resolveFetch: (value: Response) => void = () => {};
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { resolveFetch = resolve; })));
-    await wrapper.find("[data-wd-key='modal:open.url']").setValue("https://example.com/slow.json");
-    await wrapper.find("[data-wd-key='modal:open.load']").trigger("click");
-    expect(wrapper.find("[data-wd-key='modal:open.loading']").exists()).toBe(true);
-    await wrapper.find("[data-wd-key='modal:open.loading'] button").trigger("click");
-    expect(wrapper.find("[data-wd-key='modal:open.loading']").exists()).toBe(false);
+    await wrapper.find("[data-wd-key='modal:open.url.input']").setValue("https://example.com/slow.json");
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:loading']").exists()).toBe(true);
+    await wrapper.find("[data-wd-key='modal:loading'] button").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:loading']").exists()).toBe(false);
     resolveFetch(response(testStyle()));
     await nextTick();
     expect(wrapper.emitted("open")).toBeUndefined();
@@ -318,7 +325,7 @@ describe("ModalOpen", () => {
 
     // 本地文件
     const file = new File([JSON.stringify(testStyle())], "local.json", { type: "application/json" });
-    const input = wrapper.find("[data-wd-key='modal:open.file-input']");
+    const input = wrapper.find("[data-wd-key='modal:open.file.input']");
     Object.defineProperty(input.element, "files", { value: [file], configurable: true });
     await input.trigger("change");
     await vi.waitFor(() => expect(wrapper.emitted("open")!.length).toBe(2));
@@ -334,7 +341,7 @@ describe("ModalExport", () => {
 
     await wrapper.find("[data-wd-key='modal:export.save']").trigger("click");
     expect(downloadMock).toHaveBeenLastCalledWith("test_style.json", expect.stringContaining("\"version\": 8"), "application/json");
-    expect(wrapper.find("[data-wd-key='modal:export.status']").text()).toContain("Saved test_style.json");
+    expect(wrapper.find("[data-wd-key='modal:export.status']").text()).toContain("已保存 test_style.json");
 
     await wrapper.find("[data-wd-key='modal:export.html']").trigger("click");
     expect(downloadMock).toHaveBeenLastCalledWith("test_style.html", expect.stringContaining("maplibre-gl@6.0.0"), "text/html");
@@ -380,12 +387,12 @@ describe("ModalAddLayer", () => {
     });
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
 
-    await wrapper.find("[data-wd-key='modal:add-layer.submit']").trigger("click");
-    expect(wrapper.text()).toContain("Layer ID cannot be empty");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
+    expect(wrapper.text()).toContain("图层 ID 不能为空");
 
     await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("buildings");
-    await wrapper.find("[data-wd-key='modal:add-layer.submit']").trigger("click");
-    expect(wrapper.text()).toContain("A layer with this ID already exists");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
+    expect(wrapper.text()).toContain("已存在相同 ID 的图层");
 
     await wrapper.find("[data-wd-key='modal:add-layer.type']").setValue("line");
     const sourceOptions = wrapper.find("[data-wd-key='modal:add-layer.source']").findAll("option").map(o => o.text());
@@ -395,7 +402,7 @@ describe("ModalAddLayer", () => {
     expect(wrapper.find("[data-wd-key='modal:add-layer.source-layer']").findAll("option").map(o => o.text())).toEqual(["无值", "road"]);
     await wrapper.find("[data-wd-key='modal:add-layer.source-layer']").setValue("road");
     await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("new-roads");
-    await wrapper.find("[data-wd-key='modal:add-layer.submit']").trigger("click");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(wrapper.emitted("close")).toBeTruthy();
     const added = ctx.style.layers.at(-1) as any;
     expect(added).toMatchObject({ id: "new-roads", type: "line", source: "roads", "source-layer": "road" });
@@ -408,7 +415,7 @@ describe("ModalAddLayer", () => {
     await wrapper.find("[data-wd-key='modal:add-layer.type']").setValue("background");
     expect(wrapper.find("[data-wd-key='modal:add-layer.source']").exists()).toBe(false);
     await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("bg2");
-    await wrapper.find("[data-wd-key='modal:add-layer.submit']").trigger("click");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(ctx.style.layers.at(-1)).toMatchObject({ id: "bg2", type: "background" });
   });
 });
@@ -417,24 +424,24 @@ describe("ModalGlobalState", () => {
   it("增删改全局状态变量并解析 JSON 值", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalGlobalState, ctx);
-    expect(wrapper.find(".mut-empty").text()).toContain("No global state variables");
-    await wrapper.find("[data-wd-key='global-state-add']").trigger("click");
+    expect(wrapper.find(".mut-empty").text()).toContain("未定义全局状态变量");
+    await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
     const rows = wrapper.findAll("[data-wd-key^='global-state-row:']");
     expect(rows).toHaveLength(1);
-    await wrapper.find("[data-wd-key='global-state-key']").setValue("primary");
-    await wrapper.find("[data-wd-key='global-state-value']").setValue("\"#ff0000\"");
+    await wrapper.find("[data-wd-key='global-state-variable-key:0']").setValue("primary");
+    await wrapper.find("[data-wd-key='global-state-variable-value:0']").setValue("\"#ff0000\"");
     expect(getGlobalStateVariables(ctx.style.style)).toEqual([{ key: "primary", value: "#ff0000" }]);
 
-    await wrapper.find("[data-wd-key='global-state-add']").trigger("click");
+    await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
     const rows2 = wrapper.findAll("[data-wd-key^='global-state-row:']");
     expect(rows2).toHaveLength(2);
-    await rows2[1].find("[data-wd-key='global-state-value']").setValue("3");
+    await rows2[1].find("[data-wd-key='global-state-variable-value:1']").setValue("3");
     expect(getGlobalStateVariables(ctx.style.style)).toEqual([
       { key: "primary", value: "#ff0000" },
-      { key: "variable", value: 3 },
+      { key: "key1", value: 3 },
     ]);
-    await rows2[0].find("[data-wd-key='global-state-remove']").trigger("click");
-    expect(getGlobalStateVariables(ctx.style.style)).toEqual([{ key: "variable", value: 3 }]);
+    await rows2[0].find("[data-wd-key='global-state-remove-variable']").trigger("click");
+    expect(getGlobalStateVariables(ctx.style.style)).toEqual([{ key: "key1", value: 3 }]);
   });
 });
 
@@ -501,10 +508,10 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
 
     editor.vm.$emit("update:modelValue", { foo: "bar" });
     await nextTick();
-    expect(wrapper.find(".mut-modal-error").text()).toContain("layers array or sources");
+    expect(wrapper.find(".mut-modal-error").text()).toContain("layers 数组或 sources 对象");
     expect(ctx.style.style.name).toBe("Code Edited");
     editor.vm.$emit("update:modelValue", "bad");
     await nextTick();
-    expect(wrapper.find(".mut-modal-error").text()).toContain("JSON object");
+    expect(wrapper.find(".mut-modal-error").text()).toContain("JSON 对象");
   });
 });

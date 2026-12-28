@@ -93,9 +93,11 @@ function exportHTML() {
 </script>
 
 <template>
-  <ModalShell title="Save & Export" data-wd-key="modal:export" size="md" @close="emit('close')">
+  <ModalShell title="Save Style" data-wd-key="modal:export" size="md" @close="emit('close')">
     <section class="mut-modal-section">
-      <h3>{{ t("Access tokens") }}</h3>
+      <h3>{{ t("Save Style") }}</h3>
+      <p class="mut-modal-hint">{{ t("Save the JSON style to your computer.") }}</p>
+      <h4 class="mut-modal-subtitle">{{ t("Access tokens") }}</h4>
       <div class="mut-form-grid">
         <FieldBlock
           v-for="token in tokens"

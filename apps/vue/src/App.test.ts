@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import { Context } from "cordis";
@@ -29,12 +29,45 @@ function mountApp(ctx = createCtx()) {
 }
 
 describe("App 外壳", () => {
-  it("按 ui 服务注册的面板渲染左 / 中 / 右区域", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("按 ui 服务注册的面板渲染可拖拽三栏布局与左右区域", () => {
     const wrapper = mountApp();
     const panels = wrapper.findAll("[data-panel-id]").map(node => node.attributes("data-panel-id"));
     expect(panels).toEqual(["layers", "layer-editor", "right-dummy"]);
     expect(wrapper.find(".right-dummy").text()).toBe("地图占位");
-    expect(wrapper.find("[data-wd-key='validation-status']").text()).toContain("样式校验通过");
+    expect(wrapper.find("[data-wd-key='sidebar-panel']").attributes("style")).toContain("width: 570px");
+    expect(wrapper.find("[data-wd-key='layer-list-panel']").attributes("style")).toContain("width: 200px");
+    expect(wrapper.find("[data-wd-key='inner-resize-handle']").attributes("role")).toBe("separator");
+    expect(wrapper.find("[data-wd-key='sidebar-resize-handle']").attributes("aria-orientation")).toBe("vertical");
+    // 与 React AppMessagePanel 一致：没有错误 / 提示时不显示底部消息面板
+    expect(wrapper.find("[data-wd-key='validation-status']").exists()).toBe(false);
+  });
+
+  it("拖拽与键盘可调整三栏宽度并持久化到 localStorage", async () => {
+    const wrapper = mountApp();
+    const innerHandle = wrapper.find("[data-wd-key='inner-resize-handle']").element as HTMLElement;
+    innerHandle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 100 }));
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 150 }));
+    window.dispatchEvent(new MouseEvent("pointerup"));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='layer-list-panel']").attributes("style")).toContain("width: 250px");
+    expect(wrapper.find("[data-wd-key='sidebar-panel']").attributes("style")).toContain("width: 570px");
+
+    const sidebarHandle = wrapper.find("[data-wd-key='sidebar-resize-handle']").element as HTMLElement;
+    sidebarHandle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 100 }));
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 150 }));
+    window.dispatchEvent(new MouseEvent("pointerup"));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='sidebar-panel']").attributes("style")).toContain("width: 620px");
+    expect(JSON.parse(localStorage.getItem("maputnik:vue:sidebar-layout")!)).toEqual({ listWidth: 250, drawerWidth: 370 });
+
+    await wrapper.find("[data-wd-key='sidebar-resize-handle']").trigger("keydown", { key: "ArrowLeft" });
+    expect(wrapper.find("[data-wd-key='sidebar-panel']").attributes("style")).toContain("width: 610px");
+    expect(wrapper.find("[data-wd-key='layer-list-panel']").attributes("style")).toContain("width: 250px");
+    wrapper.unmount();
   });
 
   it("校验错误展示在底部状态栏，点击错误项定位到对应图层", async () => {
@@ -44,13 +77,14 @@ describe("App 外壳", () => {
     await wrapper.vm.$nextTick();
 
     const status = wrapper.find("[data-wd-key='validation-status']");
-    expect(status.text()).toContain("校验错误");
-    const items = wrapper.findAll(".mut-app__error-item");
+    expect(status.text()).toContain("图层 'water'");
+    const items = wrapper.findAll(".maputnik-message-panel-error");
     expect(items.length).toBeGreaterThan(0);
     expect(items[0].text()).toContain("water");
+    expect(items[0].text()).toContain("切换到图层");
 
     expect(ctx.style.selectedLayerIndex).toBe(0);
-    await items[0].trigger("click");
+    await items[0].find(".maputnik-message-panel__switch-button").trigger("click");
     expect(ctx.style.selectedLayerIndex).toBe(1);
   });
 
@@ -88,14 +122,13 @@ describe("App 外壳", () => {
     const wrapper = mountApp(ctx);
     ctx.style.changeLayerProperty(1, "paint", "fill-color", "not-a-color");
     await wrapper.vm.$nextTick();
-    expect(wrapper.find(".mut-app__error-item").text()).toContain("Layer [water]");
-    expect(wrapper.find(".mut-app__error-item").text()).toContain("switch to layer");
+    expect(wrapper.find(".maputnik-message-panel-error").text()).toContain("图层 'water'");
+    expect(wrapper.find(".maputnik-message-panel-error").text()).toContain("切换到图层");
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
     await wrapper.vm.$nextTick();
-    const infoList = wrapper.find("[data-wd-key='message-panel-infos']");
-    expect(infoList.exists()).toBe(true);
-    expect(infoList.text()).toContain("Undo");
+    const messages = wrapper.findAll(".mut-app__message").map(node => node.text());
+    expect(messages.some(text => text.includes("Undo"))).toBe(true);
     wrapper.unmount();
   });
 
@@ -126,15 +159,15 @@ describe("App 外壳", () => {
     history.replaceState(null, "", "/");
 
     const entries: Array<[string, string]> = [
-      ["toolbar-open", "modal:open"],
-      ["toolbar-export", "modal:export"],
-      ["toolbar-code-editor", "modal:code-editor"],
-      ["toolbar-sources", "modal:sources"],
-      ["toolbar-settings", "modal:settings"],
+      ["nav:open", "modal:open"],
+      ["nav:export", "modal:export"],
+      ["nav:code-editor", "modal:code-editor"],
+      ["nav:sources", "modal:sources"],
+      ["nav:settings", "modal:settings"],
       ["toolbar-add-layer", "modal:add-layer"],
-      ["toolbar-global-state", "modal:global-state"],
+      ["nav:global-state", "modal:global-state"],
       ["toolbar-shortcuts", "modal:shortcuts"],
-      ["toolbar-debug", "modal:debug"],
+      ["nav:maplibre-settings", "modal:debug"],
     ];
     for (const [buttonKey, modalKey] of entries) {
       await wrapper.find(`[data-wd-key='${buttonKey}']`).trigger("click");

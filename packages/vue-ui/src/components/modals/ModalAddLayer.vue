@@ -107,7 +107,7 @@ function add() {
     </div>
     <div class="mut-modal-actions">
       <button type="button" class="mut-btn" @click="emit('close')">{{ t("Cancel") }}</button>
-      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:add-layer.submit" @click="add">{{ t("Add Layer") }}</button>
+      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="add-layer" @click="add">{{ t("Add Layer") }}</button>
     </div>
   </ModalShell>
 </template>

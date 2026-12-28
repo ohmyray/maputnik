@@ -125,7 +125,7 @@ describe("LayerList", () => {
     expect(groupToggle.attributes("aria-expanded")).toBe("true");
     expect(wrapper.find("[data-layer-index='3']").exists()).toBe(true);
 
-    await wrapper.find("[data-wd-key='layer-collapse-all']").trigger("click");
+    await wrapper.find("[data-wd-key='skip-target-layer-list']").trigger("click");
     expect(wrapper.find("[data-wd-key='layer-group:road']").attributes("aria-expanded")).toBe("false");
   });
 

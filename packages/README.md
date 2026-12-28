@@ -22,7 +22,7 @@ apps/
 | 服务层 | `@maputnik/cordis` | 用 Cordis `Service` 持有可变状态：`ctx.style`（StyleService）、`ctx.spec`（SpecService）；统一入口 `updateStyle` / `applyStyle` 串联「校验 → dirtyStyle → 历史 → 持久化 → 事件」；`sourceCatalogPlugin` 监听 `style/changed` 抓取矢量源 `vector_layers` | DOM、Vue 组件 |
 | 地图服务层 | `@maputnik/map` | Cordis `MapService`（`ctx.map`）：MapLibre / OpenLayers 双渲染后端生命周期 `attach` / `detach`、`style/changed` 自动同步预览样式（dirtyStyle / 空图层补背景）、按 `metadata["maputnik:renderer"]` 切换渲染器、视图状态快照与 `map/*` 交互事件、相机与控件命令、要素查询与投影、检查器与调试选项 | Vue 组件、样式编辑业务（全部调用 core / cordis） |
 | 视图层 | `@maputnik/vue-ui` | Vue 3 SFC（表达式编辑器、属性分组、zoom/数据函数面板、过滤器编辑器、图层列表/编辑器）、`useStyleState` / `useSpecState` 把 Cordis 事件桥接为 Vue 响应式、`ctx.ui`（UiService）扩展点注册表、面板注册插件 | 具体业务变换（全部调用 `core`） |
-| 应用层 | `@maputnik/vue-app` | 装配 Cordis 服务与插件（Style / Spec / Map / Ui）、三栏布局外壳、工具栏（撤销/重做/导入/导出/示例样式）、底部校验错误栏、地图预览面板（只使用 `ctx.map` 与 `useMapState`）、表达式预设示例插件 | 可复用的组件逻辑 |
+| 应用层 | `@maputnik/vue-app` | 装配 Cordis 服务与插件（Style / Spec / Map / Ui）、可拖拽三栏布局外壳、响应式工具栏（品牌/版本、`nav:*` 入口、溢出菜单、撤销/重做、导入导出/示例样式）、底部消息面板、地图预览面板（只使用 `ctx.map` 与 `useMapState`）、表达式预设示例插件 | 可复用的组件逻辑 |
 
 ## @maputnik/core
 
@@ -111,7 +111,7 @@ ctx.map.flyTo({ center: [113.3, 23.127], zoom: 14 });
 
 ### i18n 与语言选择
 
-- `supportedLanguages = { zh: "简体中文" }`、响应式 `locale` ref、`getLanguage()` / `setLanguage()` 与 `t(key)`：语言列表与 React 版 `src/i18n.ts` 保持一致；`packages/vue-ui/src/locales/zh.json` 收录 React `src/locales/zh/translation.json` 的全部 224 个 key（外加 Vue 版新增文案），缺省回退 key 本身。
+- `supportedLanguages = { zh: "简体中文" }`、响应式 `locale` ref、`getLanguage()` / `setLanguage()` 与 `t(key)`：语言列表与 React 版 `src/i18n.ts` 保持一致；`packages/vue-ui/src/locales/zh.json` 共 331 个 key，收录 React `src/locales/zh/translation.json` 的全部 224 个 key 并补齐 Vue 版源码中全部 `t()` 文案（扫描缺失为 0），缺省回退 key 本身。
 - 工具栏提供 `nav:language` 容器与 `maputnik-lang-select` 语言选择器（切换后依赖 `t()` 的界面自动更新），并补齐 `root:skip:layer-list` / `root:skip:layer-editor` / `root:skip:map-view` 键盘跳转链接。
 
 ### 组合式桥接
@@ -173,9 +173,11 @@ createApp(App).use(vueCordisPlugin, ctx).mount("#app");
 ## @maputnik/vue-app
 
 - `src/main.ts`：支持地址栏 `?style=<url>`（确认后用 `loadStyleUrl` 加载并移除参数），否则恢复 `LocalStorageStyleStore` 最新样式 / 演示样式，注册 `SpecService` / `StyleService` / `MapService` / `UiService` 与全部插件后挂载应用。
-- `src/App.vue`：三栏布局（左/中/右三个区域渲染 `ctx.ui.panelsIn(...)`）+ 底部校验错误栏（点击 layer 错误自动选中对应图层，撤销/重做显示 diff 信息）+ 全局撤销/重做快捷键（输入控件或 CodeMirror 聚焦时不拦截）+ 多弹窗同时打开（URL `modal=a,b,c`）+ URL 状态同步（`layer=<样式哈希>~<索引>` 校验哈希、`view` 视图）+ File System Access 句柄在打开/导出弹窗间复用。
-- `src/components/AppToolbar.vue`：撤销/重做、载入演示样式（`demo-style.ts`，完全自包含 GeoJSON，覆盖字面量/zoom 函数/表达式/简单与组合过滤器）、新建空白样式、导入 JSON、导出 JSON、校验状态徽标、语言选择器、键盘跳转链接；打开/保存/代码/数据源/样式设置/全局状态/调试入口带 React 同款 `nav:*` data-wd-key 包装，同时保留原有 `toolbar-*` 键。
-- `src/components/MapPreview.vue`：MapLibre / OpenLayers 预览面板。不再直接引用 `maplibre-gl` 或 `ol`：挂载/卸载调用 `ctx.map.attach(container)` / `ctx.map.detach()`，通过 `useMapState` 渲染缩放级别、检查器徽标与地图错误；样式同步、dirtyStyle 预览、渲染器切换、自定义 ZoomControl / 导航控件与 OpenLayers 浮层均由 MapService 完成；通过 `src/maplibre-init.ts` 显式注册 worker，并在 `main.ts` 引入 `ol/ol.css`。
+- `src/App.vue`：可拖拽三栏布局（`sidebar-panel` 内左/中区域分别渲染 `ctx.ui.panelsIn(...)`，右区域地图；默认 200/370px、最小 100/150/200px，支持指针拖拽、方向键 / Shift 大步长 / Home / End、双击重置与 `localStorage` 持久化）+ 底部消息面板（对应 React `AppMessagePanel`，仅在有校验错误或撤销/重做 diff 信息时显示，错误行 `Layer <id>: message` 可点击切换到对应图层）+ 全局撤销/重做快捷键（输入控件或 CodeMirror 聚焦时不拦截）+ 多弹窗同时打开（URL `modal=a,b,c`）+ URL 状态同步（`layer=<样式哈希>~<索引>` 校验哈希、`view` 视图）+ File System Access 句柄在打开/导出弹窗间复用。
+- `src/composables/useSidebarLayout.ts`：三栏宽度状态与视口归一化（`normalizeSidebarWidths` 按最小宽度与地图至少 200px 收缩）、拖拽/键盘处理、`maputnik:vue:sidebar-layout` 持久化；对应 React `AppLayout` 的 `react-resizable-panels` 行为。
+- `src/components/AppToolbar.vue` + `ToolbarItem.vue` + `src/toolbar-layout.ts`：品牌 logo 链接与版本号、撤销/重做、校验状态徽标、键盘跳转链接；核心入口按 React 优先级（open → export → codeEditor → sources → settings → globalState → view → language → maplibreSettings → help）排列，`nav:*` / `maputnik-select` / `maputnik-lang-select` 直接挂在可交互控件上，空间不足时通过 `calculateVisibleToolbarCount` 预留 `nav:menu` 并收起低优先级入口；额外的载入演示样式、新建空白样式、导入/导出 JSON 入口排在核心入口之后一起参与溢出。
+- `src/components/MapPreview.vue`：Preview 根节点与容器补充 `maplibre:map` / `maplibre:container`、图层/属性弹窗使用 React 同款 `feature-layer-popup` / `feature-property-popup` data-wd-key。
+- `src/components/MapPreview.vue`：MapLibre / OpenLayers 预览面板。不再直接引用 `maplibre-gl` 或 `ol`：挂载/卸载调用 `ctx.map.attach(container)` / `ctx.map.detach()`，通过 `useMapState` 渲染缩放级别、检查器徽标与地图错误；样式同步、dirtyStyle 预览、渲染器切换、自定义 ZoomControl / 导航控件与 OpenLayers 浮层均由 MapService 完成；通过 `src/maplibre-init.ts` 显式注册 worker，并在 `main.ts` 引入 `ol/ol.css`；地图容器带 `maplibre:map` / `maplibre:container` 与弹窗 React 同款键名。
 - `src/composables/useMapState.ts`：把 `ctx.map.getViewState()` 与 `map/view` 事件桥接为 `view / ready / zoom / center / bearing / pitch / bounds / error` 响应式 ref/computed，作用域销毁时自动解绑。
 - `src/plugins/map-preview.ts`：将 `MapPreview` 注册到 `right` 面板（`order: 30`，`inject: ["ui", "map"]`）。
 - `src/plugins/expression-presets.ts`：示例插件，注册「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个表达式预设。
@@ -195,8 +197,8 @@ npm run vue:build            # vue-tsc + vite build（apps/vue）
 | `@maputnik/core` | 10 | 79 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录 |
 | `@maputnik/cordis` | 2 | 19 | StyleService 提交/历史/选中/图层命令/源目录/diff infos，SpecService，sourceCatalogPlugin / assetCatalogPlugin |
 | `@maputnik/map` | 3 | 25 | MapService：attach/detach、预览样式与 dirtyStyle 同步、错误通道、相机/控件命令、点击/悬停要素事件、查询/投影、检查器/调试选项/搜索、异步挂载竞态；OpenLayers 后端分支、渲染器切换、事件/查询/调试路由 |
-| `@maputnik/vue-ui` | 20 | 125 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + OpenLayers 调试弹窗 |
-| `@maputnik/vue-app` | 5 | 27 | 演示样式校验、App 外壳（面板装配/错误栏/diff 信息/多弹窗/URL 哈希/快捷键）、AppToolbar（语言/跳过链接）、MapPreview（ctx.map 挂载/样式同步/错误关闭/控件）、useMapState |
+| `@maputnik/vue-ui` | 20 | 126 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + 弹窗标题本地化与关闭 key + OpenLayers 调试弹窗 |
+| `@maputnik/vue-app` | 7 | 37 | 演示样式校验、App 外壳（可拖拽三栏布局/键盘调整/持久化/消息面板/多弹窗/URL 哈希/快捷键）、工具栏（品牌/视图/语言/跳过链接/溢出菜单）、MapPreview（ctx.map 挂载/样式同步/错误关闭/控件）、useSidebarLayout（归一化/拖拽/持久化/边界）、toolbar-layout 可见数量算法、useMapState |
 
 `@maputnik/vue-ui` 组件测试使用 **Vitest + happy-dom + @vue/test-utils**：
 
@@ -211,7 +213,7 @@ npm run vue:build            # vue-tsc + vite build（apps/vue）
 - 样式规范字段支持表、校验逻辑与界面颗粒度按 React 版对齐：设置弹窗（含 `font-faces` / `sky` / projection / `maputnik:renderer`）、源类型编辑器（TileJSON / Tile URLs / PMTiles / GeoJSON / Image / Video、Feature ID 字段、Line metrics）、打开/导出弹窗（File System Access 句柄复用、URL 校验、拖拽）、多弹窗、URL 状态哈希、撤销/重做 diff 信息等均已实现。
 - **OpenLayers 实验渲染器已接入**：选择 `metadata["maputnik:renderer"] = "ol"` 后，`ctx.map` 自动切换到 `OpenLayersBackend`（`ol` + `ol-mapbox-style`），支持样式应用、查询/投影/点击/悬停、相机命令、`.maputnik-ol-zoom` 缩放文本、调试弹窗 `debugToolbox` 开关及 `.maputnik-ol-debug` 浮层；此时检查器选项禁用并回到普通视图，切换回 `mlgljs` 会重新挂载 MapLibre 后端。OpenLayers 自身不支持 pitch（保持 0），也不提供 MapLibre 的瓦片/碰撞框等调试开关（与 React 版一致）。
 - **多语言**：语言选择器与语言列表已对齐 React 版（当前两边都内置简体中文 `zh`，词典完整复用 React `translation.json` 的全部 key 并补充 Vue 新增文案）；后续新增语言只需在 `supportedLanguages` 与 `locales` 中登记即可。
-- 组件 `data-wd-key` 在少量位置仍保留 Vue 版原有键名（如 `layer-*` 和部分 `toolbar-*` 按钮内层），工具栏主要入口已加 React 同款 `nav:*` 包装，交互行为已对齐。
+- 组件 `data-wd-key`：React 版用于工具栏、弹窗、跳过链接、图层列表/编辑器头部、min/max zoom 与 comment、sources 新源表单、global-state、open URL/file、modal 关闭按钮、地图容器与要素弹窗的键名已全部对齐（`nav:*`、`modal:*`、`layer-list.header`、`layer-editor.header`、`min-zoom` / `max-zoom` / `layer-comment` / `global-state-*`、`feature-layer-popup` / `feature-property-popup`、`skip-target-*` 等）；Vue 额外保留的便捷入口（演示/空白/导入/下载 JSON、撤销/重做按钮）与图层编辑操作按钮仍使用 `toolbar-*` / `layer-*` 键名。
 - 各 workspace 包以源码形式直出（`main/types/exports` 指向 `./src/index.ts`），由下游的 Vite / vitest / vue-tsc 直接消费，没有单独的构建产物；这是为了在 monorepo 内获得改代码即热更新的开发体验。
 - `localStorage` 样式存储键与 React 版不同（`maputnik:vue:latest_style`），两者互不影响。
 - 组件样式统一使用 `mut-` 前缀（`@maputnik/vue-ui/style.css`），不会与 React 版的 SCSS 冲突。

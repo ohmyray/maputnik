@@ -39,6 +39,6 @@ const showDoc = ref(false);
       <slot />
     </div>
     <div v-if="error" class="mut-field__error" role="alert">{{ error }}</div>
-    <div v-if="showDoc && fieldSpec?.doc" class="mut-field__doc">{{ fieldSpec.doc }}</div>
+    <div v-if="showDoc && fieldSpec?.doc" class="mut-field__doc" data-wd-key="spec-field-doc">{{ fieldSpec.doc }}</div>
   </div>
 </template>

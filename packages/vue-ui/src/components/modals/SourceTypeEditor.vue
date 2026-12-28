@@ -148,13 +148,13 @@ function onPromoteIdMapping(value: unknown) {
 
     <template v-else-if="mode === 'pmtiles_vector'">
       <FieldBlock :label="t('PMTiles URL')" wide>
-        <UrlInput :model-value="pmtilesUrl" data-wd-key="source-url" @update:model-value="onPmtilesUrl" />
+        <UrlInput :model-value="pmtilesUrl" data-wd-key="modal:sources.add.source_url" @update:model-value="onPmtilesUrl" />
       </FieldBlock>
       <FieldBlock :label="t('Min Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? ''" data-wd-key="source-minzoom" @change="setNumber('minzoom', $event)" />
+        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? ''" data-wd-key="modal:sources.add.minzoom" @change="setNumber('minzoom', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Max Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? ''" data-wd-key="source-maxzoom" @change="setNumber('maxzoom', $event)" />
+        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? ''" data-wd-key="modal:sources.add.maxzoom" @change="setNumber('maxzoom', $event)" />
       </FieldBlock>
     </template>
 
@@ -187,23 +187,23 @@ function onPromoteIdMapping(value: unknown) {
         />
       </FieldBlock>
       <FieldBlock :label="t('Scheme Type')">
-        <select class="mut-select" :value="source.scheme ?? 'xyz'" data-wd-key="source-scheme" @change="setString('scheme', $event)">
+        <select class="mut-select" :value="source.scheme ?? 'xyz'" data-wd-key="modal:sources.add.scheme_type" @change="setString('scheme', $event)">
           <option value="xyz">xyz (Slippy map tilenames scheme)</option>
           <option value="tms">tms (OSGeo spec scheme)</option>
         </select>
       </FieldBlock>
       <FieldBlock :label="t('Min Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? 0" data-wd-key="source-minzoom" @change="setNumber('minzoom', $event)" />
+        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? 0" data-wd-key="modal:sources.add.minzoom" @change="setNumber('minzoom', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Max Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? 22" data-wd-key="source-maxzoom" @change="setNumber('maxzoom', $event)" />
+        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? 22" data-wd-key="modal:sources.add.maxzoom" @change="setNumber('maxzoom', $event)" />
       </FieldBlock>
       <FieldBlock v-if="isTileSizeMode" :label="t('Tile Size')">
         <input
           class="mut-input mut-input--number"
           type="number"
           :value="source.tileSize ?? (isRasterDemMode ? 256 : 512)"
-          data-wd-key="source-tile-size"
+          data-wd-key="modal:sources.add.tile_size"
           @change="setNumber('tileSize', $event)"
         />
       </FieldBlock>

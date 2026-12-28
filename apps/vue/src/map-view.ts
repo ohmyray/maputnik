@@ -13,17 +13,22 @@ export type MapViewMode =
   | "map"
   | "inspect"
   | "filter-achromatopsia"
-  | "filter-protanopia"
   | "filter-deuteranopia"
+  | "filter-protanopia"
   | "filter-tritanopia";
 
-export const MAP_VIEW_OPTIONS: Array<{ id: MapViewMode; group: "general" | "color-accessibility"; label: string }> = [
-  { id: "map", group: "general", label: "地图 (Map)" },
-  { id: "inspect", group: "general", label: "检查器 (Inspect)" },
-  { id: "filter-deuteranopia", group: "color-accessibility", label: "绿色盲滤镜 (Deuteranopia)" },
-  { id: "filter-protanopia", group: "color-accessibility", label: "红色盲滤镜 (Protanopia)" },
-  { id: "filter-tritanopia", group: "color-accessibility", label: "蓝色盲滤镜 (Tritanopia)" },
-  { id: "filter-achromatopsia", group: "color-accessibility", label: "全色盲滤镜 (Achromatopsia)" },
+export const MAP_VIEW_OPTIONS: Array<{
+  id: MapViewMode;
+  group: "general" | "color-accessibility";
+  /** 对应中文词典 key，与 React 版 AppToolbar 的视图选项保持一致。 */
+  labelKey: string;
+}> = [
+  { id: "map", group: "general", labelKey: "Map" },
+  { id: "inspect", group: "general", labelKey: "Inspect" },
+  { id: "filter-deuteranopia", group: "color-accessibility", labelKey: "Deuteranopia filter" },
+  { id: "filter-protanopia", group: "color-accessibility", labelKey: "Protanopia filter" },
+  { id: "filter-tritanopia", group: "color-accessibility", labelKey: "Tritanopia filter" },
+  { id: "filter-achromatopsia", group: "color-accessibility", labelKey: "Achromatopsia filter" },
 ];
 
 export function isMapViewMode(value: string | null): value is MapViewMode {

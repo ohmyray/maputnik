@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { locale, setLanguage, supportedLanguages, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import pkg from "../../../../package.json";
+import logoUrl from "../assets/maputnik-logo.svg";
 import { createBlankStyle, createDemoStyle } from "../demo-style";
-import { MAP_VIEW_OPTIONS, type MapViewMode, type ModalName } from "../map-view";
+import { calculateVisibleToolbarCount } from "../toolbar-layout";
+import type { ToolbarItem } from "../toolbar";
+import type { MapViewMode, ModalName } from "../map-view";
+import ToolbarItemView from "./ToolbarItem.vue";
 
 /**
- * 顶部工具栏：撤销/重做、样式文件导入导出、全部弹窗入口与地图视图切换。
- * 它只是一个普通组件：所有命令直接调用 Cordis 服务 `ctx.style`，弹窗由应用外壳管理。
+ * 顶部工具栏（对应 React 版 AppToolbar.tsx）：
+ * 品牌 / 版本号、撤销重做、全部弹窗入口、视图与语言选择器；
+ * 空间不足时按 React 版优先级把低优先级入口收进溢出菜单（nav:menu），
+ * 并保留额外的演示样式 / 导入导出等开发便捷入口（同样参与溢出）。
+ * 所有命令直接调用 Cordis 服务 `ctx.style`，弹窗由应用外壳管理。
  */
 const props = withDefaults(defineProps<{ mapView?: MapViewMode }>(), {
   mapView: "map",
@@ -20,7 +28,18 @@ const emit = defineEmits<{
 const ctx = useCordis();
 const state = useStyleState(ctx);
 
+const appName = pkg.name;
+const appVersion = pkg.version;
+const OVERFLOW_MENU_BUTTON_WIDTH = 44;
+
 const fileInput = ref<HTMLInputElement | null>(null);
+const actionsWrap = ref<HTMLElement | null>(null);
+const measureRef = ref<HTMLElement | null>(null);
+const menuContainerRef = ref<HTMLElement | null>(null);
+const menuOpen = ref(false);
+const visibleCount = ref(Number.MAX_SAFE_INTEGER);
+let resizeObserver: ResizeObserver | undefined;
+
 const toast = ref("");
 const toastKind = ref<"info" | "error">("info");
 let toastTimer: number | undefined;
@@ -28,8 +47,6 @@ let toastTimer: number | undefined;
 const errorCount = computed(() => state.errors.value.length);
 const styleName = computed(() => state.style.value.name || state.style.value.id || "未命名样式");
 const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
-const generalViews = MAP_VIEW_OPTIONS.filter(option => option.group === "general");
-const accessibilityViews = MAP_VIEW_OPTIONS.filter(option => option.group === "color-accessibility");
 
 function flash(text: string, kind: "info" | "error" = "info") {
   toast.value = text;
@@ -44,21 +61,15 @@ function openModal(modal: ModalName) {
   emit("open-modal", modal);
 }
 
-function onLanguageChange(event: Event) {
-  setLanguage((event.target as HTMLSelectElement).value);
-}
-
 function skipTo(target: "layer-list" | "layer-editor" | "map") {
   if (typeof document === "undefined") return;
-  const selector = target === "map"
-    ? "#skip-target-map, .maplibregl-canvas, .ol-viewport"
-    : `#skip-target-${target}`;
-  const element = document.querySelector(selector);
+  // 与 React 一致：地图跳转聚焦当前渲染器可聚焦的交互容器（MapLibre 画布 / OpenLayers viewport）。
+  const element = target === "map"
+    ? document.querySelector(".maplibregl-canvas")
+      ?? document.querySelector(".ol-viewport")
+      ?? document.querySelector("#skip-target-map")
+    : document.querySelector(`#skip-target-${target}`);
   if (element instanceof HTMLElement) element.focus();
-}
-
-function onViewChange(event: Event) {
-  emit("update:mapView", (event.target as HTMLSelectElement).value as MapViewMode);
 }
 
 function loadDemo() {
@@ -114,149 +125,330 @@ function exportStyle() {
   URL.revokeObjectURL(url);
   flash("已导出 JSON");
 }
+
+/**
+ * 优先级与 React 版 AppToolbar 的 toolbarItems 完全一致：
+ * open → export → codeEditor → sources → settings → globalState → view → language → maplibreSettings → help，
+ * 额外的 Vue 便捷入口排在 help 之后，空间不足时优先进入溢出菜单。
+ */
+const toolbarItems = computed<ToolbarItem[]>(() => [
+  {
+    id: "open",
+    kind: "action",
+    wdKey: "nav:open",
+    label: t("Open"),
+    title: `${t("Open")} (o)`,
+    run: () => openModal("open"),
+  },
+  {
+    id: "export",
+    kind: "action",
+    wdKey: "nav:export",
+    label: t("Save"),
+    title: `${t("Save")} (e)`,
+    run: () => openModal("export"),
+  },
+  {
+    id: "codeEditor",
+    kind: "action",
+    wdKey: "nav:code-editor",
+    label: t("Code Editor"),
+    title: t("Code Editor"),
+    run: () => openModal("codeEditor"),
+  },
+  {
+    id: "sources",
+    kind: "action",
+    wdKey: "nav:sources",
+    label: t("Data Sources"),
+    title: `${t("Data Sources")} (d)`,
+    run: () => openModal("sources"),
+  },
+  {
+    id: "settings",
+    kind: "action",
+    wdKey: "nav:settings",
+    label: t("Style Settings"),
+    title: `${t("Style Settings")} (s)`,
+    run: () => openModal("settings"),
+  },
+  {
+    id: "globalState",
+    kind: "action",
+    wdKey: "nav:global-state",
+    label: t("Global State"),
+    title: `${t("Global State")} (g)`,
+    run: () => openModal("globalState"),
+  },
+  {
+    id: "view",
+    kind: "view",
+    wdKey: "nav:inspect",
+    label: t("View"),
+  },
+  {
+    id: "language",
+    kind: "language",
+    wdKey: "nav:language",
+    label: t("Language"),
+  },
+  {
+    id: "maplibreSettings",
+    kind: "action",
+    wdKey: "nav:maplibre-settings",
+    label: t("Maplibre Settings"),
+    title: `${t("Maplibre Settings")} (!)`,
+    run: () => openModal("debug"),
+  },
+  {
+    id: "help",
+    kind: "link",
+    wdKey: "nav:help",
+    label: t("Help"),
+    title: t("Help"),
+    href: "https://github.com/maplibre/maputnik/wiki",
+  },
+  {
+    id: "addLayer",
+    kind: "action",
+    wdKey: "toolbar-add-layer",
+    label: t("Add Layer"),
+    title: t("Add Layer"),
+    run: () => openModal("addLayer"),
+  },
+  {
+    id: "shortcuts",
+    kind: "action",
+    wdKey: "toolbar-shortcuts",
+    label: t("Shortcuts"),
+    title: `${t("Shortcuts")} (?)`,
+    run: () => openModal("shortcuts"),
+  },
+  {
+    id: "loadDemo",
+    kind: "action",
+    wdKey: "toolbar-load-demo",
+    label: "载入演示样式",
+    run: loadDemo,
+  },
+  {
+    id: "newBlank",
+    kind: "action",
+    wdKey: "toolbar-new-blank",
+    label: "新建空白样式",
+    run: newBlank,
+  },
+  {
+    id: "importJson",
+    kind: "action",
+    wdKey: "toolbar-import",
+    label: "导入 JSON",
+    title: "导入 JSON 样式文件",
+    run: pickFile,
+  },
+  {
+    id: "downloadJson",
+    kind: "action",
+    wdKey: "toolbar-download-json",
+    label: "下载 JSON",
+    title: "下载当前样式 JSON",
+    run: exportStyle,
+  },
+]);
+
+const visibleItems = computed(() => toolbarItems.value.slice(0, visibleCount.value));
+const overflowItems = computed(() => toolbarItems.value.slice(visibleCount.value));
+
+function closeMenu() {
+  menuOpen.value = false;
+}
+
+function updateVisibleCount() {
+  const wrap = actionsWrap.value;
+  const measure = measureRef.value;
+  if (!wrap || !measure) return;
+  const itemWidths = Array.from(measure.children).map(el => Math.ceil(el.getBoundingClientRect().width));
+  const nextVisibleCount = calculateVisibleToolbarCount(
+    itemWidths,
+    wrap.clientWidth,
+    OVERFLOW_MENU_BUTTON_WIDTH,
+  );
+  if (nextVisibleCount !== visibleCount.value) {
+    visibleCount.value = nextVisibleCount;
+    if (nextVisibleCount >= itemWidths.length) {
+      closeMenu();
+    }
+  }
+}
+
+function handleItemTrigger(item: ToolbarItem) {
+  closeMenu();
+  item.run?.();
+}
+
+function handleViewChange(view: MapViewMode) {
+  closeMenu();
+  emit("update:mapView", view);
+}
+
+function handleLanguageChange(language: string) {
+  closeMenu();
+  setLanguage(language);
+}
+
+function onDocumentMouseDown(event: MouseEvent) {
+  if (!menuOpen.value) return;
+  const container = menuContainerRef.value;
+  if (container && event.target instanceof Node && !container.contains(event.target)) {
+    closeMenu();
+  }
+}
+
+function onDocumentKeyDown(event: KeyboardEvent) {
+  if (event.key === "Escape" && menuOpen.value) closeMenu();
+}
+
+watch(toolbarItems, async () => {
+  await nextTick();
+  visibleCount.value = Math.min(visibleCount.value, toolbarItems.value.length);
+  updateVisibleCount();
+});
+
+onMounted(() => {
+  visibleCount.value = toolbarItems.value.length;
+  if (typeof window !== "undefined") window.addEventListener("resize", updateVisibleCount);
+  if (typeof document !== "undefined") {
+    document.addEventListener("mousedown", onDocumentMouseDown);
+    document.addEventListener("keydown", onDocumentKeyDown);
+  }
+  void nextTick(() => {
+    updateVisibleCount();
+    if (typeof ResizeObserver !== "undefined" && actionsWrap.value) {
+      resizeObserver = new ResizeObserver(() => updateVisibleCount());
+      resizeObserver.observe(actionsWrap.value);
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  if (typeof window !== "undefined") {
+    window.removeEventListener("resize", updateVisibleCount);
+    if (toastTimer !== undefined) window.clearTimeout(toastTimer);
+  }
+  if (typeof document !== "undefined") {
+    document.removeEventListener("mousedown", onDocumentMouseDown);
+    document.removeEventListener("keydown", onDocumentKeyDown);
+  }
+});
 </script>
 
 <template>
-  <header class="mut-toolbar" data-wd-key="app-toolbar">
-    <div class="mut-toolbar__brand">
-      <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:layer-list" @click="skipTo('layer-list')">
-        {{ t("Layers list") }}
-      </button>
-      <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:layer-editor" @click="skipTo('layer-editor')">
-        {{ t("Layer editor") }}
-      </button>
-      <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:map-view" @click="skipTo('map')">
-        {{ t("Map view") }}
-      </button>
-      <span class="mut-toolbar__logo">M</span>
-      <span class="mut-toolbar__name">Maputnik</span>
-      <span class="mut-toolbar__tag">Vue · Cordis Workspace</span>
-    </div>
-
-    <span class="mut-toolbar__style" :title="styleName">{{ styleName }}</span>
-
-    <div class="mut-toolbar__group">
-      <button
-        type="button"
-        class="mut-btn mut-toolbar__btn"
-        :disabled="!state.canUndo.value"
-        title="撤销 (Ctrl/⌘+Z)"
-        data-wd-key="toolbar-undo"
-        @click="undo"
-      >↶ 撤销</button>
-      <button
-        type="button"
-        class="mut-btn mut-toolbar__btn"
-        :disabled="!state.canRedo.value"
-        title="重做 (Ctrl/⌘+Shift+Z)"
-        data-wd-key="toolbar-redo"
-        @click="redo"
-      >↷ 重做</button>
-    </div>
-
-    <div class="mut-toolbar__group">
-      <span class="mut-toolbar__item" data-wd-key="nav:open">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="打开样式 (o)" data-wd-key="toolbar-open" @click="openModal('open')">
-          打开
+  <nav class="mut-toolbar" data-wd-key="app-toolbar">
+    <div class="mut-toolbar__inner">
+      <div class="mut-toolbar__brand">
+        <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:layer-list" @click="skipTo('layer-list')">
+          {{ t("Layers list") }}
         </button>
-      </span>
-      <span class="mut-toolbar__item" data-wd-key="nav:export">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="保存 / 导出 (e)" data-wd-key="toolbar-export" @click="openModal('export')">
-          保存
+        <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:layer-editor" @click="skipTo('layer-editor')">
+          {{ t("Layer editor") }}
         </button>
-      </span>
-      <span class="mut-toolbar__item" data-wd-key="nav:code-editor">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="代码编辑器" data-wd-key="toolbar-code-editor" @click="openModal('codeEditor')">
-          代码
+        <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:map-view" @click="skipTo('map')">
+          {{ t("Map view") }}
         </button>
-      </span>
-      <span class="mut-toolbar__item" data-wd-key="nav:sources">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="数据源 (d)" data-wd-key="toolbar-sources" @click="openModal('sources')">
-          数据源
-        </button>
-      </span>
-      <span class="mut-toolbar__item" data-wd-key="nav:settings">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="样式设置 (s)" data-wd-key="toolbar-settings" @click="openModal('settings')">
-          样式设置
-        </button>
-      </span>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="添加图层" data-wd-key="toolbar-add-layer" @click="openModal('addLayer')">
-        添加图层
-      </button>
-      <span class="mut-toolbar__item" data-wd-key="nav:global-state">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="全局状态变量 (g)" data-wd-key="toolbar-global-state" @click="openModal('globalState')">
-          全局状态
-        </button>
-      </span>
-    </div>
-
-    <div class="mut-toolbar__group">
-      <button type="button" class="mut-btn mut-toolbar__btn" title="快捷键 (?)" data-wd-key="toolbar-shortcuts" @click="openModal('shortcuts')">
-        快捷键
-      </button>
-      <span class="mut-toolbar__item" data-wd-key="nav:maplibre-settings">
-        <button type="button" class="mut-btn mut-toolbar__btn" title="地图调试 (!)" data-wd-key="toolbar-debug" @click="openModal('debug')">
-          调试
-        </button>
-      </span>
-      <a
-        class="mut-btn mut-toolbar__btn mut-toolbar__link"
-        href="https://github.com/maplibre/maputnik/wiki"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-wd-key="nav:help"
-      >帮助</a>
-    </div>
-
-    <div class="mut-toolbar__group">
-      <label class="mut-toolbar__select-label" data-wd-key="nav:language">
-        <span>{{ t("Language") }}</span>
-        <select
-          class="mut-input mut-toolbar__select"
-          :value="locale"
-          aria-label="Language"
-          data-wd-key="maputnik-lang-select"
-          @change="onLanguageChange"
+        <a
+          class="mut-toolbar__logo-link"
+          href="https://github.com/maplibre/maputnik"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="`${appName} v${appVersion} · Vue · Cordis Workspace`"
         >
-          <option v-for="(name, code) in supportedLanguages" :key="code" :value="code">{{ name }}</option>
-        </select>
-      </label>
-      <label class="mut-toolbar__select-label" data-wd-key="nav:inspect">
-        <span>视图</span>
-        <select
-          class="mut-input mut-toolbar__select"
-          :value="props.mapView"
-          title="地图视图模式 (i 切换检查器)"
-          data-wd-key="maputnik-select"
-          @change="onViewChange"
-        >
-          <option
-            v-for="option in generalViews"
-            :key="option.id"
-            :value="option.id"
-            :disabled="renderer === 'ol' && option.id === 'inspect'"
-          >
-            {{ option.label }}
-          </option>
-          <optgroup label="色觉无障碍 (Color accessibility)">
-            <option v-for="option in accessibilityViews" :key="option.id" :value="option.id">
-              {{ option.label }}
-            </option>
-          </optgroup>
-        </select>
-      </label>
-    </div>
+          <img class="mut-toolbar__logo" :src="logoUrl" :alt="t('Maputnik on GitHub')" />
+          <h1 class="mut-toolbar__brand-text">
+            <span class="mut-toolbar__name">{{ appName }}</span>
+            <span class="mut-toolbar__version">v{{ appVersion }}</span>
+          </h1>
+        </a>
+      </div>
 
-    <div class="mut-toolbar__group">
-      <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-load-demo" @click="loadDemo">
-        载入演示样式
-      </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-new-blank" @click="newBlank">
-        新建空白样式
-      </button>
-    </div>
+      <div class="mut-toolbar__controls">
+        <span class="mut-toolbar__style" :title="styleName">{{ styleName }}</span>
+        <div class="mut-toolbar__group">
+          <button
+            type="button"
+            class="mut-btn mut-toolbar__btn"
+            :disabled="!state.canUndo.value"
+            title="撤销 (Ctrl/⌘+Z)"
+            data-wd-key="toolbar-undo"
+            @click="undo"
+          >↶ {{ t("Undo") }}</button>
+          <button
+            type="button"
+            class="mut-btn mut-toolbar__btn"
+            :disabled="!state.canRedo.value"
+            title="重做 (Ctrl/⌘+Shift+Z)"
+            data-wd-key="toolbar-redo"
+            @click="redo"
+          >↷ {{ t("Redo") }}</button>
+        </div>
+      </div>
 
-    <div class="mut-toolbar__group">
+      <div ref="actionsWrap" class="mut-toolbar__actions-wrap">
+        <div v-if="overflowItems.length > 0" ref="menuContainerRef" class="mut-toolbar__menu-container">
+          <button
+            type="button"
+            class="mut-toolbar__action mut-toolbar__menu-button"
+            data-wd-key="nav:menu"
+            :aria-label="t('Menu')"
+            :title="t('Menu')"
+            aria-haspopup="menu"
+            :aria-expanded="menuOpen"
+            @click="menuOpen = !menuOpen"
+          >⋯</button>
+          <div v-if="menuOpen" class="mut-toolbar__menu" role="menu" data-wd-key="nav:menu-dropdown">
+            <ToolbarItemView
+              v-for="item in overflowItems"
+              :key="item.id"
+              :item="item"
+              :map-view="props.mapView"
+              :renderer="renderer"
+              @trigger="handleItemTrigger"
+              @update:map-view="handleViewChange"
+              @update:language="handleLanguageChange"
+            />
+          </div>
+        </div>
+        <div class="mut-toolbar__actions" role="navigation" :aria-label="t('Toolbar')">
+          <ToolbarItemView
+            v-for="item in visibleItems"
+            :key="item.id"
+            :item="item"
+            :map-view="props.mapView"
+            :renderer="renderer"
+            @trigger="handleItemTrigger"
+            @update:map-view="handleViewChange"
+            @update:language="handleLanguageChange"
+          />
+        </div>
+      </div>
+
+      <span
+        class="mut-toolbar__status"
+        :class="errorCount > 0 ? 'has-errors' : 'is-ok'"
+        data-wd-key="toolbar-validation"
+      >{{ errorCount > 0 ? `⚠ ${errorCount} 个校验错误` : `✓ ${t("Validation passed")}` }}</span>
+
+      <div ref="measureRef" class="mut-toolbar__measure" aria-hidden="true">
+        <ToolbarItemView
+          v-for="item in toolbarItems"
+          :key="`measure:${item.id}`"
+          :item="item"
+          :map-view="props.mapView"
+          :renderer="renderer"
+          measure
+        />
+      </div>
+
       <input
         ref="fileInput"
         class="mut-toolbar__file"
@@ -265,24 +457,10 @@ function exportStyle() {
         data-wd-key="toolbar-file-input"
         @change="onFileChange"
       />
-      <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-import" @click="pickFile">
-        导入 JSON
-      </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-download-json" @click="exportStyle">
-        下载 JSON
-      </button>
     </div>
-
-    <span class="mut-toolbar__spacer"></span>
-
-    <span
-      class="mut-toolbar__status"
-      :class="errorCount > 0 ? 'has-errors' : 'is-ok'"
-      data-wd-key="toolbar-validation"
-    >{{ errorCount > 0 ? `⚠ ${errorCount} 个校验错误` : "✓ 校验通过" }}</span>
 
     <div v-if="toast" class="mut-toolbar__toast" :class="`is-${toastKind}`" data-wd-key="toolbar-toast">
       {{ toast }}
     </div>
-  </header>
+  </nav>
 </template>
