@@ -13,6 +13,10 @@ class FakeMap {
   readonly options: any;
   readonly listeners = new Map<string, Array<(event: any) => void>>();
   readonly styleCalls: any[] = [];
+  readonly controls: Array<[any, any]> = [];
+  readonly cameraCalls: Array<[string, any]> = [];
+  features: any[] = [];
+  beforeQueryFeatures: (() => void) | undefined;
   removed = 0;
   zoom: number;
   center: { lng: number; lat: number };
@@ -65,7 +69,21 @@ class FakeMap {
   }
 
   queryRenderedFeatures() {
-    return [];
+    return this.features;
+  }
+
+  addControl(control: any, position: any) {
+    this.controls.push([control, position]);
+  }
+
+  removeControl() {}
+
+  flyTo(options: any) {
+    this.cameraCalls.push(["flyTo", options]);
+  }
+
+  fitBounds(bounds: any, options: any) {
+    this.cameraCalls.push(["fitBounds", [bounds, options]]);
   }
 
   project() {
@@ -77,12 +95,13 @@ class FakeMap {
   }
 }
 
-function createCtx() {
+function createCtx(options: Record<string, unknown> = {}) {
   const ctx = new Context();
   ctx.plugin(SpecService);
   ctx.plugin(StyleService, { initialStyle: createDemoStyle() });
   let created: FakeMap | undefined;
   ctx.plugin(MapService, {
+    ...options,
     createMap: (options: any) => {
       created = new FakeMap(options);
       return created as any;
@@ -161,6 +180,136 @@ describe("MapPreview 组件", () => {
     expect(ctx.map.error).toBe("");
     expect(wrapper.find(".mut-map-preview__error").exists()).toBe(false);
 
+    wrapper.unmount();
+  });
+
+  it("挂载后添加导航控件；检查器模式切换样式并显示徽标", async () => {
+    const { ctx, getMap } = createCtx();
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    expect(map.controls).toHaveLength(1);
+    expect(map.controls[0][1]).toBe("top-right");
+
+    ctx.style.selectLayer(1);
+    ctx.map.setInspectMode(true);
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='map-inspect-badge']").text()).toBe("检查器模式");
+    const inspectStyle = map.styleCalls.at(-1) as any;
+    expect(inspectStyle.layers[0].id).toBe("__inspect-background");
+    expect(inspectStyle.layers.at(-1).id).toBe(`${ctx.style.layers[1].id}__highlight`);
+
+    ctx.map.setInspectMode(false);
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='map-inspect-badge']").exists()).toBe(false);
+    expect((map.styleCalls.at(-1) as any).layers[0].id).not.toBe("__inspect-background");
+    wrapper.unmount();
+  });
+
+  it("普通模式点击地图显示图层弹窗，分组、计数并支持点击选中图层", async () => {
+    const { ctx, getMap } = createCtx();
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    const layer = ctx.style.layers[1] as any;
+    const otherId = String(ctx.style.layers[2].id);
+    map.features = [
+      { id: 1, source: layer.source, sourceLayer: "places", layer: { id: layer.id, type: layer.type, source: layer.source }, properties: { name: "A" } },
+      { id: 2, source: layer.source, sourceLayer: "places", layer: { id: layer.id, type: layer.type, source: layer.source }, properties: { name: "B" } },
+      { id: 3, source: layer.source, sourceLayer: "places", layer: { id: otherId, type: "circle", source: layer.source }, properties: { name: "C" } },
+    ];
+    map.emit("click", { point: { x: 40, y: 50 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    const popup = wrapper.find("[data-wd-key='map-layer-popup']");
+    expect(popup.exists()).toBe(true);
+    expect(popup.text()).toContain("places");
+    expect(popup.find(`[data-wd-key='map-popup-layer:${layer.id}']`).text()).toContain("× 2");
+    expect(popup.find(`[data-wd-key='map-popup-layer:${otherId}']`).exists()).toBe(true);
+    expect(popup.attributes("style")).toContain("left: 52px");
+
+    await popup.find(`[data-wd-key='map-popup-layer:${otherId}']`).trigger("click");
+    expect(ctx.style.selectedLayerIndex).toBe(2);
+    expect(wrapper.find("[data-wd-key='map-layer-popup']").exists()).toBe(false);
+
+    // 点击空白关闭
+    map.features = [];
+    map.emit("click", { point: { x: 10, y: 10 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='map-layer-popup']").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("检查器模式悬停显示去重后的要素属性弹窗，移出后隐藏", async () => {
+    const { ctx, getMap } = createCtx();
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    ctx.map.setInspectMode(true);
+    map.features = [
+      {
+        id: 7,
+        source: "places",
+        sourceLayer: "water",
+        layer: { id: "water__highlight", type: "fill", source: "places", "source-layer": "water" },
+        properties: { class: "lake", meta: { a: 1 } },
+        geometry: { type: "Polygon" },
+      },
+      {
+        id: 8,
+        source: "places",
+        sourceLayer: "water",
+        layer: { id: "water", type: "fill", source: "places", "source-layer": "water" },
+        properties: { class: "lake", meta: { a: 1 } },
+        geometry: { type: "Polygon" },
+      },
+    ];
+    map.emit("mousemove", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    const popup = wrapper.find("[data-wd-key='map-feature-popup']");
+    expect(popup.exists()).toBe(true);
+    expect(popup.text()).toContain("places: water × 2");
+    expect(popup.text()).toContain("$typePolygon");
+    expect(popup.text()).toContain("classlake");
+    expect(popup.text()).toContain("meta{\"a\":1}");
+
+    // 点击也会显示属性弹窗
+    map.emit("click", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='map-feature-popup']").exists()).toBe(true);
+
+    map.emit("mouseout", {});
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='map-feature-popup']").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("地点搜索展示结果并在选择后飞行/适应范围", async () => {
+    const searchProvider = async (query: string) => query === "none" ? [] : [{
+      id: "1",
+      placeName: "越秀公园",
+      center: [113.26, 23.14] as [number, number],
+      bbox: [113.25, 23.13, 113.27, 23.15] as [number, number, number, number],
+    }];
+    const { ctx, getMap } = createCtx({ searchProvider });
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+
+    await wrapper.find("[data-wd-key='map-search-input']").setValue("越秀");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    const result = wrapper.find("[data-wd-key='map-search-result:0']");
+    expect(result.text()).toBe("越秀公园");
+    await result.trigger("click");
+    expect(map.cameraCalls[0]).toEqual(["fitBounds", [[[113.25, 23.13], [113.27, 23.15]], { padding: 40, maxZoom: 14 }]]);
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+
+    await wrapper.find("[data-wd-key='map-search-input']").setValue("none");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.find(".mut-map-preview__search-empty").text()).toBe("未找到匹配地点");
+    await wrapper.find(".mut-map-preview__search .mut-link-btn").trigger("click");
+    expect((wrapper.find("[data-wd-key='map-search-input']").element as HTMLInputElement).value).toBe("");
     wrapper.unmount();
   });
 });

@@ -16,6 +16,8 @@ export const vueCordisPlugin: VuePlugin<[Context]> = {
   },
 };
 
+export { useStyleState } from "./composables/useStyleState";
+
 /** 在任意子组件里取回 Cordis Context（进而访问 ctx.style / ctx.spec / ctx.ui）。 */
 export function useCordis(): Context {
   const ctx = inject(cordisContextKey, null);

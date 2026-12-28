@@ -3,30 +3,41 @@ import type { Context } from "cordis";
 import {
   RevisionStore,
   NON_SOURCE_LAYERS,
+  addSource as addSourceToStyle,
   applyFetchAccessTokens,
   buildDirtyStyle,
   changeProperty,
+  changeSource as changeSourceInStyle,
   changeType,
   cloneJson,
   collectLayerErrors,
   createEmptyStyle,
   createLayer,
+  deleteSource as deleteSourceFromStyle,
   duplicateLayer,
   ensureStyleValidity,
+  getGlobalStateVariables as getGlobalStateVariablesFromStyle,
+  getLayerPropertyNames,
   getSourcesForLayerType,
   moveLayer as moveLayerInList,
   nextLayerId,
   removeLayer as removeLayerFromList,
   renameLayer as renameLayerInList,
   setDefaultValues,
+  setGlobalStateVariables as setGlobalStateVariablesInStyle,
+  setStyleMetadataProperty as setStyleMetadataPropertyInStyle,
+  setStyleProperty as setStylePropertyInStyle,
+  setStyleSectionProperty as setStyleSectionPropertyInStyle,
   toggleLayerVisibility as toggleVisibility,
   validateStyle,
 } from "@maputnik/core";
 import type {
   FieldSpec,
+  GlobalStateVariable,
   IStyleStore,
   MappedError,
   MappedLayerErrors,
+  SourceSpecification,
   SourceWithLayers,
   StyleLayer,
   StyleSpecificationWithId,
@@ -52,7 +63,7 @@ export class StyleService extends Service<StyleServiceConfig> {
   selectedLayerIndex = -1;
 
   private revisions: RevisionStore;
-  private vectorLayers: Record<string, string[]> = {};
+  private catalog: Record<string, SourceWithLayers> = {};
 
   constructor(ctx: Context, config: StyleServiceConfig = {}) {
     super(ctx, "style", true);
@@ -92,16 +103,26 @@ export class StyleService extends Service<StyleServiceConfig> {
     return this.revisions.revisions.length;
   }
 
-  /** 样式中的 source 加上已抓取到的 vector_layers 列表。 */
+  /** 样式中的 source 加上已抓取到的 vector_layers 列表与字段目录。 */
   get sourceCatalog(): Record<string, SourceWithLayers> {
     const catalog: Record<string, SourceWithLayers> = {};
     for (const [sourceId, source] of Object.entries(this.style.sources)) {
+      const fetched = this.catalog[sourceId];
       catalog[sourceId] = {
         ...(source as any),
-        layers: this.vectorLayers[sourceId] ?? [],
+        layers: fetched?.layers ?? [],
+        fields: fetched?.fields ?? {},
+        catalogLoaded: fetched?.catalogLoaded,
       } as SourceWithLayers;
     }
     return catalog;
+  }
+
+  /** 当前选中图层可用于过滤器补全的属性名。 */
+  getFilterProperties(index: number = this.selectedLayerIndex): string[] {
+    const layer = this.style.layers[index] as any;
+    if (!layer) return [];
+    return getLayerPropertyNames(this.sourceCatalog, layer.source, layer["source-layer"]);
   }
 
   /** 取当前选中图层的校验错误（key 形如 `paint.fill-color` / `id` / `source`）。 */
@@ -339,15 +360,55 @@ export class StyleService extends Service<StyleServiceConfig> {
     this.changeLayerProperty(index, null, "filter", filter);
   }
 
+  /* ------------------------------ 样式根属性 ------------------------------ */
+
+  setStyleProperty(key: keyof StyleSpecificationWithId, value: any): void {
+    this.updateStyle(setStylePropertyInStyle(this.style, key, value));
+  }
+
+  setStyleSectionProperty(section: "light" | "terrain" | "sky" | "transition" | "projection", property: string, value: any): void {
+    this.updateStyle(setStyleSectionPropertyInStyle(this.style, section, property, value));
+  }
+
+  setStyleMetadataProperty(property: string, value: any): void {
+    this.updateStyle(setStyleMetadataPropertyInStyle(this.style, property, value));
+  }
+
+  getGlobalStateVariables(): GlobalStateVariable[] {
+    return getGlobalStateVariablesFromStyle(this.style);
+  }
+
+  setGlobalStateVariables(variables: GlobalStateVariable[]): void {
+    this.updateStyle(setGlobalStateVariablesInStyle(this.style, variables));
+  }
+
+  /* ------------------------------ 数据源管理 ------------------------------ */
+
+  addSource(sourceId: string, source: SourceSpecification): void {
+    this.updateStyle(addSourceToStyle(this.style, sourceId, source));
+  }
+
+  changeSource(sourceId: string, source: SourceSpecification): void {
+    this.updateStyle(changeSourceInStyle(this.style, sourceId, source));
+  }
+
+  deleteSource(sourceId: string): void {
+    this.updateStyle(deleteSourceFromStyle(this.style, sourceId));
+  }
+
   /* ------------------------------ 源目录 ------------------------------ */
 
   /** 由 sourceCatalogPlugin 在抓到 vector_layers 后调用。 */
   setSourceCatalog(catalog: Record<string, SourceWithLayers>): void {
-    const next: Record<string, string[]> = {};
+    const next: Record<string, SourceWithLayers> = {};
     for (const [sourceId, source] of Object.entries(catalog)) {
-      next[sourceId] = source.layers ?? [];
+      next[sourceId] = {
+        ...source,
+        layers: source.layers ?? [],
+        fields: source.fields ?? {},
+      };
     }
-    this.vectorLayers = next;
+    this.catalog = next;
     this.ctx.emit("style/sources");
   }
 }

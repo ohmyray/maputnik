@@ -82,11 +82,11 @@ npm run sort-styles
 
 Next to the React editor, the repository contains an experimental Vue 3 rewrite structured as an npm workspace:
 
-- `packages/core` (`@maputnik/core`): framework-agnostic logic extracted from the React editor (style/layer/filter/field-function operations, validation, expression linting, revisions, sources, store).
-- `packages/cordis` (`@maputnik/cordis`): Cordis services (`ctx.style` / `ctx.spec`) and `sourceCatalogPlugin`.
-- `packages/map` (`@maputnik/map`): Cordis map service (`ctx.map`) wrapping the MapLibre lifecycle, preview style sync, camera/control commands, feature queries and `map/*` interaction events, so panels and plugins never touch the map instance directly.
-- `packages/vue-ui` (`@maputnik/vue-ui`): Vue 3 components (expression editor, property groups, function panels, filter editor, layer list/editor), the `ctx.ui` extension registry and Cordis panel plugins.
-- `apps/vue` (`@maputnik/vue-app`): runnable editor with MapLibre preview, toolbar, demo style and example plugins.
+- `packages/core` (`@maputnik/core`): framework-agnostic logic extracted from the React editor (style/layer/filter/field-function operations, validation, expression linting, revisions, sources and PMTiles/TileJSON catalog fields, sprite/glyph metadata, root style settings/global state/export HTML, public style & tileset catalogs, store).
+- `packages/cordis` (`@maputnik/cordis`): Cordis services (`ctx.style` / `ctx.spec`) with root style properties, source management, global state variables, filter property names, sprite catalog, `sourceCatalogPlugin` and `assetCatalogPlugin` (fonts/sprites metadata).
+- `packages/map` (`@maputnik/map`): Cordis map service (`ctx.map`) wrapping the MapLibre lifecycle, preview style sync, inspect mode with layer highlighting, camera/control commands (navigation control, flyTo/fitBounds), debug options (maxZoom/tile boundaries/collision boxes/overdraw), geocoding search (Nominatim or injectable provider), feature queries and `map/*` interaction events, so panels and plugins never touch the map instance directly.
+- `packages/vue-ui` (`@maputnik/vue-ui`): Vue 3 components (expression editor, property groups, function panels, filter editor, layer list with groups/drag reorder/inline actions, layer editor, font list & sprite picker, JSON code editor) plus all editor modals (Open/gallery, Export/HTML, Sources/source type editor, Style Settings, Add Layer, Global State, Shortcuts, Maplibre Settings, Code Editor), the `ctx.ui` extension registry and Cordis panel plugins.
+- `apps/vue` (`@maputnik/vue-app`): runnable editor with MapLibre preview (search, layer/feature popups, inspect badge, navigation controls), full toolbar and modal wiring, keyboard shortcuts, map view modes (inspect + color accessibility filters) and URL state sync.
 
 ```bash
 npm run vue:dev            # start the Vue editor at http://localhost:8890/

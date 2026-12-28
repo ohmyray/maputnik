@@ -28,6 +28,8 @@ export { t, zh } from "./i18n";
 export { default as FieldBlock } from "./components/FieldBlock.vue";
 export { default as JsonLiteralInput } from "./components/JsonLiteralInput.vue";
 export { default as SpecValueInput } from "./components/SpecValueInput.vue";
+export { default as FontListInput } from "./components/FontListInput.vue";
+export { default as SpritePicker } from "./components/SpritePicker.vue";
 export { default as JsonCodeEditor } from "./components/JsonCodeEditor.vue";
 export { default as FunctionButtons } from "./components/FunctionButtons.vue";
 export { default as ExpressionProperty } from "./components/ExpressionProperty.vue";
@@ -40,6 +42,17 @@ export { default as SingleFilterEditor } from "./components/SingleFilterEditor.v
 export { default as FilterBlock } from "./components/FilterBlock.vue";
 export { default as LayerEditor } from "./components/LayerEditor.vue";
 export { default as LayerList } from "./components/LayerList.vue";
+export { default as ModalShell } from "./components/modals/ModalShell.vue";
+export { default as ModalSettings } from "./components/modals/ModalSettings.vue";
+export { default as ModalSources } from "./components/modals/ModalSources.vue";
+export { default as SourceTypeEditor } from "./components/modals/SourceTypeEditor.vue";
+export { default as ModalOpen } from "./components/modals/ModalOpen.vue";
+export { default as ModalExport } from "./components/modals/ModalExport.vue";
+export { default as ModalAddLayer } from "./components/modals/ModalAddLayer.vue";
+export { default as ModalGlobalState } from "./components/modals/ModalGlobalState.vue";
+export { default as ModalShortcuts } from "./components/modals/ModalShortcuts.vue";
+export { default as ModalDebug } from "./components/modals/ModalDebug.vue";
+export { default as ModalCodeEditor } from "./components/modals/ModalCodeEditor.vue";
 
 // Cordis 插件
 export { layerListPlugin } from "./plugins/layer-list";

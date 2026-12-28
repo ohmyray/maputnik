@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { createExportHtml, exportBaseName, serializeExportStyle } from "@maputnik/core";
+import { useCordis, useStyleState } from "../../context";
+import { downloadText } from "../../download";
+import FieldBlock from "../FieldBlock.vue";
+import ModalShell from "./ModalShell.vue";
+import { t } from "../../i18n";
+
+/**
+ * 导出样式弹窗（对应 React 版 ModalExport.tsx）：
+ * 维护 access token，支持下载样式 JSON、另存为（File System Access API）与生成独立 HTML。
+ */
+const props = defineProps<{ maplibreVersion?: string }>();
+const emit = defineEmits<{ (e: "close"): void }>();
+
+const ctx = useCordis();
+const state = useStyleState(ctx);
+const style = computed(() => state.style.value);
+const metadata = computed<Record<string, any>>(() => (style.value.metadata as Record<string, any>) ?? {});
+const status = ref("");
+
+const tokens = [
+  { key: "maputnik:openmaptiles_access_token", label: "OpenMapTiles / MapTiler access token" },
+  { key: "maputnik:thunderforest_access_token", label: "Thunderforest access token" },
+  { key: "maputnik:stadia_access_token", label: "Stadia access token" },
+  { key: "maputnik:locationiq_access_token", label: "LocationIQ access token" },
+];
+
+function setToken(key: string, value: string) {
+  ctx.style.setStyleMetadataProperty(key, value === "" ? undefined : value);
+}
+
+function exportJSON() {
+  const name = `${exportBaseName(style.value)}.json`;
+  downloadText(name, serializeExportStyle(style.value), "application/json");
+  status.value = `${t("Saved")} ${name}`;
+}
+
+async function saveAs() {
+  const text = serializeExportStyle(style.value);
+  const name = `${exportBaseName(style.value)}.json`;
+  const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
+  if (typeof picker !== "function") {
+    downloadText(name, text, "application/json");
+    status.value = `${t("Saved")} ${name}`;
+    return;
+  }
+  try {
+    const handle = await picker({
+      suggestedName: name,
+      types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(text);
+    await writable.close();
+    status.value = `${t("Saved")} ${name}`;
+  } catch (err: any) {
+    if (err?.name !== "AbortError") throw err;
+  }
+}
+
+function exportHTML() {
+  const name = `${exportBaseName(style.value)}.html`;
+  const html = createExportHtml(style.value, { maplibreVersion: props.maplibreVersion });
+  downloadText(name, html, "text/html");
+  status.value = `${t("Saved")} ${name}`;
+}
+</script>
+
+<template>
+  <ModalShell title="Save & Export" data-wd-key="modal:export" size="md" @close="emit('close')">
+    <section class="mut-modal-section">
+      <h3>{{ t("Access tokens") }}</h3>
+      <div class="mut-form-grid">
+        <FieldBlock
+          v-for="token in tokens"
+          :key="token.key"
+          :label="t(token.label)"
+          :field-spec="{ doc: t('Access token stored in style metadata for URL templates containing {key}.') }"
+          wide
+        >
+          <input
+            class="mut-input mut-input--mono"
+            type="text"
+            :value="metadata[token.key] ?? ''"
+            :aria-label="t(token.label)"
+            :data-wd-key="`modal:export.${token.key}`"
+            @change="setToken(token.key, ($event.target as HTMLInputElement).value)"
+          />
+        </FieldBlock>
+      </div>
+    </section>
+
+    <div class="mut-modal-actions">
+      <button type="button" class="mut-btn" data-wd-key="modal:export.save" @click="exportJSON">{{ t("Save") }}</button>
+      <button type="button" class="mut-btn" data-wd-key="modal:export.save-as" @click="saveAs">{{ t("Save as") }}</button>
+      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:export.html" @click="exportHTML">{{ t("Create HTML") }}</button>
+    </div>
+    <p v-if="status" class="mut-modal-status" role="status" data-wd-key="modal:export.status">{{ status }}</p>
+  </ModalShell>
+</template>

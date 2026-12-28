@@ -1,6 +1,6 @@
 import "./events";
 
-export { MapService } from "./map-service";
+export { MapService, parseNominatimResults } from "./map-service";
 export type { MapFactory, MapServiceConfig } from "./map-service";
 export {
   buildPreviewStyle,
@@ -10,11 +10,24 @@ export {
 } from "./preview-style";
 export type {
   MapBounds,
+  MapDebugOptions,
   MapFeatureEvent,
   MapFeatureInfo,
   MapLngLat,
+  MapMode,
+  MapModeEvent,
   MapPoint,
   MapQueryGeometry,
   MapQueryPoint,
+  MapSearchResult,
   MapViewState,
 } from "./types";
+export {
+  INSPECT_BACKGROUND_LAYER_ID,
+  INSPECT_HIGHLIGHT_SUFFIX,
+  buildInspectStyle,
+  featureColor,
+  groupInspectFeatures,
+  normalizeInspectLayerId,
+  type InspectFeatureGroup,
+} from "./inspect";

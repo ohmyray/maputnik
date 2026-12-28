@@ -74,7 +74,7 @@ describe("SpecValueInput", () => {
       props: {
         modelValue: "Open Sans Regular",
         fieldSpec: { type: "string", values: ["Open Sans Regular", "Arial Unicode MS Regular"], default: "Open Sans Regular" },
-        fieldName: "text-font",
+        fieldName: "text-field",
       },
     });
     const input = wrapper.find("input[type='text']");

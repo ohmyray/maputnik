@@ -1,0 +1,207 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  PUBLIC_SOURCES,
+  PUBLIC_STYLES,
+  addSource,
+  changeSource,
+  createDefaultSource,
+  createEmptyStyle,
+  createExportHtml,
+  deleteSource,
+  downloadGlyphsMetadata,
+  downloadSpriteMetadata,
+  exportBaseName,
+  fetchSourceCatalog,
+  formatGlobalStateValue,
+  getGlobalStateVariables,
+  getLayerPropertyNames,
+  glyphsMetadataUrl,
+  parseGlobalStateValue,
+  serializeExportStyle,
+  setGlobalStateVariables,
+  setStyleMetadataProperty,
+  setStyleProperty,
+  setStyleSectionProperty,
+  sourceEditorMode,
+  spriteSources,
+} from "./index";
+
+function jsonResponse(body: unknown, ok = true) {
+  return { ok, json: async () => body } as unknown as Response;
+}
+
+describe("样式根属性与全局变量", () => {
+  it("setStyleProperty / setStyleSectionProperty / setStyleMetadataProperty 不修改入参并可删除字段", () => {
+    const style = createEmptyStyle();
+    const named = setStyleProperty(style, "name", "My Style");
+    expect(named.name).toBe("My Style");
+    expect(style.name).toBeUndefined();
+    expect("name" in setStyleProperty(named, "name", undefined)).toBe(false);
+
+    const withLight = setStyleSectionProperty(named, "light", "intensity", 0.5);
+    expect((withLight as any).light).toEqual({ intensity: 0.5 });
+    expect((withLight as any).light).not.toBe((named as any).light);
+    expect((setStyleSectionProperty(withLight, "light", "intensity", undefined) as any).light).toEqual({});
+
+    const withMeta = setStyleMetadataProperty(named, "maputnik:renderer", "mlgljs");
+    expect((withMeta.metadata as any)["maputnik:renderer"]).toBe("mlgljs");
+    expect((setStyleMetadataProperty(withMeta, "maputnik:renderer", undefined) as any).metadata).toBeUndefined();
+  });
+
+  it("全局状态变量读写与值解析", () => {
+    const vars = [
+      { key: "primary", value: "#ff0000" },
+      { key: "level", value: 3 },
+      { key: " ", value: "ignored" },
+    ];
+    const style = setGlobalStateVariables(createEmptyStyle(), vars);
+    expect((style as any).state).toEqual({ primary: { default: "#ff0000" }, level: { default: 3 } });
+    expect(getGlobalStateVariables(style)).toEqual([
+      { key: "primary", value: "#ff0000" },
+      { key: "level", value: 3 },
+    ]);
+    expect(setGlobalStateVariables(style, [])).not.toHaveProperty("state");
+    expect(formatGlobalStateValue("plain")).toBe("plain");
+    expect(formatGlobalStateValue(5)).toBe("5");
+    expect(parseGlobalStateValue("true")).toBe(true);
+    expect(parseGlobalStateValue("not-json")).toBe("not-json");
+  });
+});
+
+describe("数据源管理与编辑模式", () => {
+  it("addSource / changeSource / deleteSource", () => {
+    const style = createEmptyStyle();
+    const added = addSource(style, "vec", { type: "vector", url: "https://example.com/tiles.json" } as any);
+    expect((added.sources as any).vec.url).toBe("https://example.com/tiles.json");
+    expect(style.sources).toEqual({});
+    const changed = changeSource(added, "vec", { type: "vector", url: "https://example.com/v2.json" } as any);
+    expect((changed.sources as any).vec.url).toBe("https://example.com/v2.json");
+    const removed = deleteSource(changed, "vec");
+    expect(removed.sources).toEqual({});
+    expect((changed.sources as any).vec).toBeTruthy();
+  });
+
+  it("sourceEditorMode 识别所有源码编辑器模式", () => {
+    expect(sourceEditorMode({ type: "vector", url: "https://x/t.json" } as any)).toBe("tilejson_vector");
+    expect(sourceEditorMode({ type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"] } as any)).toBe("tile_vector");
+    expect(sourceEditorMode({ type: "vector", url: "pmtiles://https://x/a.pmtiles" } as any)).toBe("pmtiles_vector");
+    expect(sourceEditorMode({ type: "raster", tiles: ["a"] } as any)).toBe("tile_raster");
+    expect(sourceEditorMode({ type: "raster", url: "a" } as any)).toBe("tilejson_raster");
+    expect(sourceEditorMode({ type: "raster-dem", tiles: ["a"] } as any)).toBe("tilexyz_raster-dem");
+    expect(sourceEditorMode({ type: "raster-dem", url: "a" } as any)).toBe("tilejson_raster-dem");
+    expect(sourceEditorMode({ type: "geojson", data: "https://x/a.geojson" } as any)).toBe("geojson_url");
+    expect(sourceEditorMode({ type: "geojson", data: { type: "FeatureCollection", features: [] } } as any)).toBe("geojson_json");
+    expect(sourceEditorMode({ type: "image", url: "a", coordinates: [] } as any)).toBe("image");
+    expect(sourceEditorMode({ type: "video", urls: [], coordinates: [] } as any)).toBe("video");
+    expect(sourceEditorMode({ type: "geojson", data: "" } as any)).toBe("geojson_url");
+  });
+
+  it("createDefaultSource 为各种模式生成合法默认源", () => {
+    for (const mode of ["geojson_url", "tilejson_vector", "tile_vector", "tilejson_raster", "tile_raster", "tilejson_raster-dem", "tilexyz_raster-dem", "pmtiles_vector", "image", "video"] as const) {
+      const source = createDefaultSource(mode, "http:");
+      expect(sourceEditorMode(source)).toBeTruthy();
+      expect(JSON.stringify(source)).toContain("http://localhost:3000");
+    }
+    expect(sourceEditorMode(createDefaultSource("geojson_json", "http:"))).toBe("geojson_url");
+    expect((createDefaultSource("tile_vector") as any).type).toBe("vector");
+    expect((createDefaultSource("tile_raster") as any).tileSize).toBe(512);
+  });
+});
+
+describe("源目录字段与过滤器补全", () => {
+  it("fetchSourceCatalog 同时解析 vector_layers 的 id 与 fields", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({
+      vector_layers: [
+        { id: "water", fields: { class: "String", name: "String" } },
+        { id: "road", fields: { type: "String" } },
+      ],
+    }));
+    const style = createEmptyStyle();
+    style.sources = { vec: { type: "vector", url: "https://example.com/tiles.json" } } as any;
+    style.sources.plain = { type: "geojson", data: { type: "FeatureCollection", features: [] } } as any;
+
+    const catalog = await fetchSourceCatalog(style, fetchMock as unknown as typeof fetch);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(catalog.vec.layers).toEqual(["water", "road"]);
+    expect(catalog.vec.fields).toEqual({ water: ["class", "name"], road: ["type"] });
+    expect(catalog.vec.catalogLoaded).toBe(true);
+    expect(catalog.plain.layers).toEqual([]);
+    expect(getLayerPropertyNames(catalog, "vec", "water")).toEqual(["class", "name"]);
+    expect(getLayerPropertyNames(catalog, "vec", "missing")).toEqual(["class", "name", "type"]);
+    expect(getLayerPropertyNames(catalog, "missing")).toEqual([]);
+  });
+});
+
+describe("字体与精灵 metadata 抓取", () => {
+  it("glyphsMetadataUrl 兼容 fontstacks.json 与路径替换", () => {
+    expect(glyphsMetadataUrl("https://fonts.example.com/font/{fontstack}/{range}.pbf"))
+      .toBe("https://fonts.example.com/font.json");
+    expect(glyphsMetadataUrl("https://fonts.example.com/{fontstack}/{range}.pbf"))
+      .toBe("https://fonts.example.com/fontstacks.json");
+    expect(glyphsMetadataUrl("https://fonts.example.com/{fontstack}/{range}"))
+      .toBe("https://fonts.example.com/.json");
+    expect(glyphsMetadataUrl("")).toBeNull();
+  });
+
+  it("downloadGlyphsMetadata 去重并容错", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(["A", "B", "A", 3]));
+    expect(await downloadGlyphsMetadata("https://x/font/{fontstack}/{range}.pbf", fetchMock as any))
+      .toEqual(["A", "B"]);
+    const failMock = vi.fn(async () => jsonResponse(null, false));
+    expect(await downloadGlyphsMetadata("https://x/font/{fontstack}/{range}.pbf", failMock as any)).toEqual([]);
+    expect(await downloadGlyphsMetadata("", fetchMock as any)).toEqual([]);
+  });
+
+  it("downloadSpriteMetadata 解析 @2x 优先、校验字段并生成 id", async () => {
+    const urlCalls: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      urlCalls.push(url);
+      if (url.endsWith("a@2x.json")) {
+        return jsonResponse({ invalid: { x: 0, y: 0, width: 0, height: 1, pixelRatio: 1 } });
+      }
+      if (url.endsWith("a.json")) {
+        return jsonResponse({ airport: { x: 0, y: 0, width: 20, height: 20, pixelRatio: 2 } });
+      }
+      if (url.endsWith("b@2x.json")) return jsonResponse(null, false);
+      if (url.endsWith("b.json")) {
+        return jsonResponse({ park: { x: 1, y: 2, width: 10, height: 12, pixelRatio: 1, sdf: true } });
+      }
+      return jsonResponse(null, false);
+    });
+    const sprites = await downloadSpriteMetadata([
+      { id: "default", url: "https://x/sprites/a" },
+      { id: "extra", url: "https://x/sprites/b" },
+    ], fetchMock as any);
+    expect(sprites).toEqual([
+      { id: "airport", x: 0, y: 0, width: 20, height: 20, pixelRatio: 2, imageUrl: "https://x/sprites/a.png" },
+      { id: "extra:park", x: 1, y: 2, width: 10, height: 12, pixelRatio: 1, sdf: true, imageUrl: "https://x/sprites/b.png" },
+    ]);
+    expect(urlCalls).toContain("https://x/sprites/a@2x.json");
+    expect(spriteSources("https://x/s")).toEqual([{ id: "default", url: "https://x/s" }]);
+    expect(spriteSources(undefined)).toEqual([]);
+  });
+});
+
+describe("导出与公共配置", () => {
+  it("serializeExportStyle 规整 tokens、createExportHtml 生成独立 HTML", () => {
+    const style = createEmptyStyle();
+    style.name = "My Demo Style!";
+    style.metadata = { "maputnik:renderer": "mlgljs", "maputnik:openmaptiles_access_token": "secret-token" } as any;
+    style.sources = { openmaptiles: { type: "vector", url: "https://api.maptiler.com/tiles.json?key={key}" } } as any;
+    const text = serializeExportStyle(style);
+    expect(text).toContain("https://api.maptiler.com/tiles.json?key=secret-token");
+    expect(text).not.toContain("maputnik:openmaptiles_access_token");
+    expect(exportBaseName(style)).toBe("my_demo_style");
+    expect(exportBaseName(createEmptyStyle())).toBeTruthy();
+    const html = createExportHtml(style, { maplibreVersion: "6.0.0" });
+    expect(html).toContain("<title>My Demo Style!</title>");
+    expect(html).toContain("maplibre-gl@6.0.0/dist/maplibre-gl.mjs");
+    expect(html).toContain("new NavigationControl()");
+  });
+
+  it("公共样式与公共源配置包含上游条目", () => {
+    expect(PUBLIC_STYLES.length).toBeGreaterThan(10);
+    expect(PUBLIC_STYLES[0].id).toBe("0-empty-style");
+    expect(Object.keys(PUBLIC_SOURCES)).toContain("openmaptiles");
+  });
+});

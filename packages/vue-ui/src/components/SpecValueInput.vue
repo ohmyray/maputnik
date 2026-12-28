@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { capitalize, generateUid } from "@maputnik/core";
-import type { FieldSpec } from "@maputnik/core";
+import { computed, inject, onScopeDispose, shallowRef } from "vue";
+import { capitalize, ICON_PROPERTIES, type FieldSpec, type SpriteInfo } from "@maputnik/core";
+import FontListInput from "./FontListInput.vue";
+import SpritePicker from "./SpritePicker.vue";
 import JsonLiteralInput from "./JsonLiteralInput.vue";
+import { cordisContextKey } from "../context";
 import { t } from "../i18n";
 
 /**
  * 按样式规范里的属性类型渲染对应的字面量输入控件：
- * number / boolean / color / enum / string（可选带枚举建议） / 复杂 JSON 字面量。
+ * number / boolean / color / enum / string（可选带枚举建议） / text-font 字体栈 / 图标属性（带精灵预览） / 复杂 JSON 字面量。
  */
 const props = defineProps<{
   modelValue: unknown;
@@ -20,14 +22,25 @@ const emit = defineEmits<{
   (e: "update:modelValue", value: unknown): void;
 }>();
 
+const ctx = inject(cordisContextKey, null);
+const spriteCatalog = shallowRef<SpriteInfo[]>(ctx ? ctx.spec.spriteCatalog : []);
+if (ctx) {
+  const off = ctx.on("spec/changed", () => {
+    spriteCatalog.value = ctx.spec.spriteCatalog;
+  });
+  onScopeDispose(off);
+}
+
 const type = computed(() => props.fieldSpec?.type ?? "string");
 const ariaLabel = computed(() => props.ariaLabel ?? props.fieldName ?? "value");
+const isIconProperty = computed(() => !!props.fieldName && ICON_PROPERTIES.includes(props.fieldName));
+const isFontProperty = computed(() => props.fieldName === "text-font");
 
 const enumOptions = computed(() => {
   const values = props.fieldSpec?.values;
   if (!values) return [];
   if (Array.isArray(values)) {
-    return values.map(value => ({ value: String(value), label: capitalize(String(value)) }));
+    return values.map(value => ({ value: String(value), label: String(value) }));
   }
   return Object.keys(values).map(key => ({ value: key, label: capitalize(key) }));
 });
@@ -37,7 +50,7 @@ const stringSuggestions = computed<string[]>(() => (
     ? props.fieldSpec.values.map((value: unknown) => String(value))
     : []
 ));
-const listId = `mut-datalist-${generateUid("field")}`;
+const listId = `mut-datalist-${Math.random().toString(36).slice(2, 9)}`;
 
 const hexValue = computed(() => {
   if (typeof props.modelValue === "string" && /^#[0-9a-fA-F]{3,8}$/.test(props.modelValue)) {
@@ -98,7 +111,24 @@ function onLiteralChange(value: unknown) {
 </script>
 
 <template>
-  <template v-if="type === 'number'">
+  <FontListInput
+    v-if="isFontProperty"
+    :model-value="Array.isArray(modelValue) ? modelValue.map(String) : []"
+    :fonts="stringSuggestions"
+    :aria-label="ariaLabel"
+    @update:model-value="onLiteralChange"
+  />
+
+  <SpritePicker
+    v-else-if="isIconProperty"
+    :model-value="typeof modelValue === 'string' ? modelValue : undefined"
+    :sprites="spriteCatalog"
+    :suggestions="stringSuggestions"
+    :aria-label="ariaLabel"
+    @update:model-value="onLiteralChange"
+  />
+
+  <template v-else-if="type === 'number'">
     <input
       class="mut-input mut-input--number"
       type="number"

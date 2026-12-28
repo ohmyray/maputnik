@@ -1,27 +1,50 @@
 import { setFetchAccessToken } from "./style";
 import type { SourceWithLayers, StyleSpecificationWithId } from "./types";
 
-/**
- * 从 TileJSON 响应中提取 vector_layers 的 id 列表。
- */
+export type VectorLayerCatalog = {
+  layers: string[];
+  fields: Record<string, string[]>;
+};
+
+function normalizeVectorLayers(json: any): VectorLayerCatalog {
+  const layers: string[] = [];
+  const fields: Record<string, string[]> = {};
+  if (!json || !Array.isArray(json.vector_layers)) {
+    return { layers, fields };
+  }
+  for (const layer of json.vector_layers) {
+    const id = layer?.id;
+    if (typeof id !== "string") continue;
+    layers.push(id);
+    const layerFields = layer?.fields && typeof layer.fields === "object"
+      ? Object.keys(layer.fields).filter((name): name is string => typeof name === "string")
+      : [];
+    fields[id] = layerFields;
+  }
+  return { layers, fields };
+}
+
+/** 从 TileJSON 响应中提取 vector_layers 的目录（id 列表 + 每层字段）。 */
+export async function fetchVectorLayerCatalog(
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VectorLayerCatalog> {
+  const response = await fetchImpl(url, { mode: "cors" });
+  const json: any = await response.json();
+  return normalizeVectorLayers(json);
+}
+
+/** 从 TileJSON 响应中提取 vector_layers 的 id 列表。 */
 export async function fetchVectorLayerIds(
   url: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string[]> {
-  const response = await fetchImpl(url, { mode: "cors" });
-  const json: any = await response.json();
-  if (!json || !Array.isArray(json.vector_layers)) {
-    return [];
-  }
-  return json.vector_layers
-    .map((layer: any) => layer?.id)
-    .filter((id: unknown): id is string => typeof id === "string");
+  return (await fetchVectorLayerCatalog(url, fetchImpl)).layers;
 }
 
 /**
- * 为样式里的每个 source 构建 `{ ...source, layers }`：
- * 矢量瓦片源会请求其 TileJSON 并读取 vector_layers，其它源（或请求失败时）layers 为空数组。
- * 对应 React 版 App.tsx 的 fetchSources（这里只处理 HTTP(S) URL，不处理 pmtiles://）。
+ * 为样式里的每个 source 构建 `{ ...source, layers, fields }`：
+ * 矢量瓦片源会请求其 TileJSON 并读取 vector_layers，其它源（或请求失败时）保持空目录。
  */
 export async function fetchSourceCatalog(
   style: StyleSpecificationWithId,
@@ -34,11 +57,13 @@ export async function fetchSourceCatalog(
     if (!source) continue;
 
     if (source.type !== "vector" || typeof source.url !== "string") {
-      sourceList[key] = { ...source, layers: [] };
+      sourceList[key] = { ...source, layers: [], fields: {}, catalogLoaded: true };
       continue;
     }
 
     let layers: string[] = [];
+    let fields: Record<string, string[]> = {};
+    let catalogLoaded = false;
     let url = source.url;
     try {
       url = setFetchAccessToken(url, style);
@@ -47,18 +72,40 @@ export async function fetchSourceCatalog(
     }
 
     if (url.startsWith("pmtiles://")) {
-      // Vue 版暂不引入 pmtiles 依赖，保留空列表
-      sourceList[key] = { ...source, layers };
+      // PMTiles 的 TileJSON 由地图协议的 range 请求提供，目录抓取暂不支持
+      sourceList[key] = { ...source, layers, fields, catalogLoaded };
       continue;
     }
 
     try {
-      layers = await fetchVectorLayerIds(url, fetchImpl);
+      const catalog = await fetchVectorLayerCatalog(url, fetchImpl);
+      layers = catalog.layers;
+      fields = catalog.fields;
+      catalogLoaded = true;
     } catch (err) {
       console.error(`Failed to process source for url: '${url}', ${err}`);
     }
-    sourceList[key] = { ...source, layers };
+    sourceList[key] = { ...source, layers, fields, catalogLoaded };
   }
 
   return sourceList;
+}
+
+/** 取某个图层可用的属性名（用于过滤器字段补全）：优先按 source-layer，其次合并整个 source。 */
+export function getLayerPropertyNames(
+  catalog: Record<string, SourceWithLayers> | undefined,
+  sourceId: string | undefined,
+  sourceLayer?: string,
+): string[] {
+  if (!catalog || !sourceId) return [];
+  const entry = catalog[sourceId];
+  if (!entry?.fields) return [];
+  if (sourceLayer && entry.fields[sourceLayer]) {
+    return entry.fields[sourceLayer].slice();
+  }
+  const names = new Set<string>();
+  for (const list of Object.values(entry.fields)) {
+    for (const name of list) names.add(name);
+  }
+  return [...names];
 }

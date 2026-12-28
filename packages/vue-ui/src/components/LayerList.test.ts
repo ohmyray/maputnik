@@ -85,4 +85,45 @@ describe("LayerList", () => {
     expect(wrapper.find(".mut-empty").text()).toContain("还没有图层");
     expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("0");
   });
+
+  it("行内复制与删除按钮操作对应图层", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(LayerList, ctx);
+    await wrapper.find("[data-wd-key='layer-list-copy:1']").trigger("click");
+    expect(ctx.style.layers.map(layer => layer.id)).toContain("buildings-copy");
+    expect(ctx.style.layers).toHaveLength(4);
+
+    await wrapper.find("[data-wd-key='layer-list-delete:1']").trigger("click");
+    expect(ctx.style.layers).toHaveLength(3);
+  });
+
+  it("拖拽图层项调整渲染顺序", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(LayerList, ctx);
+    const rows = wrapper.findAll(".mut-layer-item");
+    // 第一行是顶层 pois(2)，第三行是底层 background(0)
+    await rows[0].trigger("dragstart");
+    await rows[2].trigger("dragover");
+    await rows[2].trigger("drop");
+    expect(ctx.style.layers.map(layer => layer.id)).toEqual(["pois", "background", "buildings"]);
+  });
+
+  it("按图层 ID 前缀分组并支持折叠/展开", async () => {
+    const ctx = createTestContext();
+    ctx.style.addLayer("fill", { id: "road-bg", source: "places" });
+    ctx.style.addLayer("line", { id: "road-line", source: "places" });
+    const wrapper = mountWithCordis(LayerList, ctx);
+    const groupToggle = wrapper.find("[data-wd-key='layer-group:road']");
+    expect(groupToggle.exists()).toBe(true);
+    expect(groupToggle.text()).toContain("2");
+
+    await groupToggle.trigger("click");
+    expect(groupToggle.attributes("aria-expanded")).toBe("false");
+    // 选中图层（road-line 为当前选中）保持可见，其余组内图层隐藏
+    expect(wrapper.find("[data-layer-index='4']").exists()).toBe(true);
+    expect(wrapper.find("[data-layer-index='5']").exists()).toBe(false);
+
+    await wrapper.find("[data-wd-key='layer-collapse-all']").trigger("click");
+    expect(wrapper.find("[data-wd-key='layer-group:road']").attributes("aria-expanded")).toBe("true");
+  });
 });

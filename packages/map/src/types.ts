@@ -33,11 +33,15 @@ export interface MapViewState {
 export interface MapFeatureInfo {
   id?: string | number;
   layerId: string;
+  layerType?: string;
   source: string;
   sourceLayer?: string;
   properties: Record<string, any>;
   geometry: unknown;
 }
+
+/** 地图工作模式：普通预览 / 检查器（inspect）。 */
+export type MapMode = "map" | "inspect";
 
 /** 地图交互事件（click / dblclick / contextmenu / hover）的载荷。 */
 export interface MapFeatureEvent {
@@ -45,4 +49,27 @@ export interface MapFeatureEvent {
   point: MapPoint;
   /** 命中的要素（最上层在前）；没有命中时为空数组 */
   features: MapFeatureInfo[];
+}
+
+/** 调试选项（对应 React 版 Maplibre Settings 弹窗）。 */
+export interface MapDebugOptions {
+  showTileBoundaries?: boolean;
+  showCollisionBoxes?: boolean;
+  showOverdrawInspector?: boolean;
+  maxZoom?: number;
+}
+
+/** 地理编码搜索结果（来自 Nominatim，或测试/自定义 provider）。 */
+export interface MapSearchResult {
+  id: string;
+  placeName: string;
+  center: MapLngLat;
+  bbox?: [number, number, number, number];
+  properties?: Record<string, any>;
+  geometry?: unknown;
+}
+
+export interface MapModeEvent {
+  mode: MapMode;
+  inspect: boolean;
 }

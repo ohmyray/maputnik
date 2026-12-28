@@ -1,7 +1,7 @@
 import { Service } from "cordis";
 import type { Context } from "cordis";
 import { getFieldSpec, getGroupName, styleSpec, updateRootSpec } from "@maputnik/core";
-import type { FieldSpec, PropertyGroupName } from "@maputnik/core";
+import type { FieldSpec, PropertyGroupName, SpriteInfo } from "@maputnik/core";
 
 export interface SpecServiceConfig {
   /** 自定义样式规范（默认使用 style-spec 的 latest.json） */
@@ -15,6 +15,7 @@ export class SpecService extends Service<SpecServiceConfig> {
   spec: Record<string, any>;
   fonts: string[] = [];
   sprites: string[] = [];
+  spriteCatalog: SpriteInfo[] = [];
 
   constructor(ctx: Context, config: SpecServiceConfig = {}) {
     super(ctx, "spec", true);
@@ -40,6 +41,15 @@ export class SpecService extends Service<SpecServiceConfig> {
   /** 注册图标（sprite）列表，供 `icon-image` / `*-pattern` 等属性使用。 */
   setSprites(sprites: string[]): void {
     this.sprites = sprites.slice();
+    this.spriteCatalog = [];
+    this.spec = updateRootSpec(this.spec, "sprite", this.sprites);
+    this.ctx.emit("spec/changed");
+  }
+
+  /** 注册带预览信息的精灵目录（来自 sprite metadata），同时更新枚举值。 */
+  setSpriteCatalog(catalog: SpriteInfo[]): void {
+    this.spriteCatalog = catalog.map(sprite => ({ ...sprite }));
+    this.sprites = this.spriteCatalog.map(sprite => sprite.id);
     this.spec = updateRootSpec(this.spec, "sprite", this.sprites);
     this.ctx.emit("spec/changed");
   }

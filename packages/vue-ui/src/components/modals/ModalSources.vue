@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import {
+  PUBLIC_SOURCES,
+  SOURCE_EDITOR_MODES,
+  createDefaultSource,
+  generateUid,
+  sourceEditorMode,
+  type SourceEditorMode,
+  type SourceSpecification,
+} from "@maputnik/core";
+import { useCordis, useStyleState } from "../../context";
+import FieldBlock from "../FieldBlock.vue";
+import ModalShell from "./ModalShell.vue";
+import SourceTypeEditor from "./SourceTypeEditor.vue";
+import { t } from "../../i18n";
+
+/**
+ * 数据源管理弹窗（对应 React 版 ModalSources.tsx）：
+ * 编辑已有 source、从公共数据源列表添加、或输入 id + 类型创建新的 source。
+ */
+const emit = defineEmits<{ (e: "close"): void }>();
+
+const ctx = useCordis();
+const state = useStyleState(ctx);
+const catalog = computed(() => state.sources.value);
+
+const sourceIds = computed(() => Object.keys(state.style.value.sources ?? {}));
+
+const protocol = typeof window !== "undefined" && ["http:", "https:"].includes(window.location.protocol)
+  ? window.location.protocol
+  : "https:";
+
+const newSourceId = ref("");
+const newSourceMode = ref<SourceEditorMode>("geojson_json");
+const newSource = ref<Record<string, any>>(createDefaultSource(newSourceMode.value, protocol) as Record<string, any>);
+const addError = ref("");
+
+function onNewModeChange() {
+  newSource.value = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
+  addError.value = "";
+}
+
+function updateSource(id: string, source: Record<string, any>) {
+  ctx.style.changeSource(id, source as SourceSpecification);
+}
+
+function deleteSource(id: string) {
+  ctx.style.deleteSource(id);
+}
+
+function addNewSource() {
+  const id = newSourceId.value.trim();
+  if (id === "") {
+    addError.value = t("Source ID cannot be empty");
+    return;
+  }
+  if (id in state.style.value.sources) {
+    addError.value = t("A source with this ID already exists");
+    return;
+  }
+  addError.value = "";
+  ctx.style.addSource(id, newSource.value as SourceSpecification);
+  newSourceId.value = "";
+  newSource.value = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
+}
+
+const publicSourceEntries = computed(() => Object.entries(PUBLIC_SOURCES).filter(([key]) => !(key in state.style.value.sources)));
+
+function addPublicSource(key: string) {
+  const { title: _title, ...source } = PUBLIC_SOURCES[key] as any;
+  ctx.style.addSource(key, source as SourceSpecification);
+}
+
+function suggestSourceId() {
+  if (newSourceId.value === "") newSourceId.value = generateUid("source");
+}
+</script>
+
+<template>
+  <ModalShell title="Sources" data-wd-key="modal:sources" size="lg" @close="emit('close')">
+    <section class="mut-modal-section">
+      <h3>{{ t("Active sources") }}</h3>
+      <p v-if="sourceIds.length === 0" class="mut-empty">{{ t("No sources in this style") }}</p>
+      <article v-for="id in sourceIds" :key="id" class="mut-source-card" :data-wd-key="`source-item:${id}`">
+        <header class="mut-source-card__header">
+          <strong class="mut-source-card__id">#{{ id }}</strong>
+          <button type="button" class="mut-btn mut-btn--danger" :data-wd-key="`source-delete:${id}`" @click="deleteSource(id)">
+            {{ t("Delete source") }}
+          </button>
+        </header>
+        <SourceTypeEditor
+          v-if="sourceEditorMode(catalog[id] as any) ?? sourceEditorMode(state.style.value.sources[id] as any)"
+          :source="catalog[id] ?? state.style.value.sources[id]"
+          :mode="(sourceEditorMode(catalog[id] as any) ?? sourceEditorMode(state.style.value.sources[id] as any)) as SourceEditorMode"
+          @update:source="updateSource(id, $event)"
+        />
+        <p v-else class="mut-empty">{{ t("Unsupported source type") }}</p>
+      </article>
+    </section>
+
+    <section class="mut-modal-section">
+      <h3>{{ t("Add public source") }}</h3>
+      <p v-if="publicSourceEntries.length === 0" class="mut-empty">{{ t("All public sources are already added") }}</p>
+      <div class="mut-source-public-list">
+        <button
+          v-for="[key, source] in publicSourceEntries"
+          :key="key"
+          type="button"
+          class="mut-btn"
+          :data-wd-key="`public-source:${key}`"
+          @click="addPublicSource(key)"
+        >{{ source.title }}</button>
+      </div>
+    </section>
+
+    <section class="mut-modal-section">
+      <h3>{{ t("Add new source") }}</h3>
+      <div class="mut-form-grid">
+        <FieldBlock :label="t('Source ID')" :error="addError">
+          <div class="mut-list-editor__row">
+            <input
+              v-model="newSourceId"
+              class="mut-input mut-input--mono"
+              type="text"
+              placeholder="source-id"
+              aria-label="Source ID"
+              data-wd-key="modal:sources.add-id"
+              @change="suggestSourceId"
+            />
+            <button type="button" class="mut-btn" @click="suggestSourceId">{{ t("Generate") }}</button>
+          </div>
+        </FieldBlock>
+        <FieldBlock :label="t('Source type')">
+          <select
+            v-model="newSourceMode"
+            class="mut-select"
+            aria-label="Source type"
+            data-wd-key="modal:sources.mode"
+            @change="onNewModeChange"
+          >
+            <option v-for="option in SOURCE_EDITOR_MODES" :key="option.mode" :value="option.mode">{{ t(option.label) }}</option>
+          </select>
+        </FieldBlock>
+      </div>
+      <div class="mut-source-card mut-source-card--draft">
+        <SourceTypeEditor :source="newSource" :mode="newSourceMode" @update:source="newSource = $event" />
+      </div>
+      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:sources.add" @click="addNewSource">
+        {{ t("Add source") }}
+      </button>
+    </section>
+  </ModalShell>
+</template>

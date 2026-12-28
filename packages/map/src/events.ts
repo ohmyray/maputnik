@@ -1,4 +1,4 @@
-import type { MapFeatureEvent, MapViewState } from "./types";
+import type { MapFeatureEvent, MapModeEvent, MapViewState } from "./types";
 import type { MapService } from "./map-service";
 
 /**
@@ -28,6 +28,10 @@ declare module "@cordisjs/core" {
     "map/contextmenu"(event: MapFeatureEvent): void;
     /** 鼠标在地图上移动时的要素拾取结果；移出画布时为 null */
     "map/hover"(event: MapFeatureEvent | null): void;
+    /** 地图模式（map / inspect）切换 */
+    "map/mode"(event: MapModeEvent): void;
+    /** 调试选项或最大缩放变化 */
+    "map/debug"(): void;
   }
 }
 

@@ -4,6 +4,7 @@ import { mount } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import { Context } from "cordis";
 import { SpecService, StyleService } from "@maputnik/cordis";
+import { MapService } from "@maputnik/map";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import App from "./App.vue";
 import { createDemoStyle } from "./demo-style";
@@ -14,6 +15,7 @@ function createCtx() {
   const ctx = new Context();
   ctx.plugin(SpecService);
   ctx.plugin(StyleService, { initialStyle: createDemoStyle() });
+  ctx.plugin(MapService);
   ctx.plugin(UiService);
   ctx.plugin(layerListPlugin);
   ctx.plugin(layerEditorPlugin);
@@ -77,6 +79,81 @@ describe("App 外壳", () => {
     expect((ctx.style.layers[0] as any).paint["background-color"]).toBe("#eef2f6");
 
     input.remove();
+    wrapper.unmount();
+  });
+
+  it("工具栏按钮可打开全部弹窗，点击关闭按钮或按 Escape 关闭", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+
+    const entries: Array<[string, string]> = [
+      ["toolbar-open", "modal:open"],
+      ["toolbar-export", "modal:export"],
+      ["toolbar-code-editor", "modal:code-editor"],
+      ["toolbar-sources", "modal:sources"],
+      ["toolbar-settings", "modal:settings"],
+      ["toolbar-add-layer", "modal:add-layer"],
+      ["toolbar-global-state", "modal:global-state"],
+      ["toolbar-shortcuts", "modal:shortcuts"],
+      ["toolbar-debug", "modal:debug"],
+    ];
+    for (const [buttonKey, modalKey] of entries) {
+      await wrapper.find(`[data-wd-key='${buttonKey}']`).trigger("click");
+      expect(wrapper.find(`[data-wd-key='${modalKey}']`).exists(), `${buttonKey} -> ${modalKey}`).toBe(true);
+      const modalName = modalKey.replace("modal:", "").replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
+      expect(new URLSearchParams(location.search).get("modal")).toBe(modalName);
+      await wrapper.find(`[data-wd-key='${modalKey}'] .mut-modal__close`).trigger("click");
+      expect(wrapper.find(`[data-wd-key='${modalKey}']`).exists()).toBe(false);
+      expect(new URLSearchParams(location.search).get("modal")).toBeNull();
+    }
+
+    await wrapper.find("[data-wd-key='toolbar-shortcuts']").trigger("click");
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:shortcuts']").exists()).toBe(false);
+    history.replaceState(null, "", "/");
+    wrapper.unmount();
+  });
+
+  it("键盘快捷键打开弹窗、切换检查器/滤镜视图并同步 URL", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "o" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:open']").exists()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "?" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:shortcuts']").exists()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+    await wrapper.vm.$nextTick();
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "i" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".mut-app").attributes("data-map-view")).toBe("inspect");
+    expect(ctx.map.mapMode).toBe("inspect");
+    expect(new URLSearchParams(location.search).get("view")).toBe("inspect");
+
+    await wrapper.find("[data-wd-key='maputnik-select']").setValue("filter-protanopia");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".mut-app").classes()).toContain("mut-app--view-filter-protanopia");
+    expect(ctx.map.mapMode).toBe("map");
+    expect(new URLSearchParams(location.search).get("view")).toBe("filter-protanopia");
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "i" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".mut-app").attributes("data-map-view")).toBe("map");
+
+    for (const key of ["e", "d", "s", "g", "!"]) {
+      window.dispatchEvent(new KeyboardEvent("keyup", { key }));
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find(".mut-modal").exists(), key).toBe(true);
+      window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+      await wrapper.vm.$nextTick();
+    }
+    history.replaceState(null, "", "/");
     wrapper.unmount();
   });
 });

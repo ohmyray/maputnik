@@ -1,0 +1,189 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import { PUBLIC_STYLES, ensureStyleValidity, type StyleSpecificationWithId } from "@maputnik/core";
+import ModalShell from "./ModalShell.vue";
+import { t } from "../../i18n";
+
+/**
+ * 打开样式弹窗（对应 React 版 ModalOpen.tsx）：
+ * 本地文件（点击或拖放）、远程 URL、公共样式画廊三种入口。
+ */
+const emit = defineEmits<{
+  (e: "close"): void;
+  (e: "open", style: StyleSpecificationWithId): void;
+}>();
+
+const url = ref("");
+const error = ref("");
+const loading = ref(false);
+const loadingLabel = ref("");
+const fileInput = ref<HTMLInputElement | null>(null);
+let requestId = 0;
+
+function parseStyle(value: unknown): StyleSpecificationWithId {
+  if (!value || typeof value !== "object") throw new Error(t("Style must be a JSON object"));
+  const candidate = value as any;
+  if (candidate.version !== 8) throw new Error(t("Unsupported style version (expected 8)"));
+  if (!Array.isArray(candidate.layers)) throw new Error(t("Style is missing a layers array"));
+  if (!candidate.sources || typeof candidate.sources !== "object") throw new Error(t("Style is missing a sources object"));
+  return ensureStyleValidity(candidate);
+}
+
+function finish(style: StyleSpecificationWithId) {
+  error.value = "";
+  loading.value = false;
+  loadingLabel.value = "";
+  emit("open", style);
+}
+
+async function openText(text: string, label: string) {
+  const id = ++requestId;
+  error.value = "";
+  loading.value = true;
+  loadingLabel.value = label;
+  try {
+    const parsed = parseStyle(JSON.parse(text));
+    if (id !== requestId) return;
+    finish(parsed);
+  } catch (err) {
+    if (id !== requestId) return;
+    loading.value = false;
+    loadingLabel.value = "";
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+async function loadFromUrl(target?: string) {
+  const raw = (target ?? url.value).trim();
+  if (raw === "") {
+    error.value = t("Please enter a style URL");
+    return;
+  }
+  const id = ++requestId;
+  error.value = "";
+  loading.value = true;
+  loadingLabel.value = raw;
+  try {
+    const response = await fetch(raw, { mode: "cors" });
+    if (!response.ok) throw new Error(t("Failed to load style"));
+    const json = await response.json();
+    if (id !== requestId) return;
+    finish(parseStyle(json));
+  } catch (err) {
+    if (id !== requestId) return;
+    loading.value = false;
+    loadingLabel.value = "";
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+function cancelLoading() {
+  requestId++;
+  loading.value = false;
+  loadingLabel.value = "";
+}
+
+function openFileInput() {
+  fileInput.value?.click();
+}
+
+async function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  await openFile(file);
+  input.value = "";
+}
+
+async function openFile(file: File) {
+  try {
+    const text = typeof file.text === "function" ? await file.text() : await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(file);
+    });
+    await openText(text, file.name);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+async function onDrop(event: DragEvent) {
+  const file = event.dataTransfer?.files?.[0];
+  if (file) await openFile(file);
+}
+</script>
+
+<template>
+  <ModalShell title="Open Style" data-wd-key="modal:open" size="lg" @close="emit('close')">
+    <div v-if="loading" class="mut-modal-loading" data-wd-key="modal:open.loading">
+      <span>{{ t("Loading") }} {{ loadingLabel }}…</span>
+      <button type="button" class="mut-btn" @click="cancelLoading">{{ t("Cancel") }}</button>
+    </div>
+
+    <div v-else class="mut-open-grid">
+      <section class="mut-modal-section">
+        <h3>{{ t("Open local style") }}</h3>
+        <div
+          class="mut-dropzone"
+          data-wd-key="modal:open.dropzone"
+          @dragover.prevent
+          @drop.prevent="onDrop"
+        >
+          <p>{{ t("Drag and drop a style JSON file here, or") }}</p>
+          <button type="button" class="mut-btn" data-wd-key="modal:open.file" @click="openFileInput">
+            {{ t("Open file") }}
+          </button>
+          <input
+            ref="fileInput"
+            class="mut-visually-hidden"
+            type="file"
+            accept=".json,application/json"
+            aria-label="Style file"
+            data-wd-key="modal:open.file-input"
+            @change="onFileChange"
+          />
+        </div>
+      </section>
+
+      <section class="mut-modal-section">
+        <h3>{{ t("Open from URL") }}</h3>
+        <div class="mut-list-editor__row">
+          <input
+            v-model="url"
+            class="mut-input mut-input--mono"
+            type="text"
+            placeholder="https://example.com/style.json"
+            aria-label="Style URL"
+            data-wd-key="modal:open.url"
+            @keydown.enter="loadFromUrl()"
+          />
+          <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:open.load" @click="loadFromUrl()">
+            {{ t("Load") }}
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <p v-if="error" class="mut-modal-error" role="alert" data-wd-key="modal:open.error">{{ error }}</p>
+
+    <section class="mut-modal-section">
+      <h3>{{ t("Gallery") }}</h3>
+      <div class="mut-gallery">
+        <button
+          v-for="item in PUBLIC_STYLES"
+          :key="item.id"
+          type="button"
+          class="mut-gallery__item"
+          :data-wd-key="`open:gallery:${item.id}`"
+          :disabled="loading"
+          @click="loadFromUrl(item.url)"
+        >
+          <img class="mut-gallery__thumb" :src="item.thumbnail" :alt="item.title" loading="lazy" />
+          <span class="mut-gallery__title">{{ item.title }}</span>
+        </button>
+      </div>
+    </section>
+  </ModalShell>
+</template>

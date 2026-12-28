@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, shallowRef } from "vue";
 import type { ComputedRef, ShallowRef } from "vue";
 import type { Context } from "cordis";
-import type { MapBounds, MapLngLat, MapViewState } from "@maputnik/map";
+import type { MapBounds, MapDebugOptions, MapLngLat, MapMode, MapViewState } from "@maputnik/map";
 
 /**
  * MapService（`ctx.map`）到 Vue 响应式状态的桥接层。
@@ -16,24 +16,40 @@ export interface MapState {
   pitch: ComputedRef<number>;
   bounds: ComputedRef<MapBounds | null>;
   error: ComputedRef<string>;
+  mode: ComputedRef<MapMode>;
+  inspect: ComputedRef<boolean>;
+  debug: ShallowRef<MapDebugOptions>;
 }
 
 export function useMapState(ctx: Context): MapState {
   const service = ctx.map;
   const view = shallowRef<MapViewState>(service.getViewState());
+  const mode = shallowRef<MapMode>(service.mapMode);
+  const debug = shallowRef<MapDebugOptions>(service.debug);
 
-  const off = ctx.on("map/view", (state) => {
-    view.value = state;
-  });
+  const offs = [
+    ctx.on("map/view", (state) => {
+      view.value = state;
+    }),
+    ctx.on("map/mode", (event) => {
+      mode.value = event.mode;
+    }),
+    ctx.on("map/debug", () => {
+      debug.value = service.debug;
+    }),
+  ];
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
-      off();
+      offs.forEach(off => off());
     });
   }
 
   return {
     view,
+    debug,
+    mode: computed(() => mode.value),
+    inspect: computed(() => mode.value === "inspect"),
     ready: computed(() => view.value.ready),
     zoom: computed(() => view.value.zoom),
     center: computed(() => view.value.center),

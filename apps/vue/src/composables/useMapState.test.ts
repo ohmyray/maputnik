@@ -75,4 +75,22 @@ describe("useMapState", () => {
     // 已解绑，保持解绑前的值
     expect(state.zoom.value).toBe(9);
   });
+
+  it("桥接 mode / inspect 与 debug 选项变化", () => {
+    const ctx = createCtx();
+    const state = useMapState(ctx);
+    expect(state.mode.value).toBe("map");
+    expect(state.inspect.value).toBe(false);
+    expect(state.debug.value).toEqual({});
+
+    ctx.map.setInspectMode(true);
+    expect(state.mode.value).toBe("inspect");
+    expect(state.inspect.value).toBe(true);
+    ctx.map.setDebugOptions({ showTileBoundaries: true, maxZoom: 18 });
+    expect(state.debug.value).toEqual({ showTileBoundaries: true, maxZoom: 18 });
+
+    ctx.map.setInspectMode(false);
+    expect(state.mode.value).toBe("map");
+    expect(state.inspect.value).toBe(false);
+  });
 });

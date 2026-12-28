@@ -1,17 +1,25 @@
 import type {
   LayerSpecification,
-  SourceSpecification,
+  SourceSpecification as StyleSourceSpecification,
   StyleSpecification,
 } from "@maplibre/maplibre-gl-style-spec";
+
+export type SourceSpecification = StyleSourceSpecification;
 
 /** 带 id 的样式对象（Maputnik 在样式规范之外约定了一个 `id` 字段）。 */
 export type StyleSpecificationWithId = StyleSpecification & { id: string };
 
 export type StyleLayer = LayerSpecification;
-export type StyleSource = SourceSpecification;
+export type StyleSource = StyleSourceSpecification;
 
 /** 已解析出 vector_layers 的源信息（用于 source-layer 下拉与过滤器字段补全）。 */
-export type SourceWithLayers = SourceSpecification & { layers: string[] };
+export type SourceWithLayers = SourceSpecification & {
+  layers: string[];
+  /** 每个 vector layer 的字段名列表（来自 TileJSON 的 vector_layers[].fields） */
+  fields?: Record<string, string[]>;
+  /** 是否已从远端成功取到目录（用于 UI 区分“空目录”与“未加载/加载失败”） */
+  catalogLoaded?: boolean;
+};
 
 export type OnStyleChangedOpts = {
   save?: boolean;

@@ -2,11 +2,21 @@
 import { computed, ref } from "vue";
 import { useCordis, useStyleState } from "@maputnik/vue-ui";
 import { createBlankStyle, createDemoStyle } from "../demo-style";
+import { MAP_VIEW_OPTIONS, type MapViewMode, type ModalName } from "../map-view";
 
 /**
- * 顶部工具栏：撤销/重做、载入演示样式、新建空白样式、导入/导出 JSON、校验状态。
- * 它只是一个普通组件：所有命令直接调用 Cordis 服务 `ctx.style`。
+ * 顶部工具栏：撤销/重做、样式文件导入导出、全部弹窗入口与地图视图切换。
+ * 它只是一个普通组件：所有命令直接调用 Cordis 服务 `ctx.style`，弹窗由应用外壳管理。
  */
+const props = withDefaults(defineProps<{ mapView?: MapViewMode }>(), {
+  mapView: "map",
+});
+
+const emit = defineEmits<{
+  (e: "open-modal", modal: ModalName): void;
+  (e: "update:mapView", view: MapViewMode): void;
+}>();
+
 const ctx = useCordis();
 const state = useStyleState(ctx);
 
@@ -17,6 +27,8 @@ let toastTimer: number | undefined;
 
 const errorCount = computed(() => state.errors.value.length);
 const styleName = computed(() => state.style.value.name || state.style.value.id || "未命名样式");
+const generalViews = MAP_VIEW_OPTIONS.filter(option => option.group === "general");
+const accessibilityViews = MAP_VIEW_OPTIONS.filter(option => option.group === "color-accessibility");
 
 function flash(text: string, kind: "info" | "error" = "info") {
   toast.value = text;
@@ -25,6 +37,14 @@ function flash(text: string, kind: "info" | "error" = "info") {
   toastTimer = window.setTimeout(() => {
     if (toast.value === text) toast.value = "";
   }, 3200);
+}
+
+function openModal(modal: ModalName) {
+  emit("open-modal", modal);
+}
+
+function onViewChange(event: Event) {
+  emit("update:mapView", (event.target as HTMLSelectElement).value as MapViewMode);
 }
 
 function loadDemo() {
@@ -112,6 +132,68 @@ function exportStyle() {
     </div>
 
     <div class="mut-toolbar__group">
+      <button type="button" class="mut-btn mut-toolbar__btn" title="打开样式 (o)" data-wd-key="toolbar-open" @click="openModal('open')">
+        打开
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="保存 / 导出 (e)" data-wd-key="toolbar-export" @click="openModal('export')">
+        保存
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="代码编辑器" data-wd-key="toolbar-code-editor" @click="openModal('codeEditor')">
+        代码
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="数据源 (d)" data-wd-key="toolbar-sources" @click="openModal('sources')">
+        数据源
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="样式设置 (s)" data-wd-key="toolbar-settings" @click="openModal('settings')">
+        样式设置
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="添加图层" data-wd-key="toolbar-add-layer" @click="openModal('addLayer')">
+        添加图层
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="全局状态变量 (g)" data-wd-key="toolbar-global-state" @click="openModal('globalState')">
+        全局状态
+      </button>
+    </div>
+
+    <div class="mut-toolbar__group">
+      <button type="button" class="mut-btn mut-toolbar__btn" title="快捷键 (?)" data-wd-key="toolbar-shortcuts" @click="openModal('shortcuts')">
+        快捷键
+      </button>
+      <button type="button" class="mut-btn mut-toolbar__btn" title="地图调试 (!)" data-wd-key="toolbar-debug" @click="openModal('debug')">
+        调试
+      </button>
+      <a
+        class="mut-btn mut-toolbar__btn mut-toolbar__link"
+        href="https://github.com/maplibre/maputnik/wiki"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-wd-key="nav:help"
+      >帮助</a>
+    </div>
+
+    <div class="mut-toolbar__group">
+      <label class="mut-toolbar__select-label">
+        <span>视图</span>
+        <select
+          class="mut-input mut-toolbar__select"
+          :value="props.mapView"
+          title="地图视图模式 (i 切换检查器)"
+          data-wd-key="maputnik-select"
+          @change="onViewChange"
+        >
+          <option v-for="option in generalViews" :key="option.id" :value="option.id">
+            {{ option.label }}
+          </option>
+          <optgroup label="色觉无障碍 (Color accessibility)">
+            <option v-for="option in accessibilityViews" :key="option.id" :value="option.id">
+              {{ option.label }}
+            </option>
+          </optgroup>
+        </select>
+      </label>
+    </div>
+
+    <div class="mut-toolbar__group">
       <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-load-demo" @click="loadDemo">
         载入演示样式
       </button>
@@ -132,8 +214,8 @@ function exportStyle() {
       <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-import" @click="pickFile">
         导入 JSON
       </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-export" @click="exportStyle">
-        导出 JSON
+      <button type="button" class="mut-btn mut-toolbar__btn" data-wd-key="toolbar-download-json" @click="exportStyle">
+        下载 JSON
       </button>
     </div>
 

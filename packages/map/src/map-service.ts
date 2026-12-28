@@ -1,6 +1,7 @@
 import { Service } from "cordis";
 import type { Context } from "cordis";
 import * as maplibregl from "maplibre-gl";
+import { Protocol } from "pmtiles";
 import type {
   AnimationOptions,
   ControlPosition,
@@ -14,6 +15,7 @@ import type {
   Map as MaplibreMap,
   MapGeoJSONFeature,
   MapOptions,
+  NavigationControlOptions,
   PointLike,
   QueryRenderedFeaturesOptions,
 } from "maplibre-gl";
@@ -21,19 +23,27 @@ import type {} from "@maputnik/cordis";
 import type { StyleSpecificationWithId } from "@maputnik/core";
 import { createEmptyStyle } from "@maputnik/core";
 import { buildPreviewStyle, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "./preview-style";
+import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
 import type {
   MapBounds,
+  MapDebugOptions,
   MapFeatureEvent,
   MapFeatureInfo,
   MapLngLat,
+  MapMode,
+  MapModeEvent,
   MapPoint,
   MapQueryGeometry,
   MapQueryPoint,
+  MapSearchResult,
   MapViewState,
 } from "./types";
 
 /** 可注入的地图实例工厂，默认使用 `maplibre-gl` 的 `Map`；测试可替换为假实现。 */
 export type MapFactory = (options: MapOptions) => MaplibreMap | Promise<MaplibreMap>;
+
+/** 地理编码搜索提供者（默认使用 Nominatim），测试或私有部署可注入。 */
+export type MapSearchProvider = (query: string) => Promise<MapSearchResult[]>;
 
 export interface MapServiceConfig {
   /** 自定义地图工厂（测试或替换地图引擎时使用） */
@@ -48,10 +58,28 @@ export interface MapServiceConfig {
   zoom?: number;
   /** 鼠标移动时是否查询要素并派发 `map/hover`（默认 true） */
   queryHoverFeatures?: boolean;
+  /** 初始工作模式（默认 map；inspect 为检查器模式） */
+  mode?: MapMode;
+  /** 初始调试选项（瓦片边界、碰撞框、过绘制检查、最大缩放） */
+  debugOptions?: MapDebugOptions;
+  /** 自定义地理编码搜索实现 */
+  searchProvider?: MapSearchProvider;
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+let pmtilesRegistered = false;
+function ensurePmtilesProtocol(): void {
+  if (pmtilesRegistered) return;
+  pmtilesRegistered = true;
+  try {
+    const protocol = new Protocol({ metadata: true });
+    maplibregl.addProtocol("pmtiles", protocol.tile as any);
+  } catch {
+    // 重复注册或运行环境不支持时忽略，普通 HTTP 瓦片不受影响
+  }
 }
 
 /**
@@ -71,10 +99,15 @@ export class MapService extends Service<MapServiceConfig> {
   private container: HTMLElement | undefined;
   private attachToken = 0;
   private state: MapViewState;
+  private mode: MapMode;
+  private debugOptions: MapDebugOptions;
+  private navControl: IControl | undefined;
 
   constructor(ctx: Context, config: MapServiceConfig = {}) {
     super(ctx, "map", true);
     this.config = config;
+    this.mode = config.mode ?? "map";
+    this.debugOptions = { ...(config.debugOptions ?? {}) };
     const center = config.center ?? DEFAULT_MAP_CENTER;
     this.state = {
       ready: false,
@@ -89,6 +122,10 @@ export class MapService extends Service<MapServiceConfig> {
     // 样式变化时自动同步到地图（即使地图尚未挂载也不会出错，挂载时会读取最新样式）
     this.ctx.on("style/changed", () => {
       this.refreshStyle();
+    });
+    // 选中图层变化时，检查器模式下的高亮层需要刷新
+    this.ctx.on("style/selection", () => {
+      if (this.mode === "inspect") this.refreshStyle();
     });
   }
 
@@ -135,6 +172,19 @@ export class MapService extends Service<MapServiceConfig> {
     return this.state.error;
   }
 
+  /** 当前地图工作模式：map（普通预览）/ inspect（检查器）。 */
+  get mapMode(): MapMode {
+    return this.mode;
+  }
+
+  get inspectModeEnabled(): boolean {
+    return this.mode === "inspect";
+  }
+
+  get debug(): MapDebugOptions {
+    return { ...this.debugOptions };
+  }
+
   /** 返回当前视图状态的独立副本，便于 Vue 等响应式桥接层持有。 */
   getViewState(): MapViewState {
     return {
@@ -146,10 +196,20 @@ export class MapService extends Service<MapServiceConfig> {
 
   /* ------------------------------ 样式 ------------------------------ */
 
-  /** 基于当前 `ctx.style`（优先 dirtyStyle）生成可渲染的预览样式副本。 */
+  /** 基于当前 `ctx.style`（优先 dirtyStyle）生成普通预览样式副本。 */
   getPreviewStyle(style?: StyleSpecificationWithId): StyleSpecificationWithId {
     const styleService = this.ctx.style;
     const source = style ?? styleService?.dirtyStyle ?? styleService?.style ?? createEmptyStyle();
+    return buildPreviewStyle(source, this.config.previewBackgroundColor);
+  }
+
+  /** 根据当前模式返回真正应用到地图的样式（inspect 时换用检查器配色并高亮选中图层）。 */
+  getActiveStyle(style?: StyleSpecificationWithId): StyleSpecificationWithId {
+    const styleService = this.ctx.style;
+    const source = style ?? styleService?.dirtyStyle ?? styleService?.style ?? createEmptyStyle();
+    if (this.mode === "inspect") {
+      return buildInspectStyle(source, styleService?.selectedLayer);
+    }
     return buildPreviewStyle(source, this.config.previewBackgroundColor);
   }
 
@@ -157,10 +217,52 @@ export class MapService extends Service<MapServiceConfig> {
   refreshStyle(): void {
     if (!this.map) return;
     try {
-      this.map.setStyle(this.getPreviewStyle() as any);
+      this.map.setStyle(this.getActiveStyle() as any);
       this.clearError();
     } catch (error) {
       this.setError(errorMessage(error));
+    }
+  }
+
+  /* ------------------------------ 检查器与调试 ------------------------------ */
+
+  /** 切换普通预览 / 检查器模式；未挂载时只记录模式，挂载后使用。 */
+  setInspectMode(enabled: boolean): this {
+    const mode: MapMode = enabled ? "inspect" : "map";
+    if (mode === this.mode) return this;
+    this.mode = mode;
+    this.refreshStyle();
+    const event: MapModeEvent = { mode, inspect: enabled };
+    this.ctx.emit("map/mode", event);
+    return this;
+  }
+
+  toggleInspectMode(): this {
+    return this.setInspectMode(!this.inspectModeEnabled);
+  }
+
+  /** 合并调试选项（showTileBoundaries / showCollisionBoxes / showOverdrawInspector / maxZoom）。 */
+  setDebugOptions(options: Partial<MapDebugOptions>): this {
+    const next: MapDebugOptions = { ...this.debugOptions, ...options };
+    if ("maxZoom" in options && options.maxZoom === undefined) delete next.maxZoom;
+    this.debugOptions = next;
+    this.applyDebugOptions();
+    this.ctx.emit("map/debug");
+    return this;
+  }
+
+  private applyDebugOptions(): void {
+    const map = this.map as any;
+    if (!map) return;
+    map.showTileBoundaries = Boolean(this.debugOptions.showTileBoundaries);
+    map.showCollisionBoxes = Boolean(this.debugOptions.showCollisionBoxes);
+    map.showOverdrawInspector = Boolean(this.debugOptions.showOverdrawInspector);
+    if (typeof map.setMaxZoom === "function") {
+      if (typeof this.debugOptions.maxZoom === "number" && Number.isFinite(this.debugOptions.maxZoom)) {
+        map.setMaxZoom(this.debugOptions.maxZoom);
+      } else {
+        map.setMaxZoom(22);
+      }
     }
   }
 
@@ -183,7 +285,7 @@ export class MapService extends Service<MapServiceConfig> {
     const token = ++this.attachToken;
     this.container = container;
 
-    const style = this.getPreviewStyle();
+    const style = this.getActiveStyle();
     const preview = style as any;
     const center: MapLngLat = Array.isArray(preview.center) && preview.center.length >= 2
       ? [Number(preview.center[0]), Number(preview.center[1])]
@@ -203,6 +305,7 @@ export class MapService extends Service<MapServiceConfig> {
       if (this.config.createMap) {
         map = await this.config.createMap(options);
       } else {
+        ensurePmtilesProtocol();
         map = new maplibregl.Map(options);
       }
     } catch (error) {
@@ -223,7 +326,9 @@ export class MapService extends Service<MapServiceConfig> {
     }
 
     this.map = map;
+    this.navControl = undefined;
     this.bindMapEvents(map);
+    this.applyDebugOptions();
     this.updateView();
   }
 
@@ -233,6 +338,7 @@ export class MapService extends Service<MapServiceConfig> {
     const map = this.map;
     this.map = undefined;
     this.container = undefined;
+    this.navControl = undefined;
     if (map) {
       try {
         map.remove();
@@ -320,6 +426,57 @@ export class MapService extends Service<MapServiceConfig> {
   removeControl(control: IControl): this {
     this.map?.removeControl(control);
     return this;
+  }
+
+  /** 添加 MapLibre 导航控件（缩放 + 指北针，默认右上角）；未挂载时安全 no-op。 */
+  addNavigationControl(position: ControlPosition = "top-right", options?: NavigationControlOptions): this {
+    if (!this.map || typeof (this.map as any).addControl !== "function") return this;
+    const control = new maplibregl.NavigationControl({ visualizePitch: true, ...(options ?? {}) });
+    this.map.addControl(control, position);
+    this.navControl = control;
+    return this;
+  }
+
+  removeNavigationControl(): this {
+    if (this.map && this.navControl) this.map.removeControl(this.navControl);
+    this.navControl = undefined;
+    return this;
+  }
+
+  /* ------------------------------ 地理编码搜索 ------------------------------ */
+
+  /** 搜索地点（默认 Nominatim forward geocoding）；空查询或失败时返回 []。 */
+  async search(query: string): Promise<MapSearchResult[]> {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    if (this.config.searchProvider) {
+      try {
+        return await this.config.searchProvider(trimmed);
+      } catch {
+        return [];
+      }
+    }
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=geojson&polygon_geojson=1&addressdetails=1`;
+      const response = await fetch(url);
+      if (!response.ok) return [];
+      const json: any = await response.json();
+      return parseNominatimResults(json, trimmed);
+    } catch {
+      return [];
+    }
+  }
+
+  /** 把搜索结果飞到视野中：有 bbox 时 fitBounds，否则 flyTo 到中心点。 */
+  flyToSearchResult(result: MapSearchResult, options?: { padding?: number; zoom?: number }): this {
+    if (result.bbox) {
+      const [west, south, east, north] = result.bbox;
+      return this.fitBounds([[west, south], [east, north]], {
+        padding: options?.padding ?? 40,
+        maxZoom: 14,
+      });
+    }
+    return this.flyTo({ center: result.center, zoom: options?.zoom ?? 14 });
   }
 
   /* ------------------------------ 查询与投影 ------------------------------ */
@@ -416,7 +573,8 @@ export class MapService extends Service<MapServiceConfig> {
     const layer = feature.layer as any;
     return {
       id: feature.id,
-      layerId: layer?.id ?? "",
+      layerId: normalizeInspectLayerId(layer?.id ?? ""),
+      layerType: layer?.type,
       source: feature.source ?? layer?.source ?? "",
       sourceLayer: feature.sourceLayer ?? layer?.["source-layer"],
       properties: feature.properties ?? {},
@@ -483,4 +641,32 @@ export class MapService extends Service<MapServiceConfig> {
       });
     }
   }
+}
+
+/** 解析 Nominatim GeoJSON 结果为统一的 MapSearchResult[]。 */
+export function parseNominatimResults(json: any, fallbackName: string): MapSearchResult[] {
+  const features = Array.isArray(json?.features) ? json.features : [];
+  const results: MapSearchResult[] = [];
+  features.forEach((feature: any, index: number) => {
+    const properties = feature?.properties ?? {};
+    const bbox = Array.isArray(feature?.bbox) && feature.bbox.length >= 4
+      ? [Number(feature.bbox[0]), Number(feature.bbox[1]), Number(feature.bbox[2]), Number(feature.bbox[3])] as [number, number, number, number]
+      : undefined;
+    let center: MapLngLat | null = null;
+    if (bbox) {
+      center = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
+    } else if (feature?.geometry?.type === "Point" && Array.isArray(feature.geometry.coordinates)) {
+      center = [Number(feature.geometry.coordinates[0]), Number(feature.geometry.coordinates[1])];
+    }
+    if (!center || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return;
+    results.push({
+      id: String(feature?.id ?? properties.place_id ?? index),
+      placeName: String(properties.display_name ?? properties.name ?? fallbackName),
+      center,
+      bbox,
+      properties,
+      geometry: feature.geometry,
+    });
+  });
+  return results;
 }

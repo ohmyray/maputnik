@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+import FontListInput from "./FontListInput.vue";
+import SpritePicker from "./SpritePicker.vue";
+import SpecValueInput from "./SpecValueInput.vue";
+import LayerEditor from "./LayerEditor.vue";
+import { createTestContext, mountWithCordis } from "../test-utils";
+import { ensureStyleValidity } from "@maputnik/core";
+
+describe("FontListInput", () => {
+  it("渲染已有字体栈并在尾部保留空输入框；输入与删除都会发送数组", async () => {
+    const wrapper = mount(FontListInput, {
+      props: { modelValue: ["Open Sans Regular"], fonts: ["Open Sans Regular", "Noto Sans"] },
+    });
+    const inputs = wrapper.findAll("input");
+    expect(inputs).toHaveLength(2);
+    expect(inputs[1].attributes("list")).toBe("mut-font-options-text-font");
+    expect(wrapper.findAll("datalist option").map(o => o.attributes("value"))).toEqual(["Open Sans Regular", "Noto Sans"]);
+
+    await inputs[1].setValue("Noto Sans");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Open Sans Regular", "Noto Sans"]]);
+
+    await wrapper.find("button").trigger("click");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Noto Sans"]]);
+  });
+
+  it("空字体栈只显示一个空输入框", () => {
+    const wrapper = mount(FontListInput, { props: { modelValue: [] } });
+    expect(wrapper.findAll("input")).toHaveLength(1);
+    expect(wrapper.find("button").exists()).toBe(false);
+  });
+});
+
+describe("SpritePicker", () => {
+  it("无精灵目录时退化为 datalist 输入，修改发送字符串/undefined", async () => {
+    const wrapper = mount(SpritePicker, {
+      props: { modelValue: "airport", suggestions: ["airport", "park"] },
+    });
+    const input = wrapper.find("input");
+    expect(input.attributes("list")).toBeTruthy();
+    await input.setValue("park");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["park"]);
+    await input.setValue("");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([undefined]);
+  });
+
+  it("有精灵目录时展示筛选候选并支持点选", async () => {
+    const wrapper = mount(SpritePicker, {
+      props: {
+        modelValue: "",
+        sprites: [
+          { id: "airport", imageUrl: "https://x/sprite.png", x: 0, y: 0, width: 10, height: 10, pixelRatio: 1 },
+          { id: "park", imageUrl: "https://x/sprite.png", x: 10, y: 0, width: 10, height: 10, pixelRatio: 1, sdf: true },
+        ],
+      },
+    });
+    const input = wrapper.find("input");
+    await input.trigger("focus");
+    expect(wrapper.findAll("[data-wd-key^='sprite-option:']").map(n => n.text())).toEqual(["airport", "park"]);
+    await input.setValue("pa");
+    expect(wrapper.findAll("[data-wd-key^='sprite-option:']").map(n => n.text())).toEqual(["park"]);
+    await wrapper.find("[data-wd-key='sprite-option:park']").trigger("mousedown");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["park"]);
+  });
+});
+
+describe("SpecValueInput 字体与图标属性分派", () => {
+  it("text-font 字段使用 FontListInput 并读取 SpecService 字体候选", async () => {
+    const ctx = createTestContext();
+    ctx.spec.setFonts(["Open Sans Regular", "Noto Sans"]);
+    const wrapper = mountWithCordis(SpecValueInput, ctx, {
+      props: {
+        modelValue: ["Open Sans Regular"],
+        fieldSpec: { type: "array", value: "string", values: ctx.spec.fonts },
+        fieldName: "text-font",
+      },
+    });
+    expect(wrapper.find(".mut-font-list").exists()).toBe(true);
+    expect(wrapper.findAll("datalist option")).toHaveLength(2);
+    await wrapper.findAll("input")[1].setValue("Noto Sans");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Open Sans Regular", "Noto Sans"]]);
+  });
+
+  it("icon-image 字段使用 SpritePicker 并显示 ctx.spec.spriteCatalog 的候选", async () => {
+    const ctx = createTestContext();
+    ctx.spec.setSpriteCatalog([
+      { id: "airport", x: 0, y: 0, width: 10, height: 10, pixelRatio: 1, imageUrl: "https://x/a.png" },
+      { id: "park", x: 10, y: 0, width: 10, height: 10, pixelRatio: 1, imageUrl: "https://x/a.png" },
+    ]);
+    const wrapper = mountWithCordis(SpecValueInput, ctx, {
+      props: {
+        modelValue: "airport",
+        fieldSpec: { type: "string", values: ctx.spec.sprites, default: "airport" },
+        fieldName: "icon-image",
+      },
+    });
+    expect(wrapper.find(".mut-sprite-picker").exists()).toBe(true);
+    const input = wrapper.find("input");
+    await input.setValue("");
+    await input.trigger("focus");
+    expect(wrapper.findAll("[data-wd-key^='sprite-option:']")).toHaveLength(2);
+    await wrapper.find("[data-wd-key='sprite-option:park']").trigger("mousedown");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["park"]);
+  });
+});
+
+describe("LayerEditor 过滤器字段补全", () => {
+  it("把 sourceCatalog 中当前 source-layer 的字段传给过滤器属性候选", async () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "filter-fields",
+      sources: { roads: { type: "vector", url: "https://x/tiles.json" } },
+      layers: [{
+        id: "roads",
+        type: "line",
+        source: "roads",
+        "source-layer": "road",
+        filter: ["all", ["==", "class", "main"]],
+      }],
+    } as any);
+    const ctx = createTestContext(style);
+    ctx.style.setSourceCatalog({
+      roads: { ...(ctx.style.sourceCatalog.roads as any), layers: ["road"], fields: { road: ["class", "name", "oneway"] } },
+    });
+    const wrapper = mountWithCordis(LayerEditor, ctx);
+    const input = wrapper.find(".mut-single-filter__prop");
+    expect(input.exists()).toBe(true);
+    const listId = input.attributes("list");
+    expect(wrapper.findAll(`#${listId} option`).map(o => o.attributes("value"))).toEqual(["class", "name", "oneway"]);
+    await nextTick();
+  });
+});

@@ -1,0 +1,154 @@
+import { format } from "@maplibre/maplibre-gl-style-spec";
+import { replaceAccessTokens, stripAccessTokens } from "./style";
+import type { StyleSpecificationWithId } from "./types";
+
+type StyleSection = "light" | "terrain" | "sky" | "transition" | "projection";
+
+/** 修改样式顶层字段；value 为 undefined 时删除该字段（返回新样式，不修改入参）。 */
+export function setStyleProperty<K extends keyof StyleSpecificationWithId>(
+  style: StyleSpecificationWithId,
+  key: K,
+  value: StyleSpecificationWithId[K] | undefined,
+): StyleSpecificationWithId {
+  const next = { ...style } as Record<string, any>;
+  if (value === undefined) {
+    delete next[key as string];
+  } else {
+    next[key as string] = value;
+  }
+  return next as StyleSpecificationWithId;
+}
+
+/** 修改 light / terrain / sky / transition / projection 等子对象中的一个属性。 */
+export function setStyleSectionProperty(
+  style: StyleSpecificationWithId,
+  section: StyleSection,
+  property: string,
+  value: unknown,
+): StyleSpecificationWithId {
+  const current = { ...((style as any)[section] ?? {}) } as Record<string, unknown>;
+  if (value === undefined) {
+    delete current[property];
+  } else {
+    current[property] = value;
+  }
+  return setStyleProperty(style, section as any, current as any);
+}
+
+/** 修改 metadata 中的单个属性；value 为 undefined 时删除。 */
+export function setStyleMetadataProperty(
+  style: StyleSpecificationWithId,
+  property: string,
+  value: unknown,
+): StyleSpecificationWithId {
+  const metadata = { ...((style.metadata ?? {}) as Record<string, unknown>) };
+  if (value === undefined) {
+    delete metadata[property];
+  } else {
+    metadata[property] = value;
+  }
+  const next = { ...style };
+  if (Object.keys(metadata).length === 0) {
+    delete (next as any).metadata;
+  } else {
+    (next as any).metadata = metadata;
+  }
+  return next;
+}
+
+/* ------------------------------ 全局状态变量 ------------------------------ */
+
+export type GlobalStateVariable = { key: string; value: unknown };
+
+export function getGlobalStateVariables(style: StyleSpecificationWithId): GlobalStateVariable[] {
+  const state = (style as any).state ?? {};
+  return Object.entries(state).map(([key, value]: [string, any]) => ({
+    key,
+    value: value?.default,
+  }));
+}
+
+export function formatGlobalStateValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value === undefined) return "";
+  return JSON.stringify(value);
+}
+
+export function parseGlobalStateValue(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+export function setGlobalStateVariables(
+  style: StyleSpecificationWithId,
+  variables: GlobalStateVariable[],
+): StyleSpecificationWithId {
+  const state: Record<string, { default: unknown }> = {};
+  for (const variable of variables) {
+    const key = variable.key.trim();
+    if (key !== "") state[key] = { default: variable.value };
+  }
+  const next = { ...style } as Record<string, any>;
+  if (Object.keys(state).length > 0) {
+    next.state = state;
+  } else {
+    delete next.state;
+  }
+  return next as StyleSpecificationWithId;
+}
+
+/* ------------------------------ 导出辅助 ------------------------------ */
+
+/** 导出用样式：把 tokens 写回 URL，再剥离 metadata 里的 token，最后按 style-spec 格式化。 */
+export function serializeExportStyle(style: StyleSpecificationWithId): string {
+  return format(stripAccessTokens(replaceAccessTokens(style)) as any);
+}
+
+/** 由样式名生成导出文件名（对应 React 版 ModalExport 的 slugify 规则）。 */
+export function exportBaseName(style: StyleSpecificationWithId): string {
+  if (style.name) {
+    const slug = style.name
+      .toLowerCase()
+      .replace(/[*\-+~.()'"!:]/g, "")
+      .replace(/\s+/g, "_");
+    if (slug) return slug;
+  }
+  return style.id || "style";
+}
+
+export type ExportHtmlOptions = { maplibreVersion?: string };
+
+/** 生成独立可打开的 HTML 地图（对应 React 版 ModalExport 的 Create HTML）。 */
+export function createExportHtml(style: StyleSpecificationWithId, options: ExportHtmlOptions = {}): string {
+  const version = options.maplibreVersion ?? "6.23.1";
+  const tokenStyle = serializeExportStyle(style);
+  const title = (style.name || "Map").replace(/[<>&]/g, ch => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[ch] ?? ch));
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${title}</title>
+  <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <link href="https://unpkg.com/maplibre-gl@${version}/dist/maplibre-gl.css" rel="stylesheet" />
+  <style>
+    body { margin: 0; padding: 0; }
+    #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script type="module">
+    import { Map as MaplibreMap, NavigationControl } from "https://unpkg.com/maplibre-gl@${version}/dist/maplibre-gl.mjs";
+    const map = new MaplibreMap({
+      container: "map",
+      style: ${tokenStyle},
+    });
+    map.addControl(new NavigationControl());
+  </script>
+</body>
+</html>
+`;
+}

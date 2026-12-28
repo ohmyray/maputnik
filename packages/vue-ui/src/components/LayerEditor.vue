@@ -6,6 +6,7 @@ import {
   collectLayerErrors,
   formatLayerId,
   getLayerEditorGroups,
+  getLayerPropertyNames,
   getLayerTypes,
 } from "@maputnik/core";
 import type { StyleLayer } from "@maputnik/core";
@@ -39,6 +40,13 @@ const sourceLayerIds = computed<string[]>(() => {
   const src = (layer.value as any)?.source;
   if (!src) return [];
   return state.sources.value[src]?.layers ?? [];
+});
+
+const filterProperties = computed<Record<string, unknown>>(() => {
+  const current = layer.value as any;
+  if (!current) return {};
+  const names = getLayerPropertyNames(state.sources.value, current.source, current["source-layer"]);
+  return Object.fromEntries(names.map(name => [name, {}]));
 });
 
 const rawComment = computed(() => {
@@ -321,7 +329,7 @@ function onLayerJsonChange(value: unknown) {
           <FilterEditor
             v-else-if="group.type === 'filter'"
             :filter="(layer as any).filter"
-            :properties="{}"
+            :properties="filterProperties"
             :errors="layerErrors"
             @update:model-value="onFilterChange"
           />

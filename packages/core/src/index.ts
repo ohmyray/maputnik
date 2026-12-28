@@ -12,4 +12,8 @@ export * from "./validate";
 export * from "./expression-lint";
 export * from "./revisions";
 export * from "./sources";
+export * from "./source";
+export * from "./metadata";
+export * from "./settings";
+export * from "./catalog";
 export * from "./store";

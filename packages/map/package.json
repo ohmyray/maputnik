@@ -19,7 +19,8 @@
     "@maputnik/cordis": "*",
     "@maputnik/core": "*",
     "cordis": "^3.18.1",
-    "maplibre-gl": "^6.23.1"
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

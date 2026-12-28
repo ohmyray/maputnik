@@ -1,26 +1,189 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useCordis, useStyleState } from "@maputnik/vue-ui";
+import { featureColor } from "@maputnik/map";
+import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
 import { useMapState } from "../composables/useMapState";
 
 /**
  * 地图预览面板（应用级插件注册到右侧区域）。
  *
- * 不直接引入或操作 MapLibre：挂载/卸载、样式同步、错误都走 `ctx.map`（MapService），
- * 组件只负责提供容器并渲染 `useMapState` 桥接出的地图状态。
+ * 不直接引入或操作 MapLibre：挂载/卸载、样式同步、搜索、检查器、弹窗数据与错误
+ * 全部走 `ctx.map`（MapService）及其 `map/*` 事件；组件只负责容器、浮层与输入交互。
  */
 const ctx = useCordis();
 const state = useStyleState(ctx);
-const { zoom, error: mapError } = useMapState(ctx);
+const { zoom, error: mapError, inspect } = useMapState(ctx);
 
 const container = ref<HTMLDivElement | null>(null);
 const errorCount = computed(() => state.errors.value.length);
 
+type PopupState = {
+  kind: "layer" | "feature";
+  x: number;
+  y: number;
+  features: MapFeatureInfo[];
+};
+
+const popup = ref<PopupState | null>(null);
+let offs: Array<() => void> = [];
+
+/* ------------------------------ 搜索 ------------------------------ */
+
+const query = ref("");
+const results = ref<MapSearchResult[]>([]);
+const searchTouched = ref(false);
+const searching = ref(false);
+const searchError = ref("");
+
+async function runSearch() {
+  const q = query.value.trim();
+  if (q === "") return;
+  results.value = [];
+  searchError.value = "";
+  searchTouched.value = true;
+  searching.value = true;
+  try {
+    results.value = await ctx.map.search(q);
+    if (results.value.length === 0) searchError.value = "未找到匹配地点";
+  } finally {
+    searching.value = false;
+  }
+}
+
+function chooseResult(result: MapSearchResult) {
+  query.value = result.placeName;
+  results.value = [];
+  searchTouched.value = false;
+  searchError.value = "";
+  ctx.map.flyToSearchResult(result);
+}
+
+function clearSearch() {
+  query.value = "";
+  results.value = [];
+  searchTouched.value = false;
+  searchError.value = "";
+}
+
+/* ------------------------------ 弹窗分组 ------------------------------ */
+
+function layerColor(layerId: string): string {
+  const layer = state.style.value.layers.find((item: any) => item.id === layerId) as any;
+  const paint = layer?.paint ?? {};
+  const color = paint["text-color"] ?? paint["fill-color"] ?? paint["line-color"]
+    ?? paint["fill-extrusion-color"] ?? paint["circle-color"] ?? paint["background-color"];
+  return typeof color === "string" ? color : featureColor(layerId);
+}
+
+const layerGroups = computed(() => {
+  if (popup.value?.kind !== "layer") return [];
+  const groups = new Map<string, { sourceLayer: string; layers: Array<{ layerId: string; layerType: string; count: number; color: string }> }>();
+  for (const feature of popup.value.features) {
+    const sourceLayer = feature.sourceLayer || feature.source || "(unknown)";
+    let group = groups.get(sourceLayer);
+    if (!group) {
+      group = { sourceLayer, layers: [] };
+      groups.set(sourceLayer, group);
+    }
+    const existing = group.layers.find(item => item.layerId === feature.layerId);
+    if (existing) {
+      existing.count++;
+    } else {
+      group.layers.push({
+        layerId: feature.layerId,
+        layerType: feature.layerType ?? "",
+        count: 1,
+        color: layerColor(feature.layerId),
+      });
+    }
+  }
+  return [...groups.values()];
+});
+
+function displayValue(value: unknown): string {
+  if (value === undefined || value === null) return String(value);
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+const featureRows = computed(() => {
+  if (popup.value?.kind !== "feature") return [];
+  const seen = new Map<string, { feature: MapFeatureInfo; count: number }>();
+  for (const feature of popup.value.features) {
+    const key = `${feature.sourceLayer ?? feature.source ?? ""}::${JSON.stringify(feature.properties ?? {})}`;
+    const existing = seen.get(key);
+    if (existing) existing.count++;
+    else seen.set(key, { feature, count: 1 });
+  }
+  return [...seen.values()].map(({ feature, count }) => ({
+    count,
+    source: feature.source,
+    sourceLayer: feature.sourceLayer ?? "",
+    type: (feature.geometry as any)?.type ?? "",
+    id: feature.id,
+    properties: Object.entries(feature.properties ?? {}),
+  }));
+});
+
+const popupStyle = computed(() => {
+  if (!popup.value) return {};
+  return {
+    left: `${Math.max(4, popup.value.x + 12)}px`,
+    top: `${Math.max(4, popup.value.y + 12)}px`,
+  };
+});
+
+function selectLayer(layerId: string) {
+  ctx.style.selectLayerById(layerId);
+  popup.value = null;
+}
+
+function handleClick(event: MapFeatureEvent) {
+  if (event.features.length === 0) {
+    popup.value = null;
+    return;
+  }
+  popup.value = {
+    kind: ctx.map.inspectModeEnabled ? "feature" : "layer",
+    x: event.point.x,
+    y: event.point.y,
+    features: event.features,
+  };
+}
+
+function handleHover(event: MapFeatureEvent | null) {
+  if (!ctx.map.inspectModeEnabled) return;
+  if (!event || event.features.length === 0) {
+    if (popup.value?.kind === "feature") popup.value = null;
+    return;
+  }
+  popup.value = {
+    kind: "feature",
+    x: event.point.x,
+    y: event.point.y,
+    features: event.features,
+  };
+}
+
 onMounted(() => {
-  if (container.value) void ctx.map.attach(container.value);
+  offs = [
+    ctx.on("map/click", handleClick),
+    ctx.on("map/hover", handleHover),
+    ctx.on("map/mode", () => {
+      popup.value = null;
+    }),
+  ];
+  if (container.value) {
+    void ctx.map.attach(container.value).then(() => {
+      ctx.map.addNavigationControl("top-right");
+    });
+  }
 });
 
 onBeforeUnmount(() => {
+  offs.forEach(off => off());
+  offs = [];
   ctx.map.detach();
 });
 
@@ -36,9 +199,81 @@ function closeMapError() {
     <div class="mut-map-preview__hud">
       <span class="mut-map-preview__title">地图预览</span>
       <span class="mut-map-preview__zoom">z {{ zoom.toFixed(1) }}</span>
+      <span v-if="inspect" class="mut-map-preview__badge" data-wd-key="map-inspect-badge">检查器模式</span>
       <span v-if="errorCount > 0" class="mut-map-preview__warn">
         {{ errorCount }} 个校验错误 · 预览已忽略无效属性
       </span>
+    </div>
+
+    <form class="mut-map-preview__search" role="search" @submit.prevent="runSearch">
+      <input
+        v-model="query"
+        class="mut-input mut-map-preview__search-input"
+        type="search"
+        placeholder="搜索地点…"
+        aria-label="搜索地点"
+        data-wd-key="map-search-input"
+      />
+      <button type="submit" class="mut-btn mut-map-preview__search-btn" data-wd-key="map-search-submit">
+        {{ searching ? "…" : "搜索" }}
+      </button>
+      <button v-if="query || results.length" type="button" class="mut-link-btn" aria-label="清除搜索" @click="clearSearch">清除</button>
+      <div v-if="results.length || (searchTouched && !searching && searchError)" class="mut-map-preview__search-results" data-wd-key="map-search-results">
+        <p v-if="searchError" class="mut-map-preview__search-empty">{{ searchError }}</p>
+        <button
+          v-for="(result, index) in results"
+          :key="result.id"
+          type="button"
+          class="mut-map-preview__search-item"
+          :data-wd-key="`map-search-result:${index}`"
+          @click="chooseResult(result)"
+        >{{ result.placeName }}</button>
+      </div>
+    </form>
+
+    <div
+      v-if="popup"
+      class="mut-map-popup"
+      :class="`mut-map-popup--${popup.kind}`"
+      :style="popupStyle"
+      :data-wd-key="popup.kind === 'layer' ? 'map-layer-popup' : 'map-feature-popup'"
+    >
+      <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="popup = null">×</button>
+
+      <template v-if="popup.kind === 'layer'">
+        <div v-for="group in layerGroups" :key="group.sourceLayer" class="mut-map-popup__group">
+          <div class="mut-map-popup__sublayer">{{ group.sourceLayer }}</div>
+          <button
+            v-for="layer in group.layers"
+            :key="layer.layerId"
+            type="button"
+            class="mut-map-popup__layer"
+            :data-wd-key="`map-popup-layer:${layer.layerId}`"
+            @click="selectLayer(layer.layerId)"
+          >
+            <span class="mut-map-popup__swatch" :style="{ background: layer.color }"></span>
+            <span class="mut-map-popup__layer-name">{{ layer.layerId }}</span>
+            <span v-if="layer.count > 1" class="mut-map-popup__count">× {{ layer.count }}</span>
+          </button>
+        </div>
+      </template>
+
+      <table v-else class="mut-map-popup__table">
+        <tbody>
+          <template v-for="(row, index) in featureRows" :key="index">
+            <tr>
+              <th colspan="2" class="mut-map-popup__sublayer">
+                {{ row.source }}: {{ row.sourceLayer }}<span v-if="row.count > 1"> × {{ row.count }}</span>
+              </th>
+            </tr>
+            <tr><td>$type</td><td>{{ row.type }}</td></tr>
+            <tr><td>$id</td><td>{{ displayValue(row.id) }}</td></tr>
+            <tr v-for="[key, value] in row.properties" :key="key">
+              <td>{{ key }}</td><td>{{ displayValue(value) }}</td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
     </div>
 
     <div v-if="mapError" class="mut-map-preview__error">
