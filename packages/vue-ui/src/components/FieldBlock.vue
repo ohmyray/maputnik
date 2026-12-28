@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import type { FieldSpec } from "@maputnik/core";
+import { t } from "../i18n";
+
+withDefaults(defineProps<{
+  label?: string;
+  fieldSpec?: FieldSpec;
+  error?: string;
+  wide?: boolean;
+}>(), {
+  wide: false,
+});
+
+const showDoc = ref(false);
+</script>
+
+<template>
+  <div class="mut-field" :class="{ 'mut-field--error': !!error, 'mut-field--wide': wide }">
+    <div v-if="label || $slots.actions" class="mut-field__head">
+      <div class="mut-field__label">
+        <span>{{ label }}</span>
+        <button
+          v-if="fieldSpec?.doc"
+          type="button"
+          class="mut-field__doc-btn"
+          :class="{ 'is-active': showDoc }"
+          :title="t('Show documentation')"
+          :aria-label="t('Show documentation')"
+          :aria-expanded="showDoc"
+          @click="showDoc = !showDoc"
+        >?</button>
+      </div>
+      <div v-if="$slots.actions" class="mut-field__actions">
+        <slot name="actions" />
+      </div>
+    </div>
+    <div class="mut-field__body">
+      <slot />
+    </div>
+    <div v-if="error" class="mut-field__error">{{ error }}</div>
+    <div v-if="showDoc && fieldSpec?.doc" class="mut-field__doc">{{ fieldSpec.doc }}</div>
+  </div>
+</template>

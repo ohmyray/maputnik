@@ -1,0 +1,750 @@
+/*
+ * @maputnik/vue-ui 组件样式
+ * 所有类名均以 mut- 为前缀，避免与应用/宿主页面样式冲突。
+ */
+
+:root {
+  --mut-bg: #ffffff;
+  --mut-bg-subtle: #f6f8fa;
+  --mut-bg-muted: #eef1f5;
+  --mut-border: #d5dbe3;
+  --mut-border-strong: #b8c2ce;
+  --mut-text: #1f2933;
+  --mut-text-muted: #616e7c;
+  --mut-text-faint: #8c959f;
+  --mut-accent: #2563eb;
+  --mut-accent-soft: #e8efff;
+  --mut-danger: #d64545;
+  --mut-danger-soft: #fdecec;
+  --mut-warning: #b7791f;
+  --mut-warning-soft: #fff7e6;
+  --mut-success: #2f8132;
+  --mut-radius: 6px;
+  --mut-radius-sm: 4px;
+  --mut-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --mut-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mut-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
+
+/* ------------------------------ 基础控件 ------------------------------ */
+
+.mut-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  color: var(--mut-text);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.mut-btn:hover:not(:disabled) {
+  background: var(--mut-bg-subtle);
+  border-color: var(--mut-border-strong);
+}
+
+.mut-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mut-btn--primary {
+  background: var(--mut-accent);
+  border-color: var(--mut-accent);
+  color: #ffffff;
+}
+
+.mut-btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.mut-btn--ghost {
+  background: transparent;
+  border-style: dashed;
+  color: var(--mut-accent);
+}
+
+.mut-btn--danger {
+  color: var(--mut-danger);
+  border-color: #f0c2c2;
+}
+
+.mut-btn--danger:hover:not(:disabled) {
+  background: var(--mut-danger-soft);
+  border-color: var(--mut-danger);
+}
+
+.mut-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  color: var(--mut-text-muted);
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mut-icon-btn:hover:not(:disabled) {
+  color: var(--mut-text);
+  border-color: var(--mut-border-strong);
+  background: var(--mut-bg-subtle);
+}
+
+.mut-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mut-icon-btn--danger:hover:not(:disabled) {
+  color: var(--mut-danger);
+  border-color: var(--mut-danger);
+  background: var(--mut-danger-soft);
+}
+
+.mut-link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--mut-accent);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mut-input,
+.mut-select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  color: var(--mut-text);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.mut-input:focus,
+.mut-select:focus {
+  outline: none;
+  border-color: var(--mut-accent);
+  box-shadow: 0 0 0 2px var(--mut-accent-soft);
+}
+
+.mut-input--mono {
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+}
+
+.mut-input--number {
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+}
+
+.mut-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mut-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mut-checkbox input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--mut-accent);
+}
+
+.mut-color-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.mut-color-input input[type="color"] {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mut-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--mut-border);
+  border-radius: 999px;
+  background: var(--mut-bg-subtle);
+  color: var(--mut-text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mut-chip:hover {
+  color: var(--mut-accent);
+  border-color: var(--mut-accent);
+  background: var(--mut-accent-soft);
+}
+
+.mut-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--mut-bg-muted);
+  color: var(--mut-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mut-empty {
+  padding: 20px 16px;
+  color: var(--mut-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* ------------------------------ FieldBlock ------------------------------ */
+
+.mut-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--mut-bg-muted);
+}
+
+.mut-field:last-child {
+  border-bottom: none;
+}
+
+.mut-field__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.mut-field__label {
+  flex: 1;
+  min-width: 0;
+  color: var(--mut-text);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mut-field__doc-btn {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--mut-border);
+  border-radius: 50%;
+  background: var(--mut-bg);
+  color: var(--mut-text-faint);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mut-field__doc-btn:hover,
+.mut-field__doc-btn[aria-expanded="true"] {
+  color: var(--mut-accent);
+  border-color: var(--mut-accent);
+}
+
+.mut-field__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mut-field__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mut-field--wide .mut-field__body {
+  grid-column: 1 / -1;
+}
+
+.mut-field__error {
+  padding: 4px 6px;
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-danger-soft);
+  color: var(--mut-danger);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.mut-field__doc {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--mut-accent-soft);
+  background: var(--mut-bg-subtle);
+  color: var(--mut-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mut-field__doc p {
+  margin: 0 0 4px;
+}
+
+.mut-field__doc ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+
+.mut-field__default {
+  color: var(--mut-text-faint);
+  font-family: var(--mut-font-mono);
+  font-size: 10px;
+}
+
+/* ------------------------------ 属性函数 / 表达式 ------------------------------ */
+
+.mut-field-function.is-modified .mut-field__label::after {
+  content: " •";
+  color: var(--mut-accent);
+}
+
+.mut-fn-buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.mut-expression-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.mut-expression-presets__label {
+  color: var(--mut-text-muted);
+  font-size: 11px;
+}
+
+.mut-function {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius);
+  background: var(--mut-bg-subtle);
+}
+
+.mut-function > legend {
+  padding: 0 4px;
+  color: var(--mut-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mut-function__row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.mut-function__label {
+  color: var(--mut-text-muted);
+  font-size: 11px;
+}
+
+.mut-function__stops {
+  overflow-x: auto;
+}
+
+.mut-stops-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.mut-stops-table caption {
+  padding: 2px 0 4px;
+  color: var(--mut-text-muted);
+  font-size: 11px;
+  text-align: left;
+}
+
+.mut-stops-table th {
+  padding: 2px 4px;
+  color: var(--mut-text-faint);
+  font-size: 10px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.mut-stops-table td {
+  padding: 2px 2px;
+  vertical-align: middle;
+}
+
+.mut-stops-table td:first-child {
+  width: 64px;
+}
+
+.mut-stops-table td:last-child {
+  width: 28px;
+}
+
+.mut-function__toolbox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ------------------------------ JSON 编辑器 ------------------------------ */
+
+.mut-json-editor {
+  overflow: hidden;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+}
+
+.mut-json-editor__host .cm-editor {
+  max-height: 320px;
+}
+
+.mut-json-editor__host .cm-scroller {
+  overflow: auto;
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mut-json-literal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mut-json-literal .mut-input.is-invalid {
+  border-color: var(--mut-danger);
+}
+
+.mut-json-literal__error {
+  color: var(--mut-danger);
+  font-size: 11px;
+}
+
+/* ------------------------------ 属性分组 / 图层编辑器 ------------------------------ */
+
+.mut-property-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.mut-group {
+  border-bottom: 1px solid var(--mut-bg-muted);
+}
+
+.mut-group__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: var(--mut-bg-subtle);
+  color: var(--mut-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mut-group__toggle:hover {
+  background: var(--mut-bg-muted);
+}
+
+.mut-group__caret {
+  width: 12px;
+  color: var(--mut-text-faint);
+  font-size: 10px;
+}
+
+.mut-group__body {
+  padding: 6px 12px 12px;
+}
+
+.mut-layer-editor__header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--mut-border);
+}
+
+.mut-layer-editor__title {
+  margin: 0;
+  color: var(--mut-text);
+  font-family: var(--mut-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mut-layer-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* ------------------------------ 过滤器 ------------------------------ */
+
+.mut-filter-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mut-filter-unsupported {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--mut-warning);
+  border-radius: var(--mut-radius);
+  background: var(--mut-warning-soft);
+  color: var(--mut-warning);
+  font-size: 12px;
+}
+
+.mut-filter-unsupported p {
+  margin: 0;
+}
+
+.mut-filter-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mut-filter-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius);
+  background: var(--mut-bg-subtle);
+}
+
+.mut-filter-block__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.mut-single-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(84px, 0.7fr) minmax(0, 1fr);
+  gap: 4px;
+}
+
+.mut-single-filter__op {
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+}
+
+.mut-inline-error {
+  padding: 4px 8px;
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-danger-soft);
+  color: var(--mut-danger);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.mut-filter-add {
+  display: flex;
+}
+
+.mut-expr-infobox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #f0d9a8;
+  border-radius: var(--mut-radius);
+  background: var(--mut-warning-soft);
+  color: var(--mut-warning);
+  font-size: 12px;
+}
+
+/* ------------------------------ 图层面板 ------------------------------ */
+
+.mut-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 8px;
+}
+
+.mut-panel-header__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--mut-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mut-layer-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.mut-layer-list__add {
+  display: flex;
+  gap: 6px;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--mut-border);
+}
+
+.mut-layer-list__add .mut-select {
+  flex: 1;
+}
+
+.mut-layer-list__items {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.mut-layer-item {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+}
+
+.mut-layer-item:hover {
+  background: var(--mut-bg-subtle);
+}
+
+.mut-layer-item.is-selected {
+  border-color: var(--mut-accent);
+  background: var(--mut-accent-soft);
+}
+
+.mut-layer-item__vis {
+  flex-shrink: 0;
+  width: 26px;
+  border: none;
+  border-radius: var(--mut-radius-sm);
+  background: transparent;
+  color: var(--mut-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mut-layer-item__vis.is-hidden {
+  color: var(--mut-text-faint);
+}
+
+.mut-layer-item__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mut-layer-item__id {
+  overflow: hidden;
+  color: var(--mut-text);
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mut-layer-item__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mut-layer-item__type {
+  color: var(--mut-text-faint);
+  font-size: 10px;
+}
+
+.mut-layer-item__errors {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--mut-danger);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+}

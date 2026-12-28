@@ -1,0 +1,230 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import {
+  addStop,
+  changeDataFunctionType,
+  changeDataProperty,
+  changeFunctionBase,
+  deleteStop,
+  getDataFunctionTypes,
+  getFieldFunctionType,
+  labelFromFieldName,
+  makeZoomFunction,
+  setDataStop,
+  styleSpec,
+} from "@maputnik/core";
+import type { DataFunctionValue, FieldSpec } from "@maputnik/core";
+import SpecValueInput from "./SpecValueInput.vue";
+import { t } from "../i18n";
+
+/**
+ * 数据驱动函数面板（对应 React 版 DataProperty.tsx）：
+ * 函数类型（categorical/interval/exponential/identity/interpolate）、base、数据属性、默认值、
+ * 停靠点表格（zoom / 输入值 / 输出值）以及转换为表达式。
+ */
+const props = defineProps<{
+  fieldName: string;
+  fieldType?: string;
+  fieldSpec: FieldSpec;
+  modelValue: DataFunctionValue;
+}>();
+
+const emit = defineEmits<{
+  (e: "update:modelValue", value: unknown): void;
+  (e: "convert-to-expression"): void;
+}>();
+
+const baseSpec = styleSpec["function"].base as FieldSpec;
+const label = computed(() => t(labelFromFieldName(props.fieldName)));
+const currentType = computed(() => props.modelValue?.type ?? getFieldFunctionType(props.fieldSpec));
+const functionTypes = computed(() => getDataFunctionTypes(props.fieldSpec));
+const stops = computed(() => props.modelValue?.stops);
+
+function onTypeChange(event: Event) {
+  const nextType = (event.target as HTMLSelectElement).value;
+  if (nextType === "interpolate") {
+    emit("update:modelValue", makeZoomFunction(props.modelValue, props.fieldSpec));
+  } else {
+    emit("update:modelValue", changeDataFunctionType(props.modelValue, nextType, props.fieldSpec));
+  }
+}
+
+function onBaseChange(value: unknown) {
+  emit("update:modelValue", changeFunctionBase(props.modelValue, value === undefined ? undefined : Number(value)));
+}
+
+function onPropertyChange(event: Event) {
+  emit("update:modelValue", changeDataProperty(props.modelValue, "property", (event.target as HTMLInputElement).value));
+}
+
+function onDefaultChange(value: unknown) {
+  emit("update:modelValue", changeDataProperty(props.modelValue, "default", value));
+}
+
+function stopZoom(stop: any): number | undefined {
+  return typeof stop[0] === "object" && stop[0] !== null ? stop[0].zoom : undefined;
+}
+
+function stopLevel(stop: any): string | number {
+  return typeof stop[0] === "object" && stop[0] !== null ? stop[0].value : stop[0];
+}
+
+function onZoomChange(idx: number, event: Event) {
+  const raw = (event.target as HTMLInputElement).value;
+  const zoom = raw === "" ? undefined : Number(raw);
+  const stop = stops.value![idx];
+  emit(
+    "update:modelValue",
+    setDataStop(props.modelValue, props.fieldSpec, idx, { zoom, value: stopLevel(stop) }, stop[1]),
+  );
+}
+
+function onDataValueChange(idx: number, event: Event) {
+  const raw = (event.target as HTMLInputElement).value;
+  const value = currentType.value === "categorical" ? raw : raw === "" ? 0 : Number(raw);
+  const stop = stops.value![idx];
+  emit(
+    "update:modelValue",
+    setDataStop(props.modelValue, props.fieldSpec, idx, { zoom: stopZoom(stop), value }, stop[1]),
+  );
+}
+
+function onOutputChange(idx: number, value: unknown) {
+  const stop = stops.value![idx];
+  emit(
+    "update:modelValue",
+    setDataStop(props.modelValue, props.fieldSpec, idx, { zoom: stopZoom(stop), value: stopLevel(stop) }, value),
+  );
+}
+
+function onDeleteStop(idx: number) {
+  emit("update:modelValue", deleteStop(props.modelValue, idx));
+}
+
+function onAddStop() {
+  emit("update:modelValue", addStop(props.modelValue));
+}
+</script>
+
+<template>
+  <fieldset class="mut-function">
+    <legend>{{ label }}</legend>
+
+    <div class="mut-function__row">
+      <label class="mut-function__label">{{ t("Function") }}</label>
+      <select
+        class="mut-select"
+        :value="currentType"
+        :title="t('Select a type of data scale (default is \'categorical\').')"
+        :aria-label="t('Function')"
+        data-wd-key="function-type"
+        @change="onTypeChange"
+      >
+        <option v-for="type in functionTypes" :key="type" :value="type">{{ type }}</option>
+      </select>
+    </div>
+
+    <div v-if="currentType !== 'identity'" class="mut-function__row">
+      <label class="mut-function__label">{{ t("Base") }}</label>
+      <SpecValueInput
+        :model-value="modelValue.base"
+        :field-spec="baseSpec"
+        field-name="base"
+        :aria-label="t('Base')"
+        data-wd-key="function-base"
+        @update:model-value="onBaseChange"
+      />
+    </div>
+
+    <div class="mut-function__row">
+      <label class="mut-function__label">{{ t("Property") }}</label>
+      <input
+        class="mut-input"
+        type="text"
+        :value="modelValue.property ?? ''"
+        :title="t('Input a data property to base styles off of.')"
+        :aria-label="t('Property')"
+        data-wd-key="function-property"
+        @change="onPropertyChange"
+      />
+    </div>
+
+    <div v-if="stops" class="mut-function__row">
+      <label class="mut-function__label">{{ t("Default") }}</label>
+      <SpecValueInput
+        :model-value="modelValue.default"
+        :field-spec="fieldSpec"
+        :field-name="fieldName"
+        :aria-label="t('Default')"
+        data-wd-key="function-default"
+        @update:model-value="onDefaultChange"
+      />
+    </div>
+
+    <div v-if="stops" class="mut-function__stops">
+      <table class="mut-stops-table">
+        <caption>{{ t("Stops") }}</caption>
+        <thead>
+          <tr>
+            <th>{{ t("Zoom") }}</th>
+            <th>{{ t("Input value") }}</th>
+            <th>{{ t("Output value") }}</th>
+            <th aria-hidden="true"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(stop, idx) in stops" :key="idx">
+            <td>
+              <input
+                class="mut-input mut-input--number"
+                type="number"
+                min="0"
+                max="22"
+                :value="stopZoom(stop) ?? ''"
+                :aria-label="`${label} ${t('Zoom')} ${idx + 1}`"
+                @change="onZoomChange(idx, $event)"
+              />
+            </td>
+            <td>
+              <input
+                class="mut-input"
+                :type="currentType === 'categorical' ? 'text' : 'number'"
+                :value="stopLevel(stop)"
+                :aria-label="`${label} ${t('Input value')} ${idx + 1}`"
+                @change="onDataValueChange(idx, $event)"
+              />
+            </td>
+            <td>
+              <SpecValueInput
+                :model-value="stop[1]"
+                :field-spec="fieldSpec"
+                :field-name="fieldName"
+                :aria-label="`${label} ${t('Output value')} ${idx + 1}`"
+                @update:model-value="(value) => onOutputChange(idx, value)"
+              />
+            </td>
+            <td>
+              <button
+                type="button"
+                class="mut-icon-btn mut-icon-btn--danger"
+                :title="t('Delete stop')"
+                :aria-label="`${t('Delete stop')} ${idx + 1}`"
+                @click="onDeleteStop(idx)"
+              >✕</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mut-function__toolbox">
+      <button v-if="stops" type="button" class="mut-btn" @click="onAddStop">＋ {{ t("Add stop") }}</button>
+      <button
+        type="button"
+        class="mut-btn"
+        data-wd-key="convert-to-expression"
+        @click="emit('convert-to-expression')"
+      >ƒ(x) {{ t("Convert to expression") }}</button>
+    </div>
+  </fieldset>
+</template>

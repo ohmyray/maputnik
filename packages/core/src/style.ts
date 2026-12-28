@@ -1,0 +1,226 @@
+import { derefLayers } from "@maplibre/maplibre-gl-style-spec";
+import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
+import { tokens } from "./tokens";
+import type { StyleSpecificationWithId } from "./types";
+
+function generateId(): string {
+  return Math.random().toString(36).substring(2, 9);
+}
+
+function ensureHasId(style: StyleSpecification & { id?: string }): StyleSpecificationWithId {
+  if (!("id" in style) || !style.id) {
+    style.id = generateId();
+  }
+  return style as StyleSpecificationWithId;
+}
+
+function ensureHasNoInteractive(style: StyleSpecificationWithId) {
+  const changedLayers = style.layers.map((layer) => {
+    const changedLayer: Record<string, any> = { ...layer };
+    delete changedLayer.interactive;
+    return changedLayer;
+  });
+
+  return {
+    ...style,
+    layers: changedLayers,
+  } as StyleSpecificationWithId;
+}
+
+function ensureHasNoRefs(style: StyleSpecificationWithId) {
+  return {
+    ...style,
+    layers: derefLayers(style.layers),
+  } as StyleSpecificationWithId;
+}
+
+/** 规整样式：补 id、去掉 `interactive` 字段、展开 `ref` 图层。 */
+export function ensureStyleValidity(style: StyleSpecification): StyleSpecificationWithId {
+  return ensureHasNoInteractive(ensureHasNoRefs(ensureHasId(style)));
+}
+
+/** 始终可用的安全空样式（无法恢复或获取样式时使用）。 */
+export function createEmptyStyle(): StyleSpecificationWithId {
+  return ensureStyleValidity({
+    version: 8,
+    sources: {},
+    layers: [],
+  });
+}
+
+export const emptyStyle: StyleSpecificationWithId = createEmptyStyle();
+
+export function getAccessToken(
+  sourceName: string,
+  mapStyle: StyleSpecification,
+  opts: { allowFallback?: boolean } = {},
+): string | undefined {
+  const metadata = (mapStyle.metadata || {}) as Record<string, any>;
+  let accessToken = metadata[`maputnik:${sourceName}_access_token`];
+
+  if (opts.allowFallback && !accessToken) {
+    accessToken = tokens[sourceName];
+  }
+
+  return accessToken;
+}
+
+function replaceSourceAccessToken(
+  mapStyle: StyleSpecification,
+  sourceName: string,
+  opts: { allowFallback?: boolean } = {},
+): StyleSpecification {
+  const source = mapStyle.sources[sourceName];
+  if (!source) return mapStyle;
+  if (!("url" in source) || !source.url) return mapStyle;
+
+  let authSourceName = sourceName;
+  if (sourceName === "thunderforest_transport" || sourceName === "thunderforest_outdoors") {
+    authSourceName = "thunderforest";
+  } else if (("url" in source) && source.url?.match(/\.stadiamaps\.com/)) {
+    authSourceName = "stadia";
+  } else if (("url" in source) && source.url?.match(/\.locationiq\.com/)) {
+    authSourceName = "locationiq";
+  }
+
+  const accessToken = getAccessToken(authSourceName, mapStyle, opts);
+  if (!accessToken) {
+    return mapStyle;
+  }
+
+  let sourceUrl: string;
+  if (authSourceName === "stadia") {
+    sourceUrl = `${source.url}?api_key=${accessToken}`;
+  } else {
+    sourceUrl = source.url.replace("{key}", accessToken);
+  }
+
+  return {
+    ...mapStyle,
+    sources: {
+      ...mapStyle.sources,
+      [sourceName]: {
+        ...source,
+        url: sourceUrl,
+      },
+    },
+  };
+}
+
+/** 导出/请求前把 metadata 中的访问令牌写入 source/glyphs URL。 */
+export function replaceAccessTokens(
+  mapStyle: StyleSpecification,
+  opts: { allowFallback?: boolean } = {},
+): StyleSpecification {
+  let changedStyle = mapStyle;
+
+  Object.keys(mapStyle.sources).forEach((sourceName) => {
+    changedStyle = replaceSourceAccessToken(changedStyle, sourceName, opts);
+  });
+
+  if (
+    mapStyle.glyphs &&
+    (mapStyle.glyphs.match(/\.tilehosting\.com/) || mapStyle.glyphs.match(/\.maptiler\.com/))
+  ) {
+    const newAccessToken = getAccessToken("openmaptiles", mapStyle, opts);
+    if (newAccessToken) {
+      changedStyle = {
+        ...changedStyle,
+        glyphs: mapStyle.glyphs.replace("{key}", newAccessToken),
+      };
+    }
+  }
+
+  return changedStyle;
+}
+
+/** 导出样式时剥离 metadata 中保存的访问令牌。 */
+export function stripAccessTokens(mapStyle: StyleSpecification): StyleSpecification {
+  const changedMetadata = {
+    ...(mapStyle.metadata as Record<string, any>),
+  };
+  delete changedMetadata["maputnik:openmaptiles_access_token"];
+  delete changedMetadata["maputnik:thunderforest_access_token"];
+  delete changedMetadata["maputnik:stadia_access_token"];
+  delete changedMetadata["maputnik:locationiq_access_token"];
+  return {
+    ...mapStyle,
+    metadata: changedMetadata,
+  };
+}
+
+/**
+ * 在渲染/请求某个 URL 前，为需要 `{key}` 的域名补上访问令牌（从 App.tsx 抽出的纯逻辑）。
+ */
+export function setFetchAccessToken(url: string, mapStyle: StyleSpecification): string {
+  const matchesTilehosting = url.match(/\.tilehosting\.com/);
+  const matchesMaptiler = url.match(/\.maptiler\.com/);
+  const matchesThunderforest = url.match(/\.thunderforest\.com/);
+  const matchesLocationIQ = url.match(/\.locationiq\.com/);
+  if (matchesTilehosting || matchesMaptiler) {
+    const accessToken = getAccessToken("openmaptiles", mapStyle, { allowFallback: true });
+    if (accessToken) {
+      return url.replace("{key}", accessToken);
+    }
+  } else if (matchesThunderforest) {
+    const accessToken = getAccessToken("thunderforest", mapStyle, { allowFallback: true });
+    if (accessToken) {
+      return url.replace("{key}", accessToken);
+    }
+  } else if (matchesLocationIQ) {
+    const accessToken = getAccessToken("locationiq", mapStyle, { allowFallback: true });
+    if (accessToken) {
+      return url.replace("{key}", accessToken);
+    }
+  }
+  return url;
+}
+
+/**
+ * 返回把样式里带 `{key}` 的 glyphs / sprite / source URL 补全访问令牌后的副本
+ * （对应 App.tsx onStyleChanged 中对新样式的预处理）。
+ */
+export function applyFetchAccessTokens(
+  mapStyle: StyleSpecificationWithId,
+): StyleSpecificationWithId {
+  const newStyle: StyleSpecificationWithId = {
+    ...mapStyle,
+    sources: { ...mapStyle.sources },
+  };
+
+  if (newStyle.glyphs && typeof newStyle.glyphs === "string") {
+    newStyle.glyphs = setFetchAccessToken(newStyle.glyphs, newStyle);
+  }
+
+  if (newStyle.sprite && typeof newStyle.sprite === "string") {
+    newStyle.sprite = setFetchAccessToken(newStyle.sprite, newStyle);
+  }
+
+  for (const [sourceId, source] of Object.entries(newStyle.sources)) {
+    if (source && "url" in source && typeof source.url === "string") {
+      (newStyle.sources as Record<string, any>)[sourceId] = {
+        ...source,
+        url: setFetchAccessToken(source.url, newStyle),
+      };
+    }
+  }
+
+  return newStyle;
+}
+
+/** 为缺少 `maputnik:renderer` 的样式补上默认渲染器（对应 App.tsx setDefaultValues）。 */
+export function setDefaultValues(styleObj: StyleSpecificationWithId): StyleSpecificationWithId {
+  const metadata = (styleObj.metadata || {}) as Record<string, any>;
+  if (metadata["maputnik:renderer"] === undefined) {
+    return {
+      ...styleObj,
+      metadata: {
+        ...metadata,
+        "maputnik:renderer": "mlgljs",
+      },
+    };
+  }
+  return styleObj;
+}
+
+export { generateId };

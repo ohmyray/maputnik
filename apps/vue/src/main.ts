@@ -1,0 +1,49 @@
+import { Buffer } from "buffer";
+import { createApp } from "vue";
+import { Context } from "cordis";
+import { SpecService, StyleService, sourceCatalogPlugin } from "@maputnik/cordis";
+import { LocalStorageStyleStore } from "@maputnik/core";
+import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "@maputnik/vue-ui/style.css";
+import "./styles.css";
+import "./maplibre-init";
+import App from "./App.vue";
+import { createDemoStyle } from "./demo-style";
+import { mapPreviewPlugin } from "./plugins/map-preview";
+import { expressionPresetsPlugin } from "./plugins/expression-presets";
+
+// style-spec 的部分浏览器内校验依赖 Node 风格的 Buffer
+(window as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;
+
+async function bootstrap() {
+  const store = new LocalStorageStyleStore();
+  let initialStyle = createDemoStyle();
+  try {
+    const latest = await store.getLatestStyle();
+    if (latest.layers.length > 0) {
+      initialStyle = latest;
+    }
+  } catch {
+    // 恢复失败时回退到演示样式
+  }
+
+  // 1. 装配 Cordis 服务与插件
+  const ctx = new Context();
+  ctx.plugin(SpecService);
+  ctx.plugin(StyleService, { initialStyle, store });
+  ctx.plugin(sourceCatalogPlugin);
+  ctx.plugin(UiService);
+  ctx.plugin(layerListPlugin);
+  ctx.plugin(layerEditorPlugin);
+  ctx.plugin(mapPreviewPlugin);
+  ctx.plugin(expressionPresetsPlugin);
+  await ctx.start();
+
+  // 2. 挂载 Vue 应用，并把 Cordis Context 注入整个组件树
+  const app = createApp(App);
+  app.use(vueCordisPlugin, ctx);
+  app.mount("#app");
+}
+
+void bootstrap();

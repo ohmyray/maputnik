@@ -1,6 +1,7 @@
 ## main
 
 ### ✨ Features and improvements
+- Add an experimental Vue 3 + Cordis workspace: `@maputnik/core` (framework-agnostic style logic), `@maputnik/cordis` (`ctx.style` / `ctx.spec` services and `sourceCatalogPlugin`), `@maputnik/vue-ui` (expression/property/filter/layer components, `ctx.ui` extension points and Cordis panel plugins with Vitest + happy-dom component tests) and `@maputnik/vue-app` (runnable editor with MapLibre preview, toolbar, demo style and example plugins), started with `npm run vue:dev`
 - Keep the last loaded style URL in the Open dialog, so a style edited elsewhere can be reloaded with one click.
 - Edit generated or promoted feature IDs for GeoJSON sources and promoted feature IDs for vector sources.
 - Add Polish to the language selector

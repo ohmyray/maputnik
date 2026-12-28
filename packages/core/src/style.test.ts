@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyFetchAccessTokens,
+  createEmptyStyle,
+  ensureStyleValidity,
+  getAccessToken,
+  replaceAccessTokens,
+  setDefaultValues,
+  setFetchAccessToken,
+  stripAccessTokens,
+} from "./style";
+import { fetchSourceCatalog } from "./sources";
+import { RevisionStore } from "./revisions";
+import { MemoryStyleStore, LocalStorageStyleStore } from "./store";
+
+describe("style 纯逻辑", () => {
+  it("ensureStyleValidity 补 id、移除 interactive、展开 ref 图层", () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      sources: {},
+      layers: [
+        { id: "base", type: "background" },
+        { id: "ref-layer", ref: "base" } as any,
+      ],
+    });
+    expect(style.id).toBeTruthy();
+    expect(style.layers.every(l => !("interactive" in l))).toBe(true);
+    expect(style.layers[1].type).toBe("background");
+    expect(style.layers[1].id).toBe("ref-layer");
+  });
+
+  it("createEmptyStyle 返回带 id 的空样式", () => {
+    const style = createEmptyStyle();
+    expect(style.version).toBe(8);
+    expect(style.layers).toEqual([]);
+    expect(style.id).toBeTruthy();
+  });
+
+  it("setFetchAccessToken 为 maptiler/tilehosting URL 补 token", () => {
+    const style = {
+      version: 8 as const,
+      sources: {},
+      layers: [],
+      metadata: { "maputnik:openmaptiles_access_token": "meta-token" },
+    };
+    expect(setFetchAccessToken("https://api.maptiler.com/x/{key}?a=1", style)).toBe(
+      "https://api.maptiler.com/x/meta-token?a=1",
+    );
+    expect(setFetchAccessToken("https://example.com/x", style)).toBe("https://example.com/x");
+  });
+
+  it("applyFetchAccessTokens 处理 sources / glyphs / sprite", () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      glyphs: "https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key={key}",
+      sprite: "https://api.maptiler.com/sprite?key={key}",
+      sources: {
+        openmaptiles: { type: "vector", url: "https://api.maptiler.com/tiles/v3/tiles.json?key={key}" },
+        plain: { type: "geojson", data: {} },
+      },
+      layers: [],
+      metadata: { "maputnik:openmaptiles_access_token": "TOKEN" },
+    } as any);
+
+    const next = applyFetchAccessTokens(style);
+    expect(next.glyphs).toContain("key=TOKEN");
+    expect(next.sprite).toContain("key=TOKEN");
+    expect((next.sources.openmaptiles as any).url).toContain("key=TOKEN");
+    // 不修改原对象
+    expect(style.glyphs).toContain("{key}");
+  });
+
+  it("replaceAccessTokens / stripAccessTokens / getAccessToken", () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      sources: {
+        stadia: { type: "vector", url: "https://tiles.stadiamaps.com/x.json" },
+        openmaptiles: { type: "vector", url: "https://example.com/{key}.json" },
+      },
+      layers: [],
+      metadata: {
+        "maputnik:stadia_access_token": "STADIA",
+        "maputnik:openmaptiles_access_token": "OMT",
+      },
+    } as any);
+    expect(getAccessToken("openmaptiles", style)).toBe("OMT");
+    expect(getAccessToken("thunderforest", style, { allowFallback: true })).toBeTruthy();
+
+    const replaced = replaceAccessTokens(style, { allowFallback: true });
+    expect((replaced.sources.stadia as any).url).toBe("https://tiles.stadiamaps.com/x.json?api_key=STADIA");
+    expect((replaced.sources.openmaptiles as any).url).toBe("https://example.com/OMT.json");
+
+    const stripped = stripAccessTokens(replaced) as any;
+    expect(stripped.metadata["maputnik:stadia_access_token"]).toBeUndefined();
+    expect(stripped.metadata["maputnik:openmaptiles_access_token"]).toBeUndefined();
+  });
+
+  it("setDefaultValues 补默认渲染器", () => {
+    const style = createEmptyStyle();
+    expect((setDefaultValues(style).metadata as any)["maputnik:renderer"]).toBe("mlgljs");
+  });
+});
+
+describe("RevisionStore", () => {
+  it("undo / redo / addRevision 丢弃 redo 分支", () => {
+    const a = { ...createEmptyStyle(), id: "a" };
+    const b = { ...createEmptyStyle(), id: "b" };
+    const c = { ...createEmptyStyle(), id: "c" };
+    const store = new RevisionStore([a]);
+    expect(store.canUndo).toBe(false);
+    store.addRevision(b);
+    store.addRevision(c);
+    expect(store.canUndo).toBe(true);
+    expect(store.canRedo).toBe(false);
+    expect(store.undo().id).toBe("b");
+    expect(store.canRedo).toBe(true);
+    expect(store.redo().id).toBe("c");
+
+    store.undo();
+    store.addRevision({ ...c, id: "d" });
+    expect(store.canRedo).toBe(false);
+    expect(store.current.id).toBe("d");
+    expect(store.revisions.map(r => r.id)).toEqual(["a", "b", "d"]);
+
+    store.reset(a);
+    expect(store.revisions).toHaveLength(1);
+    expect(store.canUndo).toBe(false);
+  });
+});
+
+describe("fetchSourceCatalog", () => {
+  it("读取矢量源的 vector_layers，非矢量源保持空列表", async () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      sources: {
+        vec: { type: "vector", url: "https://example.com/tiles.json" },
+        geo: { type: "geojson", data: {} },
+        broken: { type: "vector", url: "https://example.com/broken.json" },
+      },
+      layers: [],
+    } as any);
+
+    const fakeFetch = (async (url: string) => {
+      if (url.includes("broken")) throw new Error("network down");
+      return {
+        json: async () => ({ vector_layers: [{ id: "water" }, { id: "road" }] }),
+      };
+    }) as unknown as typeof fetch;
+
+    const catalog = await fetchSourceCatalog(style, fakeFetch);
+    expect(catalog.vec.layers).toEqual(["water", "road"]);
+    expect(catalog.geo.layers).toEqual([]);
+    expect(catalog.broken.layers).toEqual([]);
+  });
+});
+
+describe("样式存储", () => {
+  it("MemoryStyleStore 返回副本", async () => {
+    const store = new MemoryStyleStore();
+    const saved = await store.getLatestStyle();
+    expect(saved.version).toBe(8);
+    store.save({ ...saved, name: "hello" });
+    expect((await store.getLatestStyle()).name).toBe("hello");
+  });
+
+  it("LocalStorageStyleStore 读写与损坏回退", async () => {
+    const data = new Map<string, string>();
+    const fakeStorage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+      clear: () => data.clear(),
+      key: () => null,
+      get length() { return data.size; },
+    } as Storage;
+
+    const store = new LocalStorageStyleStore(fakeStorage, "test-key");
+    const empty = await store.getLatestStyle();
+    expect(empty.layers).toEqual([]);
+
+    store.save({ ...empty, name: "persisted" });
+    const restored = await store.getLatestStyle();
+    expect(restored.name).toBe("persisted");
+    expect(restored.id).toBeTruthy();
+
+    fakeStorage.setItem("test-key", "{not json");
+    expect((await store.getLatestStyle()).layers).toEqual([]);
+  });
+});

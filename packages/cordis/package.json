@@ -1,0 +1,26 @@
+{
+  "name": "@maputnik/cordis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Maputnik Vue workspace 的 Cordis 插件层：将 @maputnik/core 封装为 StyleService / SpecService 与事件",
+  "type": "module",
+  "main": "./src/index.ts",
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cordisjs/core": "^3.18.1",
+    "@maputnik/core": "*",
+    "cordis": "^3.18.1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

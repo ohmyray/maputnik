@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  changeProperty,
+  changeType,
+  createLayer,
+  duplicateLayer,
+  findClosestCommonPrefix,
+  getSourcesForLayerType,
+  layerPrefix,
+  moveLayer,
+  nextLayerId,
+  removeLayer,
+  renameLayer,
+  toggleLayerVisibility,
+} from "./layer";
+import type { SourceWithLayers, StyleLayer } from "./types";
+
+const fillLayer = (overrides: Record<string, any> = {}): StyleLayer => ({
+  id: "water-fill",
+  type: "fill",
+  source: "openmaptiles",
+  "source-layer": "water",
+  paint: { "fill-color": "#0000ff", "fill-opacity": 0.5 },
+  layout: { visibility: "visible" },
+  ...overrides,
+} as StyleLayer);
+
+describe("layer 纯逻辑", () => {
+  it("changeProperty 写入 paint / layout 属性", () => {
+    const layer = fillLayer();
+    const next = changeProperty(layer, "paint", "fill-color", "#ff0000");
+    expect((next as any).paint["fill-color"]).toBe("#ff0000");
+    expect((layer as any).paint["fill-color"]).toBe("#0000ff");
+  });
+
+  it("changeProperty 删除属性，分组删空后移除分组", () => {
+    const layer = fillLayer({ paint: { "fill-color": "#fff" } });
+    const next = changeProperty(layer, "paint", "fill-color", undefined);
+    expect(next).not.toHaveProperty("paint");
+  });
+
+  it("changeProperty 在 group 为 null 时修改顶层字段", () => {
+    const layer = fillLayer();
+    const next = changeProperty(layer, null, "minzoom", 3);
+    expect(next.minzoom).toBe(3);
+    const removed = changeProperty(next, null, "minzoom", undefined);
+    expect(removed).not.toHaveProperty("minzoom");
+  });
+
+  it("changeType 清理新类型不支持的 paint / layout 属性", () => {
+    const layer = fillLayer({ layout: { visibility: "visible", "fill-sort-key": 1 } });
+    const next = changeType(layer, "line");
+    expect(next.type).toBe("line");
+    expect((next as any).paint).not.toHaveProperty("fill-color");
+    expect((next as any).layout).not.toHaveProperty("fill-sort-key");
+    expect((next as any).layout.visibility).toBe("visible");
+  });
+
+  it("changeType 切到 background 时移除 source / source-layer / filter", () => {
+    const layer = fillLayer({ filter: ["==", "class", "water"] });
+    const next = changeType(layer, "background");
+    expect(next).not.toHaveProperty("source");
+    expect(next).not.toHaveProperty("source-layer");
+    expect(next).not.toHaveProperty("filter");
+  });
+
+  it("moveLayer 支持越界夹取且不修改原数组", () => {
+    const layers = [fillLayer({ id: "a" }), fillLayer({ id: "b" }), fillLayer({ id: "c" })];
+    expect(moveLayer(layers, { oldIndex: 0, newIndex: 2 }).map(l => l.id)).toEqual(["b", "c", "a"]);
+    expect(moveLayer(layers, { oldIndex: 0, newIndex: 99 }).map(l => l.id)).toEqual(["b", "c", "a"]);
+    expect(moveLayer(layers, { oldIndex: 2, newIndex: 99 }).map(l => l.id)).toEqual(["a", "b", "c"]);
+    expect(layers.map(l => l.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("removeLayer / renameLayer / toggleLayerVisibility", () => {
+    const layers = [fillLayer({ id: "a" }), fillLayer({ id: "b" })];
+    expect(removeLayer(layers, 0).map(l => l.id)).toEqual(["b"]);
+    expect(removeLayer(layers, 99)).toHaveLength(2);
+    expect(renameLayer(layers[0], "x").id).toBe("x");
+
+    const hidden = toggleLayerVisibility(layers[0]);
+    expect((hidden as any).layout.visibility).toBe("none");
+    expect((toggleLayerVisibility(hidden) as any).layout.visibility).toBe("visible");
+  });
+
+  it("duplicateLayer 深拷贝并在原图层之前插入 -copy", () => {
+    const layers = [fillLayer({ id: "a" }), fillLayer({ id: "b" })];
+    const next = duplicateLayer(layers, 0);
+    expect(next.map(l => l.id)).toEqual(["a-copy", "a", "b"]);
+    expect(next[0]).not.toBe(layers[0]);
+    expect((next[0] as any).paint).not.toBe((layers[0] as any).paint);
+  });
+
+  it("layerPrefix / findClosestCommonPrefix", () => {
+    const layers = [fillLayer({ id: "road_main" }), fillLayer({ id: "road-second" }), fillLayer({ id: "water" })];
+    expect(layerPrefix("road_main")).toBe("road");
+    // water 与上一个图层 road-second 前缀不同，返回自身索引 2
+    expect(findClosestCommonPrefix(layers, 2)).toBe(2);
+    // road-second 与 road_main 同前缀，返回 0
+    expect(findClosestCommonPrefix(layers, 1)).toBe(0);
+  });
+
+  it("nextLayerId 生成不冲突的 id", () => {
+    expect(nextLayerId([])).toBe("new-layer");
+    expect(nextLayerId([fillLayer({ id: "new-layer" })])).toBe("new-layer-2");
+  });
+
+  it("createLayer 按类型带上 source / source-layer", () => {
+    expect(createLayer({ id: "bg", type: "background", source: "x" })).toEqual({ id: "bg", type: "background" });
+    expect(createLayer({ id: "f", type: "fill", source: "s", sourceLayer: "water" })).toEqual({
+      id: "f",
+      type: "fill",
+      source: "s",
+      "source-layer": "water",
+    });
+  });
+
+  it("getSourcesForLayerType 按源类型过滤", () => {
+    const sources: Record<string, SourceWithLayers> = {
+      vec: { type: "vector", url: "x", layers: [] },
+      geo: { type: "geojson", data: {}, layers: [] },
+      ras: { type: "raster", tiles: [], layers: [] },
+      dem: { type: "raster-dem", tiles: [], layers: [] },
+    };
+    expect(getSourcesForLayerType(sources, "fill")).toEqual(["vec", "geo"]);
+    expect(getSourcesForLayerType(sources, "raster")).toEqual(["ras"]);
+    expect(getSourcesForLayerType(sources, "hillshade")).toEqual(["dem"]);
+    expect(getSourcesForLayerType(sources, "background")).toEqual([]);
+  });
+});

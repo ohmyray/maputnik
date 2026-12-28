@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import ZoomFunctionPanel from "./ZoomFunctionPanel.vue";
+import type { ZoomFunctionValue } from "@maputnik/core";
+
+const fieldSpec = {
+  type: "number",
+  "property-type": "data-driven",
+  default: 1,
+  expression: { interpolated: true, parameters: ["zoom", "feature"] },
+};
+
+const zoomValue: ZoomFunctionValue = {
+  base: 1.5,
+  stops: [
+    [0, 1],
+    [10, 5],
+  ],
+};
+
+function mountPanel(modelValue: ZoomFunctionValue = zoomValue) {
+  return mount(ZoomFunctionPanel, {
+    props: { fieldName: "fill-opacity", fieldType: "paint", fieldSpec, modelValue },
+  });
+}
+
+describe("ZoomFunctionPanel", () => {
+  it("渲染函数类型下拉、base 与停靠点行", () => {
+    const wrapper = mountPanel();
+    expect(wrapper.find("legend").text()).toBe("不透明度");
+    const typeOptions = wrapper.find("[data-wd-key='function-type']").findAll("option").map(o => o.element.value);
+    expect(typeOptions).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
+
+    const baseInput = wrapper.find("[data-wd-key='function-base']");
+    expect((baseInput.element as HTMLInputElement).value).toBe("1.5");
+
+    const rows = wrapper.findAll(".mut-stops-table tbody tr");
+    expect(rows).toHaveLength(2);
+    expect((rows[0].find("input[type='number']").element as HTMLInputElement).value).toBe("0");
+    expect((rows[1].find("input[type='number']").element as HTMLInputElement).value).toBe("10");
+  });
+
+  it("修改 base、zoom 与输出值会生成新的 zoom 函数", async () => {
+    const wrapper = mountPanel();
+    await wrapper.find("[data-wd-key='function-base']").setValue("2");
+    expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ base: 2, stops: [[0, 1], [10, 5]] }]);
+
+    const firstRow = wrapper.findAll(".mut-stops-table tbody tr")[0];
+    await firstRow.find("input[type='number']").setValue("3");
+    expect(wrapper.emitted("update:modelValue")![1]).toEqual([{ base: 1.5, stops: [[3, 1], [10, 5]] }]);
+
+    const secondRow = wrapper.findAll(".mut-stops-table tbody tr")[1];
+    await secondRow.find("input[type='number']").setValue("8");
+    expect(wrapper.emitted("update:modelValue")![2]).toEqual([{ base: 1.5, stops: [[0, 1], [8, 5]] }]);
+  });
+
+  it("清空 base 会移除 base 字段，清空 zoom 使用停靠点原值", async () => {
+    const wrapper = mountPanel();
+    await wrapper.find("[data-wd-key='function-base']").setValue("");
+    expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ stops: [[0, 1], [10, 5]] }]);
+  });
+
+  it("添加停靠点、删除停靠点（只剩一个时退化为输出值）", async () => {
+    const wrapper = mountPanel();
+    const addButton = wrapper.findAll(".mut-function__toolbox .mut-btn")[0];
+    await addButton.trigger("click");
+    expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ base: 1.5, stops: [[0, 1], [10, 5], [11, 5]] }]);
+
+    const rows = wrapper.findAll(".mut-stops-table tbody tr");
+    await rows[0].find("button").trigger("click");
+    // 删除后只剩一个停靠点：按 core 规则退化为该停靠点的输出值
+    expect(wrapper.emitted("update:modelValue")![1]).toEqual([5]);
+
+    const single = mountPanel({ stops: [[0, 1], [10, 5]] });
+    await single.findAll(".mut-stops-table tbody tr")[1].find("button").trigger("click");
+    expect(single.emitted("update:modelValue")![0]).toEqual([1]);
+  });
+
+  it("切换为非 interpolate 函数类型时派发 convert-to-data", async () => {
+    const wrapper = mountPanel();
+    await wrapper.find("[data-wd-key='function-type']").setValue("categorical");
+    expect(wrapper.emitted("convert-to-data")).toEqual([["categorical"]]);
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  });
+
+  it("点击转换为表达式派发 convert-to-expression", async () => {
+    const wrapper = mountPanel();
+    await wrapper.find("[data-wd-key='convert-to-expression']").trigger("click");
+    expect(wrapper.emitted("convert-to-expression")).toHaveLength(1);
+  });
+});

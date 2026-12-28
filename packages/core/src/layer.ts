@@ -1,0 +1,207 @@
+import { styleSpec } from "./spec";
+import { cloneJson } from "./helpers";
+import type { SourceWithLayers, StyleLayer } from "./types";
+
+/** 不引用 source 的图层类型（与 React 版 libs/non-source-layers 保持一致）。 */
+export const NON_SOURCE_LAYERS = ["background", "sky"];
+
+/**
+ * 修改图层类型，同时清理新类型不再支持的 paint/layout 属性；
+ * 切换为 background 时移除 source / source-layer / filter。
+ */
+export function changeType(layer: StyleLayer, newType: string): StyleLayer {
+  const changedPaintProps: Record<string, any> = { ...(layer as any).paint };
+  const paintAllowed = (styleSpec[`paint_${newType}`] || {}) as Record<string, any>;
+  Object.keys(changedPaintProps).forEach((propertyName) => {
+    if (!(propertyName in paintAllowed)) {
+      delete changedPaintProps[propertyName];
+    }
+  });
+
+  const changedLayoutProps: Record<string, any> = { ...(layer as any).layout };
+  const layoutAllowed = (styleSpec[`layout_${newType}`] || {}) as Record<string, any>;
+  Object.keys(changedLayoutProps).forEach((propertyName) => {
+    if (!(propertyName in layoutAllowed)) {
+      delete changedLayoutProps[propertyName];
+    }
+  });
+
+  const changedLayer: Record<string, any> = {
+    ...layer,
+    paint: changedPaintProps,
+    layout: changedLayoutProps,
+    type: newType,
+  };
+
+  if (newType === "background") {
+    delete changedLayer.source;
+    delete changedLayer["source-layer"];
+    delete changedLayer.filter;
+  }
+
+  return changedLayer as StyleLayer;
+}
+
+/**
+ * 修改图层属性：属于 paint/layout 分组时修改对应分组，`group` 为 null 时修改图层顶层字段。
+ * `newValue === undefined` 表示删除该属性，分组删空后连同分组一起移除。
+ */
+export function changeProperty(
+  layer: StyleLayer,
+  group: keyof StyleLayer | null,
+  property: string,
+  newValue: any,
+): StyleLayer {
+  if (newValue === undefined) {
+    if (group) {
+      const newLayer: any = {
+        ...layer,
+        [group]: {
+          ...(layer as any)[group],
+        },
+      };
+      delete newLayer[group][property];
+      if (Object.keys(newLayer[group]).length < 1) {
+        delete newLayer[group];
+      }
+      return newLayer;
+    } else {
+      const newLayer: any = { ...layer };
+      delete newLayer[property];
+      return newLayer;
+    }
+  } else {
+    if (group) {
+      return {
+        ...layer,
+        [group]: {
+          ...(layer as any)[group],
+          [property]: newValue,
+        },
+      } as StyleLayer;
+    } else {
+      return {
+        ...layer,
+        [property]: newValue,
+      } as StyleLayer;
+    }
+  }
+}
+
+export function layerPrefix(name: string): string {
+  return name.replace(" ", "-").replace("_", "-").split("-")[0];
+}
+
+export function findClosestCommonPrefix(layers: StyleLayer[], idx: number): number {
+  const currentLayerPrefix = layerPrefix(layers[idx].id);
+  let closestIdx = idx;
+  for (let i = idx; i > 0; i--) {
+    const previousLayerPrefix = layerPrefix(layers[i - 1].id);
+    if (previousLayerPrefix === currentLayerPrefix) {
+      closestIdx = i - 1;
+    } else {
+      return closestIdx;
+    }
+  }
+  return closestIdx;
+}
+
+/** 移动图层（越界索引会被夹到合法范围，位置不变时返回原数组的拷贝）。 */
+export function moveLayer(
+  layers: StyleLayer[],
+  move: { oldIndex: number; newIndex: number },
+): StyleLayer[] {
+  const next = layers.slice();
+  if (next.length === 0) return next;
+  const oldIndex = Math.min(Math.max(move.oldIndex, 0), next.length - 1);
+  const newIndex = Math.min(Math.max(move.newIndex, 0), next.length - 1);
+  if (oldIndex === newIndex) return next;
+  const [moved] = next.splice(oldIndex, 1);
+  next.splice(newIndex, 0, moved);
+  return next;
+}
+
+export function removeLayer(layers: StyleLayer[], index: number): StyleLayer[] {
+  const next = layers.slice();
+  if (index < 0 || index >= next.length) return next;
+  next.splice(index, 1);
+  return next;
+}
+
+/** 复制图层：深拷贝后 id 追加 `-copy`，并插入到原图层之前。 */
+export function duplicateLayer(layers: StyleLayer[], index: number): StyleLayer[] {
+  const next = layers.slice();
+  if (index < 0 || index >= next.length) return next;
+  const cloned = cloneJson(next[index]) as StyleLayer;
+  cloned.id = `${cloned.id}-copy`;
+  next.splice(index, 0, cloned);
+  return next;
+}
+
+export function toggleLayerVisibility(layer: StyleLayer): StyleLayer {
+  const changedLayout: Record<string, any> = "layout" in layer ? { ...(layer as any).layout } : {};
+  changedLayout.visibility = changedLayout.visibility === "none" ? "visible" : "none";
+  return { ...layer, layout: changedLayout } as StyleLayer;
+}
+
+export function renameLayer(layer: StyleLayer, newId: string): StyleLayer {
+  return { ...layer, id: newId };
+}
+
+/** 按图层类型筛选可用的 source（与 React 版 ModalAdd.getSources 一致）。 */
+export function getSourcesForLayerType(
+  sources: Record<string, SourceWithLayers>,
+  type: string,
+): string[] {
+  switch (type) {
+    case "background":
+      return [];
+    case "hillshade":
+    case "color-relief":
+      return Object.entries(sources).filter(([, v]) => v.type === "raster-dem").map(([k]) => k);
+    case "raster":
+      return Object.entries(sources).filter(([, v]) => v.type === "raster").map(([k]) => k);
+    case "heatmap":
+    case "circle":
+    case "fill":
+    case "fill-extrusion":
+    case "line":
+    case "symbol":
+      return Object.entries(sources)
+        .filter(([, v]) => v.type === "vector" || v.type === "geojson")
+        .map(([k]) => k);
+    default:
+      return [];
+  }
+}
+
+/** 生成唯一图层 id：`new-layer` / `new-layer-2` / ... */
+export function nextLayerId(layers: StyleLayer[], base = "new-layer"): string {
+  const ids = new Set(layers.map(l => l.id));
+  if (!ids.has(base)) return base;
+  let n = 2;
+  while (ids.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
+
+/**
+ * 按类型创建新图层（对应 React 版“添加图层”弹窗创建出的最小图层对象）。
+ */
+export function createLayer(options: {
+  id: string;
+  type: string;
+  source?: string;
+  sourceLayer?: string;
+}): StyleLayer {
+  const layer: Record<string, any> = {
+    id: options.id,
+    type: options.type,
+  };
+  if (options.type !== "background") {
+    if (options.source !== undefined) layer.source = options.source;
+    if (!NON_SOURCE_LAYERS.includes(options.type) && options.sourceLayer) {
+      layer["source-layer"] = options.sourceLayer;
+    }
+  }
+  return layer as StyleLayer;
+}

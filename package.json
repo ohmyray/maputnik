@@ -3,6 +3,10 @@
   "version": "3.1.0",
   "description": "A MapLibre GL visual style editor",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "main": "''",
   "scripts": {
     "start": "vite",
@@ -14,6 +18,10 @@
     "test": "playwright test",
     "test-e2e": "playwright test",
     "test-unit": "vitest",
+    "test-workspace": "npm run test --workspaces --if-present",
+    "typecheck-workspace": "npm run typecheck --workspaces --if-present",
+    "vue:dev": "npm run dev -w @maputnik/vue-app",
+    "vue:build": "npm run build -w @maputnik/vue-app",
     "test-unit-ci": "vitest run --coverage --reporter=json",
     "lint-css": "stylelint \"src/styles/*.scss\"",
     "sort-styles": "jq 'sort_by(.id)' src/config/styles.json > tmp.json && mv tmp.json src/config/styles.json"

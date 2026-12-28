@@ -78,6 +78,24 @@ npm run lint-css
 npm run sort-styles
 ```
 
+### Vue + Cordis workspace (experimental)
+
+Next to the React editor, the repository contains an experimental Vue 3 rewrite structured as an npm workspace:
+
+- `packages/core` (`@maputnik/core`): framework-agnostic logic extracted from the React editor (style/layer/filter/field-function operations, validation, expression linting, revisions, sources, store).
+- `packages/cordis` (`@maputnik/cordis`): Cordis services (`ctx.style` / `ctx.spec`) and `sourceCatalogPlugin`.
+- `packages/vue-ui` (`@maputnik/vue-ui`): Vue 3 components (expression editor, property groups, function panels, filter editor, layer list/editor), the `ctx.ui` extension registry and Cordis panel plugins.
+- `apps/vue` (`@maputnik/vue-app`): runnable editor with MapLibre preview, toolbar, demo style and example plugins.
+
+```bash
+npm run vue:dev            # start the Vue editor at http://localhost:8890/
+npm run vue:build          # type-check + production build
+npm run test-workspace     # unit + component tests of all workspace packages
+npm run typecheck-workspace
+```
+
+See [`packages/README.md`](./packages/README.md) for the architecture, extension points and testing guide.
+
 ## Tests
 
 ### End-to-end tests
