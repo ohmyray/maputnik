@@ -22,7 +22,8 @@ export type {
 } from "./services/ui-service";
 
 // i18n
-export { t, zh } from "./i18n";
+export { getLanguage, locale, setLanguage, supportedLanguages, t, zh } from "./i18n";
+export type { SupportedLanguage } from "./i18n";
 
 // 组件
 export { default as FieldBlock } from "./components/FieldBlock.vue";

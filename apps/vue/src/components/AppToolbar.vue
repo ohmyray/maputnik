@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useCordis, useStyleState } from "@maputnik/vue-ui";
+import { locale, setLanguage, supportedLanguages, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { createBlankStyle, createDemoStyle } from "../demo-style";
 import { MAP_VIEW_OPTIONS, type MapViewMode, type ModalName } from "../map-view";
 
@@ -27,6 +27,7 @@ let toastTimer: number | undefined;
 
 const errorCount = computed(() => state.errors.value.length);
 const styleName = computed(() => state.style.value.name || state.style.value.id || "未命名样式");
+const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 const generalViews = MAP_VIEW_OPTIONS.filter(option => option.group === "general");
 const accessibilityViews = MAP_VIEW_OPTIONS.filter(option => option.group === "color-accessibility");
 
@@ -41,6 +42,19 @@ function flash(text: string, kind: "info" | "error" = "info") {
 
 function openModal(modal: ModalName) {
   emit("open-modal", modal);
+}
+
+function onLanguageChange(event: Event) {
+  setLanguage((event.target as HTMLSelectElement).value);
+}
+
+function skipTo(target: "layer-list" | "layer-editor" | "map") {
+  if (typeof document === "undefined") return;
+  const selector = target === "map"
+    ? "#skip-target-map, .maplibregl-canvas, .ol-viewport"
+    : `#skip-target-${target}`;
+  const element = document.querySelector(selector);
+  if (element instanceof HTMLElement) element.focus();
 }
 
 function onViewChange(event: Event) {
@@ -105,6 +119,15 @@ function exportStyle() {
 <template>
   <header class="mut-toolbar" data-wd-key="app-toolbar">
     <div class="mut-toolbar__brand">
+      <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:layer-list" @click="skipTo('layer-list')">
+        {{ t("Layers list") }}
+      </button>
+      <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:layer-editor" @click="skipTo('layer-editor')">
+        {{ t("Layer editor") }}
+      </button>
+      <button type="button" class="mut-toolbar__skip" data-wd-key="root:skip:map-view" @click="skipTo('map')">
+        {{ t("Map view") }}
+      </button>
       <span class="mut-toolbar__logo">M</span>
       <span class="mut-toolbar__name">Maputnik</span>
       <span class="mut-toolbar__tag">Vue · Cordis Workspace</span>
@@ -132,36 +155,50 @@ function exportStyle() {
     </div>
 
     <div class="mut-toolbar__group">
-      <button type="button" class="mut-btn mut-toolbar__btn" title="打开样式 (o)" data-wd-key="toolbar-open" @click="openModal('open')">
-        打开
-      </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="保存 / 导出 (e)" data-wd-key="toolbar-export" @click="openModal('export')">
-        保存
-      </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="代码编辑器" data-wd-key="toolbar-code-editor" @click="openModal('codeEditor')">
-        代码
-      </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="数据源 (d)" data-wd-key="toolbar-sources" @click="openModal('sources')">
-        数据源
-      </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="样式设置 (s)" data-wd-key="toolbar-settings" @click="openModal('settings')">
-        样式设置
-      </button>
+      <span class="mut-toolbar__item" data-wd-key="nav:open">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="打开样式 (o)" data-wd-key="toolbar-open" @click="openModal('open')">
+          打开
+        </button>
+      </span>
+      <span class="mut-toolbar__item" data-wd-key="nav:export">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="保存 / 导出 (e)" data-wd-key="toolbar-export" @click="openModal('export')">
+          保存
+        </button>
+      </span>
+      <span class="mut-toolbar__item" data-wd-key="nav:code-editor">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="代码编辑器" data-wd-key="toolbar-code-editor" @click="openModal('codeEditor')">
+          代码
+        </button>
+      </span>
+      <span class="mut-toolbar__item" data-wd-key="nav:sources">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="数据源 (d)" data-wd-key="toolbar-sources" @click="openModal('sources')">
+          数据源
+        </button>
+      </span>
+      <span class="mut-toolbar__item" data-wd-key="nav:settings">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="样式设置 (s)" data-wd-key="toolbar-settings" @click="openModal('settings')">
+          样式设置
+        </button>
+      </span>
       <button type="button" class="mut-btn mut-toolbar__btn" title="添加图层" data-wd-key="toolbar-add-layer" @click="openModal('addLayer')">
         添加图层
       </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="全局状态变量 (g)" data-wd-key="toolbar-global-state" @click="openModal('globalState')">
-        全局状态
-      </button>
+      <span class="mut-toolbar__item" data-wd-key="nav:global-state">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="全局状态变量 (g)" data-wd-key="toolbar-global-state" @click="openModal('globalState')">
+          全局状态
+        </button>
+      </span>
     </div>
 
     <div class="mut-toolbar__group">
       <button type="button" class="mut-btn mut-toolbar__btn" title="快捷键 (?)" data-wd-key="toolbar-shortcuts" @click="openModal('shortcuts')">
         快捷键
       </button>
-      <button type="button" class="mut-btn mut-toolbar__btn" title="地图调试 (!)" data-wd-key="toolbar-debug" @click="openModal('debug')">
-        调试
-      </button>
+      <span class="mut-toolbar__item" data-wd-key="nav:maplibre-settings">
+        <button type="button" class="mut-btn mut-toolbar__btn" title="地图调试 (!)" data-wd-key="toolbar-debug" @click="openModal('debug')">
+          调试
+        </button>
+      </span>
       <a
         class="mut-btn mut-toolbar__btn mut-toolbar__link"
         href="https://github.com/maplibre/maputnik/wiki"
@@ -172,7 +209,19 @@ function exportStyle() {
     </div>
 
     <div class="mut-toolbar__group">
-      <label class="mut-toolbar__select-label">
+      <label class="mut-toolbar__select-label" data-wd-key="nav:language">
+        <span>{{ t("Language") }}</span>
+        <select
+          class="mut-input mut-toolbar__select"
+          :value="locale"
+          aria-label="Language"
+          data-wd-key="maputnik-lang-select"
+          @change="onLanguageChange"
+        >
+          <option v-for="(name, code) in supportedLanguages" :key="code" :value="code">{{ name }}</option>
+        </select>
+      </label>
+      <label class="mut-toolbar__select-label" data-wd-key="nav:inspect">
         <span>视图</span>
         <select
           class="mut-input mut-toolbar__select"
@@ -181,7 +230,12 @@ function exportStyle() {
           data-wd-key="maputnik-select"
           @change="onViewChange"
         >
-          <option v-for="option in generalViews" :key="option.id" :value="option.id">
+          <option
+            v-for="option in generalViews"
+            :key="option.id"
+            :value="option.id"
+            :disabled="renderer === 'ol' && option.id === 'inspect'"
+          >
             {{ option.label }}
           </option>
           <optgroup label="色觉无障碍 (Color accessibility)">

@@ -31,6 +31,7 @@ const leftPanels = computed(() => ctx.ui.panelsIn("left"));
 const centerPanels = computed(() => ctx.ui.panelsIn("center"));
 const rightPanels = computed(() => ctx.ui.panelsIn("right"));
 
+const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 const errors = computed(() => state.errors.value);
 const visibleErrors = computed(() => errors.value.slice(0, 50));
 const infos = ref<string[]>(ctx.style.infos ? [...ctx.style.infos] : []);
@@ -127,6 +128,10 @@ watch(mapView, (view) => {
 watch(openModals, syncUrl, { deep: true });
 watch(() => state.selectedLayerIndex.value, syncUrl);
 watch(() => state.style.value, syncUrl);
+// 对齐 React：切换渲染器时回到普通地图视图（不再停留于检查器配色）
+watch(renderer, (value, previous) => {
+  if (value !== previous && mapView.value !== "map") mapView.value = "map";
+});
 watch(() => state.errors.value, () => {
   if (errors.value.length > 0) infos.value = [];
 });
@@ -329,6 +334,7 @@ onBeforeUnmount(() => {
     <ModalDebug
       v-if="isModalOpen('debug')"
       :debug-options="debug"
+      :renderer="renderer"
       :view="{ center, zoom }"
       @close="closeModal('debug')"
       @update:debug="ctx.map.setDebugOptions($event)"

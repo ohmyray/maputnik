@@ -5,31 +5,33 @@ import { t } from "../../i18n";
 
 /**
  * 调试设置弹窗（对应 React 版 ModalDebug.tsx / Maplibre Settings）：
- * 开关瓦片边界、碰撞框、过绘制检查，设置 maxZoom，并生成当前视图的 OSM 链接。
+ * MapLibre 渲染器下开关瓦片边界、碰撞框、过绘制检查并设置 maxZoom；
+ * OpenLayers 渲染器下只提供 debugToolbox（坐标/中心/旋转调试浮层）开关。
  */
+type DebugOptions = {
+  showTileBoundaries?: boolean;
+  showCollisionBoxes?: boolean;
+  showOverdrawInspector?: boolean;
+  maxZoom?: number;
+  debugToolbox?: boolean;
+};
+
 const props = withDefaults(defineProps<{
-  debugOptions?: {
-    showTileBoundaries?: boolean;
-    showCollisionBoxes?: boolean;
-    showOverdrawInspector?: boolean;
-    maxZoom?: number;
-  };
+  debugOptions?: DebugOptions;
   view?: { center: [number, number]; zoom: number };
+  renderer?: string;
 }>(), {
   debugOptions: () => ({}),
+  renderer: "mlgljs",
 });
 
 const emit = defineEmits<{
   (e: "close"): void;
-  (e: "update:debug", value: {
-    showTileBoundaries?: boolean;
-    showCollisionBoxes?: boolean;
-    showOverdrawInspector?: boolean;
-    maxZoom?: number;
-  }): void;
+  (e: "update:debug", value: DebugOptions): void;
 }>();
 
 const options = computed(() => props.debugOptions ?? {});
+const isOpenLayers = computed(() => props.renderer === "ol");
 const toggles = [
   "showTileBoundaries",
   "showCollisionBoxes",
@@ -38,6 +40,10 @@ const toggles = [
 
 function toggle(key: typeof toggles[number], event: Event) {
   emit("update:debug", { [key]: (event.target as HTMLInputElement).checked });
+}
+
+function toggleDebugToolbox(event: Event) {
+  emit("update:debug", { debugToolbox: (event.target as HTMLInputElement).checked });
 }
 
 let maxZoomTimer: number | undefined;
@@ -70,7 +76,7 @@ const osmLink = computed(() => {
   <ModalShell title="Maplibre Settings" data-wd-key="modal:debug" size="sm" @close="emit('close')">
     <section class="mut-modal-section">
       <h3>{{ t("Options") }}</h3>
-      <ul class="mut-check-list">
+      <ul v-if="!isOpenLayers" class="mut-check-list">
         <li v-for="key in toggles" :key="key">
           <label class="mut-checkbox">
             <input
@@ -83,7 +89,20 @@ const osmLink = computed(() => {
           </label>
         </li>
       </ul>
-      <div class="mut-field">
+      <ul v-else class="mut-check-list">
+        <li>
+          <label class="mut-checkbox">
+            <input
+              type="checkbox"
+              :checked="!!options.debugToolbox"
+              data-wd-key="modal:debug.debugToolbox"
+              @change="toggleDebugToolbox"
+            />
+            <span>debugToolbox</span>
+          </label>
+        </li>
+      </ul>
+      <div v-if="!isOpenLayers" class="mut-field">
         <div class="mut-field__head"><div class="mut-field__label"><span>{{ t("Max Zoom") }}</span></div></div>
         <div class="mut-field__body">
           <input

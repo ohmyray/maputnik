@@ -604,3 +604,79 @@ body {
 .mut-layer-list__add-layer {
   margin-left: auto;
 }
+
+/* OpenLayers 渲染后端：容器铺满、默认控件避开 HUD/搜索框、调试浮层与 React 版对齐 */
+.mut-map-preview__canvas .ol-viewport {
+  width: 100%;
+  height: 100%;
+}
+
+.mut-map-preview__canvas .ol-zoom,
+.mut-map-preview__canvas .ol-rotate {
+  top: 48px;
+  left: auto;
+  right: 10px;
+  bottom: auto;
+}
+
+.mut-map-preview__canvas .ol-rotate {
+  top: 92px;
+}
+
+.maputnik-ol-zoom {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 3;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background: #1c1f24;
+  color: #d1d5db;
+  font-size: 12px;
+  font-weight: bold;
+  pointer-events: none;
+}
+
+.maputnik-ol-debug {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background: #1c1f24;
+  color: #d1d5db;
+  font-family: monospace;
+  font-size: smaller;
+  pointer-events: none;
+}
+
+.mut-toolbar__skip {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  z-index: 30;
+  padding: 4px 8px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius);
+  background: var(--mut-bg);
+  color: var(--mut-text);
+  font-size: 12px;
+  transform: translateY(-150%);
+}
+
+.mut-toolbar__skip:focus {
+  transform: translateY(0);
+}
+
+.mut-layer-list:focus,
+.mut-layer-editor:focus,
+.mut-map-preview:focus {
+  outline: 2px solid var(--mut-accent);
+  outline-offset: -2px;
+}
+
+.mut-toolbar__item {
+  display: inline-flex;
+  align-items: center;
+}

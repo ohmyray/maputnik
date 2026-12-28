@@ -6,6 +6,7 @@ import { MapService } from "@maputnik/map";
 import { LocalStorageStyleStore, getStyleUrlFromAddressbarAndRemoveItIfNeeded, loadStyleUrl } from "@maputnik/core";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "ol/ol.css";
 import "@maputnik/vue-ui/style.css";
 import "./styles.css";
 import "./maplibre-init";

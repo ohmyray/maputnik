@@ -57,6 +57,8 @@ export interface MapDebugOptions {
   showCollisionBoxes?: boolean;
   showOverdrawInspector?: boolean;
   maxZoom?: number;
+  /** OpenLayers 调试工具箱（cursor / center / rotation 浮层） */
+  debugToolbox?: boolean;
 }
 
 /** 地理编码搜索结果（来自 Nominatim，或测试/自定义 provider）。 */

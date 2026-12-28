@@ -178,7 +178,7 @@ function onLayerJsonChange(value: unknown) {
 </script>
 
 <template>
-  <section class="mut-layer-editor" data-wd-key="layer-editor">
+  <section id="skip-target-layer-editor" tabindex="-1" class="mut-layer-editor" data-wd-key="layer-editor">
     <div v-if="!layer" class="mut-empty">
       {{ t("No layer selected") }}
     </div>

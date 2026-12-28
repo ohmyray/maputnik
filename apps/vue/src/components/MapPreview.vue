@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { useCordis, useStyleState } from "@maputnik/vue-ui";
+import { t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { featureColor } from "@maputnik/map";
 import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
 import { useMapState } from "../composables/useMapState";
@@ -17,7 +17,6 @@ const { zoom, error: mapError, inspect } = useMapState(ctx);
 
 const container = ref<HTMLDivElement | null>(null);
 const errorCount = computed(() => state.errors.value.length);
-const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 
 type PopupState = {
   kind: "layer" | "feature";
@@ -174,6 +173,10 @@ onMounted(() => {
     ctx.on("map/mode", () => {
       popup.value = null;
     }),
+    ctx.on("map/ready", () => {
+      // MapLibre 重新挂载/渲染器切换后补齐导航控件；OpenLayers 后端为 no-op
+      ctx.map.addNavigationControl("top-right");
+    }),
   ];
   if (container.value) {
     void ctx.map.attach(container.value).then(() => {
@@ -194,14 +197,13 @@ function closeMapError() {
 </script>
 
 <template>
-  <div class="mut-map-preview" data-wd-key="map-preview-panel">
-    <div ref="container" class="mut-map-preview__canvas"></div>
+  <div id="skip-target-map" tabindex="-1" class="mut-map-preview" data-wd-key="map-preview-panel">
+    <div ref="container" class="mut-map-preview__canvas" role="region" :aria-label="t('Map view')"></div>
 
     <div class="mut-map-preview__hud">
       <span class="mut-map-preview__title">地图预览</span>
       <span class="mut-map-preview__zoom">z {{ zoom.toFixed(1) }}</span>
       <span v-if="inspect" class="mut-map-preview__badge" data-wd-key="map-inspect-badge">检查器模式</span>
-      <span v-if="renderer === 'ol'" class="mut-map-preview__warn" data-wd-key="map-renderer-fallback">OpenLayers 渲染器暂未实现，仍使用 MapLibre 预览</span>
       <span v-if="errorCount > 0" class="mut-map-preview__warn">
         {{ errorCount }} 个校验错误 · 预览已忽略无效属性
       </span>

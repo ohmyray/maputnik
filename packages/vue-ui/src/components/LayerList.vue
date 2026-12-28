@@ -161,7 +161,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
 </script>
 
 <template>
-  <section class="mut-layer-list" data-wd-key="layer-list">
+  <section id="skip-target-layer-list" tabindex="-1" class="mut-layer-list" data-wd-key="layer-list">
     <header class="mut-panel-header">
       <h2 class="mut-panel-header__title">
         {{ t("Layers") }}

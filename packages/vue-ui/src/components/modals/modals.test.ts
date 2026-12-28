@@ -219,7 +219,7 @@ describe("SourceTypeEditor", () => {
     expect(vector.emitted("update:source")!.at(-1)![0].promoteId).toEqual({ water: "id" });
     editor.vm.$emit("update:modelValue", { water: 123 });
     await nextTick();
-    expect(vector.text()).toContain("Enter a JSON object mapping source layer names to property names.");
+    expect(vector.text()).toContain("输入一个将源图层名称映射到属性名称的 JSON 对象。");
   });
 });
 
@@ -465,12 +465,28 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     }
   });
 
+  it("ModalDebug 在 OpenLayers 渲染器下只显示 debugToolbox 选项", async () => {
+    const wrapper = mount(ModalDebug, {
+      props: {
+        debugOptions: { debugToolbox: false },
+        renderer: "ol",
+        view: { center: [113.3, 23.1], zoom: 12 },
+      },
+    });
+    expect(wrapper.find("[data-wd-key='modal:debug.showTileBoundaries']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='modal:debug.max-zoom']").exists()).toBe(false);
+    const checkbox = wrapper.find("[data-wd-key='modal:debug.debugToolbox']");
+    expect(checkbox.exists()).toBe(true);
+    await checkbox.setValue(true);
+    expect(wrapper.emitted("update:debug")!.at(-1)).toEqual([{ debugToolbox: true }]);
+  });
+
   it("ModalShortcuts 列出全部应用与地图快捷键", () => {
     const wrapper = mount(ModalShortcuts);
     expect(wrapper.findAll(".mut-shortcuts__row")).toHaveLength(8);
     expect(wrapper.findAll(".mut-shortcuts__list li")).toHaveLength(12);
-    expect(wrapper.text()).toContain("Toggle inspect");
-    expect(wrapper.text()).toContain("Increase the rotation by 15 degrees.");
+    expect(wrapper.text()).toContain("切换检查");
+    expect(wrapper.text()).toContain("将旋转角度增加15度。");
   });
 
   it("ModalCodeEditor 应用合法 JSON 样式，非法结构显示错误", async () => {

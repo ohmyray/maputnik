@@ -1,7 +1,9 @@
 import "./events";
 
-export { MapService, parseNominatimResults } from "./map-service";
+export { MapService, parseNominatimResults, rendererFromStyle } from "./map-service";
 export type { MapFactory, MapServiceConfig } from "./map-service";
+export { OpenLayersBackend } from "./openlayers-backend";
+export type { OpenLayersBackendLike, OpenLayersCallbacks, OpenLayersViewSnapshot } from "./openlayers-backend";
 export {
   buildPreviewStyle,
   DEFAULT_MAP_CENTER,

@@ -65,6 +65,18 @@ describe("AppToolbar", () => {
     expect(wrapper.find("[data-wd-key='toolbar-toast']").text()).toBe("已载入演示样式");
   });
 
+  it("包含语言选择器与键盘跳转链接", async () => {
+    const wrapper = mountToolbar();
+    const lang = wrapper.find("[data-wd-key='maputnik-lang-select']");
+    expect(wrapper.find("[data-wd-key='nav:language']").exists()).toBe(true);
+    expect(lang.exists()).toBe(true);
+    expect(lang.findAll("option")).toHaveLength(1);
+    expect((lang.element as HTMLSelectElement).value).toBe("zh");
+    expect(wrapper.find("[data-wd-key='root:skip:layer-list']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='root:skip:layer-editor']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='root:skip:map-view']").exists()).toBe(true);
+  });
+
   it("校验错误数量展示在工具栏上", async () => {
     const ctx = createCtx();
     const wrapper = mountToolbar(ctx);

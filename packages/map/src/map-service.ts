@@ -25,6 +25,8 @@ import { createEmptyStyle } from "@maputnik/core";
 import { buildPreviewStyle, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "./preview-style";
 import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
 import { ZoomControl } from "./zoom-control";
+import { OpenLayersBackend } from "./openlayers-backend";
+import type { OpenLayersBackendLike, OpenLayersCallbacks } from "./openlayers-backend";
 import type {
   MapBounds,
   MapDebugOptions,
@@ -49,6 +51,8 @@ export type MapSearchProvider = (query: string) => Promise<MapSearchResult[]>;
 export interface MapServiceConfig {
   /** 自定义地图工厂（测试或替换地图引擎时使用） */
   createMap?: MapFactory;
+  /** 自定义 OpenLayers 后端工厂（测试或替换 OpenLayers 引擎时使用） */
+  createOpenLayersBackend?: (callbacks: OpenLayersCallbacks) => OpenLayersBackendLike;
   /** 传给 MapLibre Map 的额外初始化选项 */
   mapOptions?: Partial<MapOptions>;
   /** 空样式预览时的背景层颜色 */
@@ -69,6 +73,12 @@ export interface MapServiceConfig {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** 从样式 metadata 读取渲染器类型，默认 mlgljs；仅识别 ol 实验渲染器。 */
+export function rendererFromStyle(style: StyleSpecificationWithId): "mlgljs" | "ol" {
+  const renderer = (style as any)?.metadata?.["maputnik:renderer"];
+  return renderer === "ol" ? "ol" : "mlgljs";
 }
 
 let pmtilesRegistered = false;
@@ -97,6 +107,8 @@ export class MapService extends Service<MapServiceConfig> {
   static inject = ["style"];
 
   private map: MaplibreMap | undefined;
+  private ol: OpenLayersBackendLike | undefined;
+  private activeRenderer: "mlgljs" | "ol" | undefined;
   private container: HTMLElement | undefined;
   private attachToken = 0;
   private state: MapViewState;
@@ -138,7 +150,12 @@ export class MapService extends Service<MapServiceConfig> {
   /* ------------------------------ 状态读取 ------------------------------ */
 
   get attached(): boolean {
-    return this.map !== undefined;
+    return this.map !== undefined || this.ol !== undefined;
+  }
+
+  /** 当前挂载的渲染器类型；未挂载时返回 undefined。 */
+  get renderer(): "mlgljs" | "ol" | undefined {
+    return this.activeRenderer;
   }
 
   get ready(): boolean {
@@ -217,13 +234,33 @@ export class MapService extends Service<MapServiceConfig> {
 
   /** 手动把当前样式重新应用到地图（一般由 style/changed 自动触发）。 */
   refreshStyle(): void {
+    const style = this.getActiveStyle();
+    const targetRenderer = rendererFromStyle(style);
+    if (this.isAttached() && this.container && targetRenderer !== this.activeRenderer) {
+      // 渲染器切换（对应 React App 中 maputnik:renderer 变化时重新挂载地图组件）
+      void this.attach(this.container);
+      return;
+    }
+    if (this.ol) {
+      try {
+        this.ol.setStyle(style);
+        this.clearError();
+      } catch (error) {
+        this.setError(errorMessage(error));
+      }
+      return;
+    }
     if (!this.map) return;
     try {
-      this.map.setStyle(this.getActiveStyle() as any);
+      this.map.setStyle(style as any);
       this.clearError();
     } catch (error) {
       this.setError(errorMessage(error));
     }
+  }
+
+  private isAttached(): boolean {
+    return this.map !== undefined || this.ol !== undefined;
   }
 
   /* ------------------------------ 检查器与调试 ------------------------------ */
@@ -243,7 +280,7 @@ export class MapService extends Service<MapServiceConfig> {
     return this.setInspectMode(!this.inspectModeEnabled);
   }
 
-  /** 合并调试选项（showTileBoundaries / showCollisionBoxes / showOverdrawInspector / maxZoom）。 */
+  /** 合并调试选项（showTileBoundaries / showCollisionBoxes / showOverdrawInspector / maxZoom / debugToolbox）。 */
   setDebugOptions(options: Partial<MapDebugOptions>): this {
     const next: MapDebugOptions = { ...this.debugOptions, ...options };
     if ("maxZoom" in options && options.maxZoom === undefined) delete next.maxZoom;
@@ -254,6 +291,10 @@ export class MapService extends Service<MapServiceConfig> {
   }
 
   private applyDebugOptions(): void {
+    if (this.ol) {
+      this.ol.setDebugToolbox?.(Boolean(this.debugOptions.debugToolbox));
+      return;
+    }
     const map = this.map as any;
     if (!map) return;
     map.showTileBoundaries = Boolean(this.debugOptions.showTileBoundaries);
@@ -282,17 +323,106 @@ export class MapService extends Service<MapServiceConfig> {
    * 新实例会立即销毁，不会泄漏。
    */
   async attach(container: HTMLElement): Promise<void> {
-    if (this.map && this.container === container) return;
+    const style = this.getActiveStyle();
+    const targetRenderer = rendererFromStyle(style);
+    if (this.isAttached() && this.container === container && this.activeRenderer === targetRenderer) return;
     this.detach();
     const token = ++this.attachToken;
     this.container = container;
+    this.activeRenderer = targetRenderer;
 
-    const style = this.getActiveStyle();
     const preview = style as any;
     const center: MapLngLat = Array.isArray(preview.center) && preview.center.length >= 2
       ? [Number(preview.center[0]), Number(preview.center[1])]
       : (this.config.center ?? DEFAULT_MAP_CENTER);
     const zoom = typeof preview.zoom === "number" ? preview.zoom : (this.config.zoom ?? DEFAULT_MAP_ZOOM);
+
+    if (targetRenderer === "ol") {
+      const backendRef: { current: OpenLayersBackendLike | undefined } = { current: undefined };
+      const callbacks: OpenLayersCallbacks = {
+        onReady: () => {
+          if (!backendRef.current || this.ol !== backendRef.current) return;
+          this.state = { ...this.state, ready: true };
+          this.ctx.emit("map/ready", this.getViewState());
+        },
+        onViewChange: snapshot => {
+          if (!backendRef.current || this.ol !== backendRef.current) return;
+          this.state = {
+            ...this.state,
+            zoom: snapshot.zoom,
+            center: [snapshot.center[0], snapshot.center[1]],
+            bearing: snapshot.bearing,
+            pitch: snapshot.pitch ?? 0,
+            bounds: snapshot.bounds
+              ? [[snapshot.bounds[0][0], snapshot.bounds[0][1]], [snapshot.bounds[1][0], snapshot.bounds[1][1]]]
+              : null,
+          };
+          this.ctx.emit("map/view", this.getViewState());
+        },
+        onError: error => {
+          if (!backendRef.current || this.ol !== backendRef.current) return;
+          this.setError(errorMessage(error));
+        },
+        onFeatureEvent: (type, lngLat, point) => {
+          const backend = backendRef.current;
+          if (!backend || this.ol !== backend) return;
+          const payload: MapFeatureEvent = { lngLat, point, features: backend.queryFeatures(point) };
+          if (type === "click") this.ctx.emit("map/click", payload);
+          else if (type === "dblclick") this.ctx.emit("map/dblclick", payload);
+          else this.ctx.emit("map/contextmenu", payload);
+        },
+        onPointerMove: event => {
+          const backend = backendRef.current;
+          if (!backend || this.ol !== backend) return;
+          if (this.config.queryHoverFeatures === false) return;
+          if (!event) {
+            this.ctx.emit("map/hover", null);
+            return;
+          }
+          this.ctx.emit("map/hover", {
+            lngLat: event.lngLat,
+            point: event.point,
+            features: backend.queryFeatures(event.point),
+          } satisfies MapFeatureEvent);
+        },
+      };
+      const backend = this.config.createOpenLayersBackend
+        ? this.config.createOpenLayersBackend(callbacks)
+        : new OpenLayersBackend(callbacks);
+      backendRef.current = backend;
+      this.ol = backend;
+      try {
+        await backend.attach(container, style, {
+          center,
+          zoom,
+          debugToolbox: Boolean(this.debugOptions.debugToolbox),
+        });
+      } catch (error) {
+        if (token === this.attachToken) {
+          if (this.ol === backend) this.ol = undefined;
+          this.container = undefined;
+          this.activeRenderer = undefined;
+          try {
+            backend.detach();
+          } catch {
+            // 忽略失败后清理错误
+          }
+          this.setError(errorMessage(error));
+        }
+        return;
+      }
+      if (token !== this.attachToken || this.ol !== backend) {
+        try {
+          backend.detach();
+        } catch {
+          // 忽略过期后端清理错误
+        }
+        return;
+      }
+      this.applyDebugOptions();
+      return;
+    }
+
     const mapOptions = this.config.mapOptions ?? {};
     const options: MapOptions = {
       ...mapOptions,
@@ -345,12 +475,15 @@ export class MapService extends Service<MapServiceConfig> {
     this.updateView();
   }
 
-  /** 卸载地图并释放 MapLibre 资源；可重复调用。 */
+  /** 卸载地图并释放当前渲染器资源；可重复调用。 */
   detach(): void {
     this.attachToken++;
     const map = this.map;
+    const ol = this.ol;
     this.map = undefined;
+    this.ol = undefined;
     this.container = undefined;
+    this.activeRenderer = undefined;
     this.navControl = undefined;
     this.zoomControl = undefined;
     if (map) {
@@ -360,90 +493,114 @@ export class MapService extends Service<MapServiceConfig> {
         // 忽略卸载阶段的地图内部错误
       }
     }
+    if (ol) {
+      try {
+        ol.detach();
+      } catch {
+        // 忽略卸载阶段 OL 内部错误
+      }
+    }
     this.state = { ...this.state, ready: false, bounds: null, error: "" };
-    if (map) this.ctx.emit("map/view", this.getViewState());
+    if (map || ol) this.ctx.emit("map/view", this.getViewState());
   }
 
   /* ------------------------------ 相机命令 ------------------------------ */
 
   flyTo(options: FlyToOptions): this {
-    this.map?.flyTo(options);
+    if (this.ol) this.ol.flyTo(options);
+    else this.map?.flyTo(options);
     return this;
   }
 
   easeTo(options: EaseToOptions): this {
-    this.map?.easeTo(options);
+    if (this.ol) this.ol.easeTo(options);
+    else this.map?.easeTo(options);
     return this;
   }
 
   jumpTo(options: JumpToOptions): this {
-    this.map?.jumpTo(options);
+    if (this.ol) this.ol.jumpTo(options);
+    else this.map?.jumpTo(options);
     return this;
   }
 
   fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions): this {
-    this.map?.fitBounds(bounds, options);
+    if (this.ol) this.ol.fitBounds(bounds, options);
+    else this.map?.fitBounds(bounds, options);
     return this;
   }
 
   zoomIn(options?: AnimationOptions): this {
-    this.map?.zoomIn(options);
+    if (this.ol) this.ol.zoomIn(options);
+    else this.map?.zoomIn(options);
     return this;
   }
 
   zoomOut(options?: AnimationOptions): this {
-    this.map?.zoomOut(options);
+    if (this.ol) this.ol.zoomOut(options);
+    else this.map?.zoomOut(options);
     return this;
   }
 
   setZoom(zoom: number): this {
-    this.map?.setZoom(zoom);
+    if (this.ol) this.ol.setZoom(zoom);
+    else this.map?.setZoom(zoom);
     return this;
   }
 
   setCenter(center: LngLatLike): this {
-    this.map?.setCenter(center);
+    if (this.ol) this.ol.setCenter(center);
+    else this.map?.setCenter(center);
     return this;
   }
 
   setBearing(bearing: number): this {
-    this.map?.setBearing(bearing);
+    if (this.ol) this.ol.setBearing(bearing);
+    else this.map?.setBearing(bearing);
     return this;
   }
 
   setPitch(pitch: number): this {
-    this.map?.setPitch(pitch);
+    if (this.ol) this.ol.setPitch(pitch);
+    else this.map?.setPitch(pitch);
     return this;
   }
 
   resetNorth(options?: AnimationOptions): this {
-    this.map?.resetNorth(options);
+    if (this.ol) this.ol.resetNorth(options);
+    else this.map?.resetNorth(options);
     return this;
   }
 
   /** 停止当前正在执行的相机动画。 */
   stopAnimation(): this {
-    this.map?.stop();
+    if (this.ol) this.ol.stop();
+    else this.map?.stop();
     return this;
   }
 
   resize(): this {
-    this.map?.resize();
+    if (this.ol) this.ol.resize();
+    else this.map?.resize();
     return this;
   }
 
   addControl(control: IControl, position?: ControlPosition): this {
-    this.map?.addControl(control, position);
+    if (!this.ol) this.map?.addControl(control, position);
     return this;
   }
 
   removeControl(control: IControl): this {
-    this.map?.removeControl(control);
+    if (!this.ol) this.map?.removeControl(control);
     return this;
   }
 
   /** 添加自定义缩放文本控件（对应 React ZoomControl）；未挂载时安全 no-op。 */
   addZoomControl(position: ControlPosition = "top-right", label = "Zoom:"): this {
+    if (this.ol) {
+      this.ol.addZoomControl?.(position, label);
+      return this;
+    }
     if (!this.map || typeof (this.map as any).addControl !== "function") return this;
     if (this.zoomControl) this.map.removeControl(this.zoomControl);
     const control = new ZoomControl(label);
@@ -453,6 +610,10 @@ export class MapService extends Service<MapServiceConfig> {
   }
 
   removeZoomControl(): this {
+    if (this.ol) {
+      this.ol.removeZoomControl?.();
+      return this;
+    }
     if (this.map && this.zoomControl) this.map.removeControl(this.zoomControl);
     this.zoomControl = undefined;
     return this;
@@ -460,6 +621,10 @@ export class MapService extends Service<MapServiceConfig> {
 
   /** 添加 MapLibre 导航控件（缩放文本 + 指北针，默认右上角）；未挂载时安全 no-op。 */
   addNavigationControl(position: ControlPosition = "top-right", options?: NavigationControlOptions): this {
+    if (this.ol) {
+      this.ol.addNavigationControl?.(position, options);
+      return this;
+    }
     if (!this.map || typeof (this.map as any).addControl !== "function") return this;
     if (this.navControl) this.map.removeControl(this.navControl);
     this.addZoomControl(position);
@@ -470,6 +635,10 @@ export class MapService extends Service<MapServiceConfig> {
   }
 
   removeNavigationControl(): this {
+    if (this.ol) {
+      this.ol.removeNavigationControl?.();
+      return this;
+    }
     if (this.map && this.navControl) this.map.removeControl(this.navControl);
     this.navControl = undefined;
     this.removeZoomControl();
@@ -519,6 +688,11 @@ export class MapService extends Service<MapServiceConfig> {
     geometryOrOptions?: MapQueryGeometry | QueryRenderedFeaturesOptions,
     options?: QueryRenderedFeaturesOptions,
   ): MapFeatureInfo[] {
+    if (this.ol) {
+      if (geometryOrOptions === undefined || this.isQueryOptions(geometryOrOptions)) return [];
+      const layers = options?.layers != null ? Array.from(options.layers as Iterable<string>) : undefined;
+      return this.ol.queryFeatures(geometryOrOptions, layers ? { layers } : undefined);
+    }
     if (!this.map) return [];
     try {
       let features: MapGeoJSONFeature[];
@@ -538,6 +712,7 @@ export class MapService extends Service<MapServiceConfig> {
 
   /** 经纬度 → 屏幕像素坐标；地图未挂载时返回 null。 */
   project(lngLat: LngLatLike): MapPoint | null {
+    if (this.ol) return this.ol.project(lngLat);
     if (!this.map) return null;
     const point = this.map.project(lngLat);
     return { x: point.x, y: point.y };
@@ -545,6 +720,7 @@ export class MapService extends Service<MapServiceConfig> {
 
   /** 屏幕像素坐标 → 经纬度；地图未挂载时返回 null。 */
   unproject(point: MapQueryPoint): MapLngLat | null {
+    if (this.ol) return this.ol.unproject(point);
     if (!this.map) return null;
     const position = Array.isArray(point) ? point : [point.x, point.y];
     const lngLat = this.map.unproject(position as PointLike);
