@@ -2,6 +2,7 @@ import { Buffer } from "buffer";
 import { createApp } from "vue";
 import { Context } from "cordis";
 import { SpecService, StyleService, sourceCatalogPlugin } from "@maputnik/cordis";
+import { MapService } from "@maputnik/map";
 import { LocalStorageStyleStore } from "@maputnik/core";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -33,6 +34,7 @@ async function bootstrap() {
   ctx.plugin(SpecService);
   ctx.plugin(StyleService, { initialStyle, store });
   ctx.plugin(sourceCatalogPlugin);
+  ctx.plugin(MapService);
   ctx.plugin(UiService);
   ctx.plugin(layerListPlugin);
   ctx.plugin(layerEditorPlugin);

@@ -84,6 +84,7 @@ Next to the React editor, the repository contains an experimental Vue 3 rewrite 
 
 - `packages/core` (`@maputnik/core`): framework-agnostic logic extracted from the React editor (style/layer/filter/field-function operations, validation, expression linting, revisions, sources, store).
 - `packages/cordis` (`@maputnik/cordis`): Cordis services (`ctx.style` / `ctx.spec`) and `sourceCatalogPlugin`.
+- `packages/map` (`@maputnik/map`): Cordis map service (`ctx.map`) wrapping the MapLibre lifecycle, preview style sync, camera/control commands, feature queries and `map/*` interaction events, so panels and plugins never touch the map instance directly.
 - `packages/vue-ui` (`@maputnik/vue-ui`): Vue 3 components (expression editor, property groups, function panels, filter editor, layer list/editor), the `ctx.ui` extension registry and Cordis panel plugins.
 - `apps/vue` (`@maputnik/vue-app`): runnable editor with MapLibre preview, toolbar, demo style and example plugins.
 

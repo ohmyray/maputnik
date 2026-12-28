@@ -1,0 +1,525 @@
+import { describe, expect, it, vi } from "vitest";
+import { Context } from "cordis";
+import type { MapOptions, MapGeoJSONFeature } from "maplibre-gl";
+import { SpecService, StyleService } from "@maputnik/cordis";
+import type { StyleSpecificationWithId } from "@maputnik/core";
+import { ensureStyleValidity } from "@maputnik/core";
+import { MapService, PREVIEW_BACKGROUND_LAYER_ID } from "./index";
+import type { MapServiceConfig, MapViewState } from "./index";
+
+function makeStyle(layers: any[] = [], extra: Record<string, any> = {}): StyleSpecificationWithId {
+  return ensureStyleValidity({
+    version: 8,
+    id: "map-test-style",
+    sources: {},
+    layers,
+    center: [113.3, 23.127],
+    zoom: 12,
+    ...extra,
+  } as any);
+}
+
+const demoStyle = () => makeStyle([
+  { id: "bg", type: "background", paint: { "background-color": "#f0f0f0" } },
+  { id: "water", type: "fill", source: "places", "source-layer": "water", paint: { "fill-color": "#00f" } },
+], {
+  sources: {
+    places: {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    },
+  },
+});
+
+class FakeMap {
+  readonly options: MapOptions;
+  readonly listeners = new Map<string, Array<(event: any) => void>>();
+  readonly styleCalls: any[] = [];
+  readonly cameraCalls: Array<[string, any]> = [];
+  readonly controls: Array<[string, any, any]> = [];
+  readonly queryCalls: Array<[any, any]> = [];
+  removed = 0;
+  styleError: Error | null = null;
+  queryError: Error | null = null;
+  features: MapGeoJSONFeature[] = [];
+  zoom: number;
+  center: { lng: number; lat: number };
+  bearing = 0;
+  pitch = 0;
+  bounds: [[number, number], [number, number]] = [[113.2, 23.1], [113.4, 23.2]];
+  projectResult = { x: 111, y: 222 };
+  unprojectResult = { lng: 113.5, lat: 23.2 };
+
+  constructor(options: MapOptions) {
+    this.options = options;
+    this.zoom = typeof options.zoom === "number" ? options.zoom : 12;
+    const center = options.center as any;
+    this.center = Array.isArray(center)
+      ? { lng: center[0], lat: center[1] }
+      : { lng: 0, lat: 0 };
+  }
+
+  on(type: string, listener: (event: any) => void): this {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+    return this;
+  }
+
+  emit(type: string, event: any = {}): void {
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+  }
+
+  remove(): void {
+    this.removed++;
+  }
+
+  setStyle(style: any): void {
+    if (this.styleError) throw this.styleError;
+    this.styleCalls.push(style);
+  }
+
+  getCenter() {
+    return { ...this.center };
+  }
+
+  getZoom() {
+    return this.zoom;
+  }
+
+  getBearing() {
+    return this.bearing;
+  }
+
+  getPitch() {
+    return this.pitch;
+  }
+
+  getBounds() {
+    return { toArray: () => this.bounds };
+  }
+
+  flyTo(options: any) {
+    this.cameraCalls.push(["flyTo", options]);
+  }
+
+  easeTo(options: any) {
+    this.cameraCalls.push(["easeTo", options]);
+  }
+
+  jumpTo(options: any) {
+    this.cameraCalls.push(["jumpTo", options]);
+  }
+
+  fitBounds(bounds: any, options?: any) {
+    this.cameraCalls.push(["fitBounds", [bounds, options]]);
+  }
+
+  zoomIn(options?: any) {
+    this.cameraCalls.push(["zoomIn", options]);
+  }
+
+  zoomOut(options?: any) {
+    this.cameraCalls.push(["zoomOut", options]);
+  }
+
+  setZoom(zoom: number) {
+    this.cameraCalls.push(["setZoom", zoom]);
+  }
+
+  setCenter(center: any) {
+    this.cameraCalls.push(["setCenter", center]);
+  }
+
+  setBearing(bearing: number) {
+    this.cameraCalls.push(["setBearing", bearing]);
+  }
+
+  setPitch(pitch: number) {
+    this.cameraCalls.push(["setPitch", pitch]);
+  }
+
+  resetNorth(options?: any) {
+    this.cameraCalls.push(["resetNorth", options]);
+  }
+
+  stop() {
+    this.cameraCalls.push(["stop", undefined]);
+  }
+
+  resize() {
+    this.cameraCalls.push(["resize", undefined]);
+  }
+
+  addControl(control: any, position?: any) {
+    this.controls.push(["add", control, position]);
+  }
+
+  removeControl(control: any) {
+    this.controls.push(["remove", control, undefined]);
+  }
+
+  queryRenderedFeatures(geometryOrOptions?: any, options?: any) {
+    this.queryCalls.push([geometryOrOptions, options]);
+    if (this.queryError) throw this.queryError;
+    return this.features;
+  }
+
+  project(_lngLat: any) {
+    return { ...this.projectResult };
+  }
+
+  unproject(_point: any) {
+    return { ...this.unprojectResult };
+  }
+}
+
+interface CtxOptions {
+  initialStyle?: StyleSpecificationWithId;
+  config?: Omit<MapServiceConfig, "createMap">;
+  createMap?: (options: MapOptions) => any;
+}
+
+function makeCtx(options: CtxOptions = {}) {
+  const ctx = new Context();
+  ctx.plugin(SpecService);
+  ctx.plugin(StyleService, { initialStyle: options.initialStyle ?? demoStyle() });
+  const maps: FakeMap[] = [];
+  const receivedOptions: MapOptions[] = [];
+  ctx.plugin(MapService, {
+    ...options.config,
+    createMap: (mapOptions: MapOptions) => {
+      receivedOptions.push(mapOptions);
+      if (options.createMap) return options.createMap(mapOptions);
+      const map = new FakeMap(mapOptions);
+      maps.push(map);
+      return map as any;
+    },
+  });
+  return { ctx, maps, receivedOptions };
+}
+
+const container = () => ({}) as unknown as HTMLElement;
+
+describe("MapService（ctx.map）", () => {
+  it("attach 基于当前样式初始化地图，updateView/ready 派发视图状态", async () => {
+    const { ctx, maps, receivedOptions } = makeCtx();
+    const ready = vi.fn();
+    const views: MapViewState[] = [];
+    ctx.on("map/ready", ready);
+    ctx.on("map/view", state => views.push(state));
+
+    // 挂载前修改样式，挂载时应读取最新样式
+    ctx.style.changeLayerProperty(0, "paint", "background-color", "#123456");
+    expect(ctx.map.attached).toBe(false);
+    expect(ctx.map.ready).toBe(false);
+
+    await ctx.map.attach(container());
+    expect(maps).toHaveLength(1);
+    const map = maps[0];
+    expect(ctx.map.attached).toBe(true);
+    expect(receivedOptions[0].container).toBeDefined();
+    expect(receivedOptions[0].attributionControl).toEqual({ compact: true });
+    expect(receivedOptions[0].center).toEqual([113.3, 23.127]);
+    expect(receivedOptions[0].zoom).toBe(12);
+    expect((receivedOptions[0].style as any).layers[0].paint["background-color"]).toBe("#123456");
+
+    expect(ctx.map.zoom).toBe(12);
+    expect(ctx.map.center).toEqual([113.3, 23.127]);
+    expect(ctx.map.bearing).toBe(0);
+    expect(ctx.map.pitch).toBe(0);
+    expect(ctx.map.bounds).toEqual([[113.2, 23.1], [113.4, 23.2]]);
+    expect(views.at(-1)?.zoom).toBe(12);
+
+    map.emit("load", {});
+    expect(ctx.map.ready).toBe(true);
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(ready.mock.calls[0][0].ready).toBe(true);
+
+    map.zoom = 14.5;
+    map.center = { lng: 114, lat: 24 };
+    map.emit("zoom", {});
+    expect(ctx.map.zoom).toBe(14.5);
+    expect(ctx.map.center).toEqual([114, 24]);
+    expect(views.at(-1)?.zoom).toBe(14.5);
+  });
+
+  it("空样式补预览背景层且不污染 StyleService；样式变化自动 setStyle 并使用 dirtyStyle", async () => {
+    const { ctx, maps, receivedOptions } = makeCtx({ initialStyle: makeStyle([]) });
+    await ctx.map.attach(container());
+    const map = maps[0];
+    const initialStyle = receivedOptions[0].style as any;
+    expect(initialStyle.layers).toHaveLength(1);
+    expect(initialStyle.layers[0]).toMatchObject({
+      id: PREVIEW_BACKGROUND_LAYER_ID,
+      type: "background",
+      paint: { "background-color": "#eef2f6" },
+    });
+    expect(ctx.style.style.layers).toHaveLength(0);
+
+    // 合法修改：自动 setStyle
+    ctx.style.updateStyle(demoStyle());
+    expect(map.styleCalls).toHaveLength(1);
+    expect((map.styleCalls[0] as any).layers).toHaveLength(2);
+
+    // 非法属性：预览样式改用 dirtyStyle（剔除非法属性），原样式保留非法值
+    ctx.style.changeLayerProperty(1, "paint", "fill-color", 123);
+    expect(ctx.style.dirtyStyle).toBeTruthy();
+    const applied = map.styleCalls.at(-1) as any;
+    expect(applied.layers[1].paint).not.toHaveProperty("fill-color");
+    expect((ctx.style.style.layers[1] as any).paint["fill-color"]).toBe(123);
+  });
+
+  it("refreshStyle 抛错时记录错误并派发 map/error + map/view，成功或 clearError 后清空", async () => {
+    const { ctx, maps } = makeCtx();
+    await ctx.map.attach(container());
+    const map = maps[0];
+    const errors = vi.fn();
+    const views: MapViewState[] = [];
+    ctx.on("map/error", errors);
+    ctx.on("map/view", state => views.push(state));
+
+    map.styleError = new Error("boom");
+    ctx.style.changeLayerProperty(0, "paint", "background-color", "#222222");
+    expect(ctx.map.error).toBe("boom");
+    expect(errors).toHaveBeenLastCalledWith("boom");
+    expect(views.at(-1)?.error).toBe("boom");
+
+    map.styleError = null;
+    ctx.style.changeLayerProperty(0, "paint", "background-color", "#333333");
+    expect(ctx.map.error).toBe("");
+    expect(views.at(-1)?.error).toBe("");
+
+    map.emit("error", { error: { message: "tile failed" } });
+    expect(ctx.map.error).toBe("tile failed");
+    expect(errors).toHaveBeenLastCalledWith("tile failed");
+
+    ctx.map.clearError();
+    expect(ctx.map.error).toBe("");
+    expect(views.at(-1)?.error).toBe("");
+    // 没有错误时 clearError 不派发多余事件
+    const count = views.length;
+    ctx.map.clearError();
+    expect(views).toHaveLength(count);
+  });
+
+  it("相机、控件等交互命令全部委托到底层地图；未挂载时安全 no-op", async () => {
+    const { ctx, maps } = makeCtx();
+    const control = { onAdd: () => ({}) as HTMLElement, onRemove: () => {} };
+    // 未挂载时安全 no-op，不抛错
+    expect(() => ctx.map.flyTo({ center: [1, 2] })).not.toThrow();
+    expect(() => ctx.map.zoomIn()).not.toThrow();
+    expect(() => ctx.map.addControl(control)).not.toThrow();
+    expect(() => ctx.map.resize()).not.toThrow();
+
+    await ctx.map.attach(container());
+    const map = maps[0];
+    ctx.map.flyTo({ center: [1, 2], zoom: 10 });
+    ctx.map.easeTo({ center: [3, 4] });
+    ctx.map.jumpTo({ zoom: 8 });
+    ctx.map.fitBounds([[0, 0], [1, 1]], { padding: 10 });
+    ctx.map.zoomIn({ duration: 100 });
+    ctx.map.zoomOut({ duration: 200 });
+    ctx.map.setZoom(7);
+    ctx.map.setCenter([5, 6]);
+    ctx.map.setBearing(30);
+    ctx.map.setPitch(40);
+    ctx.map.resetNorth({ duration: 300 });
+    ctx.map.stopAnimation();
+    ctx.map.resize();
+    ctx.map.addControl(control, "top-right");
+    ctx.map.removeControl(control);
+
+    expect(map.cameraCalls).toEqual([
+      ["flyTo", { center: [1, 2], zoom: 10 }],
+      ["easeTo", { center: [3, 4] }],
+      ["jumpTo", { zoom: 8 }],
+      ["fitBounds", [[[0, 0], [1, 1]], { padding: 10 }]],
+      ["zoomIn", { duration: 100 }],
+      ["zoomOut", { duration: 200 }],
+      ["setZoom", 7],
+      ["setCenter", [5, 6]],
+      ["setBearing", 30],
+      ["setPitch", 40],
+      ["resetNorth", { duration: 300 }],
+      ["stop", undefined],
+      ["resize", undefined],
+    ]);
+    expect(map.controls).toEqual([
+      ["add", control, "top-right"],
+      ["remove", control, undefined],
+    ]);
+  });
+
+  it("click / dblclick / contextmenu / hover 事件归一化要素并派发", async () => {
+    const { ctx, maps } = makeCtx();
+    await ctx.map.attach(container());
+    const map = maps[0];
+    map.features = [
+      {
+        id: "feature-1",
+        source: "places",
+        sourceLayer: "pois",
+        layer: { id: "pois", source: "places", "source-layer": "pois" },
+        properties: { kind: "park", name: "越秀公园" },
+        geometry: { type: "Point", coordinates: [113.26, 23.14] },
+      } as any,
+    ];
+    const click = vi.fn();
+    const dblclick = vi.fn();
+    const contextmenu = vi.fn();
+    const hover = vi.fn();
+    ctx.on("map/click", click);
+    ctx.on("map/dblclick", dblclick);
+    ctx.on("map/contextmenu", contextmenu);
+    ctx.on("map/hover", hover);
+
+    map.emit("click", { point: { x: 10, y: 20 }, lngLat: { lng: 113.3, lat: 23.127 } });
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(click.mock.calls[0][0]).toEqual({
+      lngLat: [113.3, 23.127],
+      point: { x: 10, y: 20 },
+      features: [
+        {
+          id: "feature-1",
+          layerId: "pois",
+          source: "places",
+          sourceLayer: "pois",
+          properties: { kind: "park", name: "越秀公园" },
+          geometry: { type: "Point", coordinates: [113.26, 23.14] },
+        },
+      ],
+    });
+    expect(map.queryCalls.at(-1)).toEqual([[10, 20], undefined]);
+
+    map.emit("dblclick", { point: { x: 1, y: 2 }, lngLat: { lng: 1, lat: 2 } });
+    expect(dblclick).toHaveBeenCalledTimes(1);
+    expect(dblclick.mock.calls[0][0].point).toEqual({ x: 1, y: 2 });
+
+    map.emit("contextmenu", { point: { x: 3, y: 4 }, lngLat: { lng: 3, lat: 4 } });
+    expect(contextmenu).toHaveBeenCalledTimes(1);
+    expect(contextmenu.mock.calls[0][0].lngLat).toEqual([3, 4]);
+
+    map.emit("mousemove", { point: { x: 5, y: 6 }, lngLat: { lng: 5, lat: 6 } });
+    expect(hover).toHaveBeenLastCalledWith({
+      lngLat: [5, 6],
+      point: { x: 5, y: 6 },
+      features: click.mock.calls[0][0].features,
+    });
+    map.emit("mouseout", {});
+    expect(hover).toHaveBeenLastCalledWith(null);
+  });
+
+  it("queryFeatures / project / unproject 委托地图并在未挂载或查询异常时安全返回", async () => {
+    const { ctx, maps } = makeCtx();
+    expect(ctx.map.queryFeatures()).toEqual([]);
+    expect(ctx.map.project([1, 2])).toBeNull();
+    expect(ctx.map.unproject({ x: 1, y: 2 })).toBeNull();
+
+    await ctx.map.attach(container());
+    const map = maps[0];
+    map.features = [
+      {
+        id: 7,
+        source: "places",
+        sourceLayer: "water",
+        layer: { id: "water", source: "places", "source-layer": "water" },
+        properties: { name: "珠江" },
+        geometry: null,
+      } as any,
+    ];
+
+    const features = ctx.map.queryFeatures({ x: 9, y: 8 }, { layers: ["water"] });
+    expect(map.queryCalls.at(-1)).toEqual([[9, 8], { layers: ["water"] }]);
+    expect(features).toEqual([
+      {
+        id: 7,
+        layerId: "water",
+        source: "places",
+        sourceLayer: "water",
+        properties: { name: "珠江" },
+        geometry: null,
+      },
+    ]);
+
+    expect(ctx.map.queryFeatures({ layers: ["water"] })).toHaveLength(1);
+    map.queryCalls.length = 0;
+    expect(ctx.map.queryFeatures([10, 20])).toHaveLength(1);
+    expect(map.queryCalls.at(-1)).toEqual([[10, 20], undefined]);
+    map.queryError = new Error("not ready");
+    expect(ctx.map.queryFeatures({ x: 1, y: 1 })).toEqual([]);
+
+    expect(ctx.map.project([113.3, 23.127])).toEqual({ x: 111, y: 222 });
+    expect(ctx.map.unproject({ x: 10, y: 20 })).toEqual([113.5, 23.2]);
+  });
+
+  it("重复 attach 同一容器幂等；切换容器会卸载旧地图；资源移除后状态重置", async () => {
+    const { ctx, maps } = makeCtx();
+    const containerA = container();
+    const containerB = container();
+
+    await ctx.map.attach(containerA);
+    await ctx.map.attach(containerA);
+    expect(maps).toHaveLength(1);
+
+    await ctx.map.attach(containerB);
+    expect(maps).toHaveLength(2);
+    expect(maps[0].removed).toBe(1);
+    expect(maps[1].removed).toBe(0);
+    expect(ctx.map.attached).toBe(true);
+
+    ctx.map.detach();
+    expect(maps[1].removed).toBe(1);
+    expect(ctx.map.attached).toBe(false);
+    expect(ctx.map.ready).toBe(false);
+    expect(ctx.map.bounds).toBeNull();
+    expect(ctx.map.error).toBe("");
+    // 重复 detach 不报错
+    expect(() => ctx.map.detach()).not.toThrow();
+  });
+
+  it("异步创建地图期间 detach 会销毁迟到的实例；地图创建失败记录错误", async () => {
+    let resolveMap!: (value: any) => void;
+    const pending = new Promise<any>((resolve) => {
+      resolveMap = resolve;
+    });
+    const ctx = new Context();
+    ctx.plugin(SpecService);
+    ctx.plugin(StyleService, { initialStyle: demoStyle() });
+    ctx.plugin(MapService, { createMap: () => pending });
+
+    const attachPromise = ctx.map.attach(container());
+    ctx.map.detach();
+    const lateMap = new FakeMap({ container: container() } as MapOptions);
+    resolveMap(lateMap);
+    await attachPromise;
+    expect(lateMap.removed).toBe(1);
+    expect(ctx.map.attached).toBe(false);
+
+    const ctx2 = new Context();
+    ctx2.plugin(SpecService);
+    ctx2.plugin(StyleService, { initialStyle: demoStyle() });
+    ctx2.plugin(MapService, {
+      createMap: () => {
+        throw new Error("init failed");
+      },
+    });
+    const errors = vi.fn();
+    ctx2.on("map/error", errors);
+    await ctx2.map.attach(container());
+    expect(ctx2.map.attached).toBe(false);
+    expect(ctx2.map.error).toBe("init failed");
+    expect(errors).toHaveBeenCalledWith("init failed");
+  });
+
+  it("queryHoverFeatures=false 时不派发 hover 事件", async () => {
+    const { ctx, maps } = makeCtx({ config: { queryHoverFeatures: false } });
+    await ctx.map.attach(container());
+    const map = maps[0];
+    const hover = vi.fn();
+    ctx.on("map/hover", hover);
+    map.emit("mousemove", { point: { x: 1, y: 2 }, lngLat: { lng: 1, lat: 2 } });
+    map.emit("mouseout", {});
+    expect(hover).not.toHaveBeenCalled();
+  });
+});

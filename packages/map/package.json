@@ -1,0 +1,28 @@
+{
+  "name": "@maputnik/map",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Maputnik Vue workspace 的 Cordis 地图服务层：将 MapLibre 生命周期、样式同步、相机命令、要素查询与交互事件封装为 ctx.map",
+  "type": "module",
+  "main": "./src/index.ts",
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cordisjs/core": "^3.18.1",
+    "@maputnik/cordis": "*",
+    "@maputnik/core": "*",
+    "cordis": "^3.18.1",
+    "maplibre-gl": "^6.23.1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
