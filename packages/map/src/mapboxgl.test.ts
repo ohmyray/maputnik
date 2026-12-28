@@ -48,6 +48,9 @@ class FakeMapboxMap {
   readonly controls: any[][] = [];
   readonly cameraCalls: Array<[string, any]> = [];
   readonly queryCalls: Array<[any, any]> = [];
+  readonly sourceQueryCalls: Array<[string, any]> = [];
+  style: any = { sourceCaches: {} };
+  sourceFeatures = new Map<string, any[]>();
   removed = 0;
   styleError: Error | null = null;
   queryError: Error | null = null;
@@ -181,6 +184,13 @@ class FakeMapboxMap {
     this.queryCalls.push([geometryOrOptions, options]);
     if (this.queryError) throw this.queryError;
     return this.features;
+  }
+
+  querySourceFeatures(sourceId: string, params?: any) {
+    this.sourceQueryCalls.push([sourceId, params]);
+    if (this.queryError) throw this.queryError;
+    const key = `${sourceId}:${params?.sourceLayer ?? ""}`;
+    return this.sourceFeatures.get(key) ?? this.sourceFeatures.get(sourceId) ?? [];
   }
 
   project() {
@@ -512,6 +522,46 @@ describe("MapService Mapbox GL 后端", () => {
     ctx.map.addZoomControl("top-left", "Zoom:");
     expect(map.controls.at(-1)?.[2]).toBe("top-left");
     expect(ctx.map.attached).toBe(true);
+  });
+
+  it("Mapbox sourceCaches 同样参与运行时矢量图层/字段探测", async () => {
+    const vectorStyle = ensureStyleValidity({
+      version: 8,
+      id: "mapbox-watcher-style",
+      metadata: {
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:mapbox_access_token": "pk.test",
+      },
+      sources: { places: { type: "vector", url: "https://example.com/tiles.json" } },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#fff" } },
+        { id: "water", type: "fill", source: "places", "source-layer": "water", paint: { "fill-color": "#00f" } },
+      ],
+    } as any);
+    const { ctx, maps } = setup({
+      initialStyle: vectorStyle,
+      config: { sourceAnalysisThrottleMs: 0 },
+    });
+    const analyses: any[] = [];
+    ctx.on("map/vectorlayers", analysis => analyses.push(analysis));
+    await ctx.map.attach(document.createElement("div"));
+    const map = maps[0];
+    map.style = { sourceCaches: { places: { _source: { vectorLayerIds: ["water", "road"] } } } };
+    map.sourceFeatures.set("places:water", [{ properties: { class: "lake", name: "湖" } }]);
+    map.sourceFeatures.set("places:road", [{ properties: { kind: "primary" } }]);
+
+    map.emit("data", { dataType: "source", tile: {} });
+    expect(analyses).toHaveLength(1);
+    expect(analyses[0]).toEqual({
+      sources: { places: ["water", "road"] },
+      fields: {
+        places: {
+          water: ["class", "name"],
+          road: ["kind"],
+        },
+      },
+    });
+    expect(ctx.map.querySourceFeatures("places", { sourceLayer: "water" })).toHaveLength(1);
   });
 
   it("metadata 切换渲染器时在 Mapbox / MapLibre 之间重新挂载并释放旧实例", async () => {

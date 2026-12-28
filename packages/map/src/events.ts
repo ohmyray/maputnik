@@ -1,4 +1,4 @@
-import type { MapFeatureEvent, MapModeEvent, MapViewState } from "./types";
+import type { MapFeatureEvent, MapModeEvent, MapSourceAnalysis, MapViewState } from "./types";
 import type { MapService } from "./map-service";
 
 /**
@@ -32,6 +32,8 @@ declare module "@cordisjs/core" {
     "map/mode"(event: MapModeEvent): void;
     /** 调试选项或最大缩放变化 */
     "map/debug"(): void;
+    /** 从已加载矢量瓦片中探测到的 vector layers / 属性字段更新（对应 React 版 LayerWatcher） */
+    "map/vectorlayers"(analysis: MapSourceAnalysis): void;
   }
 }
 

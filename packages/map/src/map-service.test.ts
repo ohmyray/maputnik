@@ -4,7 +4,7 @@ import type { MapOptions, MapGeoJSONFeature } from "maplibre-gl";
 import { SpecService, StyleService } from "@maputnik/cordis";
 import type { StyleSpecificationWithId } from "@maputnik/core";
 import { ensureStyleValidity } from "@maputnik/core";
-import { MapService, PREVIEW_BACKGROUND_LAYER_ID } from "./index";
+import { MapService, PREVIEW_BACKGROUND_LAYER_ID, layerWatcherPlugin } from "./index";
 import type { MapServiceConfig, MapViewState } from "./index";
 
 function makeStyle(layers: any[] = [], extra: Record<string, any> = {}): StyleSpecificationWithId {
@@ -38,6 +38,9 @@ class FakeMap {
   readonly cameraCalls: Array<[string, any]> = [];
   readonly controls: Array<[string, any, any]> = [];
   readonly queryCalls: Array<[any, any]> = [];
+  readonly sourceQueryCalls: Array<[string, any]> = [];
+  style: any = { tileManagers: {} };
+  sourceFeatures = new Map<string, any[]>();
   removed = 0;
   styleError: Error | null = null;
   queryError: Error | null = null;
@@ -163,6 +166,13 @@ class FakeMap {
     this.queryCalls.push([geometryOrOptions, options]);
     if (this.queryError) throw this.queryError;
     return this.features;
+  }
+
+  querySourceFeatures(sourceId: string, params?: any) {
+    this.sourceQueryCalls.push([sourceId, params]);
+    if (this.queryError) throw this.queryError;
+    const key = `${sourceId}:${params?.sourceLayer ?? ""}`;
+    return this.sourceFeatures.get(key) ?? this.sourceFeatures.get(sourceId) ?? [];
   }
 
   project(_lngLat: any) {
@@ -455,6 +465,135 @@ describe("MapService（ctx.map）", () => {
 
     expect(ctx.map.project([113.3, 23.127])).toEqual({ x: 111, y: 222 });
     expect(ctx.map.unproject({ x: 10, y: 20 })).toEqual([113.5, 23.2]);
+
+    map.queryError = null;
+    map.sourceFeatures.set("places:water", [
+      { source: "places", sourceLayer: "water", properties: { name: "珠江" } },
+    ]);
+    expect(ctx.map.querySourceFeatures("places", { sourceLayer: "water" })).toEqual([
+      {
+        id: undefined,
+        layerId: "",
+        layerType: undefined,
+        source: "places",
+        sourceLayer: "water",
+        properties: { name: "珠江" },
+        geometry: null,
+      },
+    ]);
+    expect(map.sourceQueryCalls.at(-1)).toEqual(["places", { sourceLayer: "water" }]);
+    map.queryError = new Error("source not ready");
+    expect(ctx.map.querySourceFeatures("places", { sourceLayer: "water" })).toEqual([]);
+  });
+
+  it("data 事件探测 vector layers / 字段，经 layerWatcherPlugin 合并到 sourceCatalog，源变化或 detach 清空", async () => {
+    const vectorStyle = makeStyle([
+      { id: "bg", type: "background", paint: { "background-color": "#f0f0f0" } },
+      { id: "water", type: "fill", source: "places", "source-layer": "water", paint: { "fill-color": "#00f" } },
+    ], {
+      sources: {
+        places: { type: "vector", url: "https://example.com/tiles.json" },
+      },
+    });
+    const { ctx, maps } = makeCtx({
+      initialStyle: vectorStyle,
+      config: { sourceAnalysisThrottleMs: 0 },
+    });
+    ctx.plugin(layerWatcherPlugin);
+    const analyses: any[] = [];
+    ctx.on("map/vectorlayers", analysis => analyses.push(analysis));
+    const sourcesChanged = vi.fn();
+    ctx.on("style/sources", sourcesChanged);
+
+    await ctx.map.attach(container());
+    const map = maps[0];
+    map.style = { tileManagers: { places: { _source: { vectorLayerIds: ["water", "road"] } } } };
+    map.sourceFeatures.set("places:water", [
+      { properties: { class: "river", name: "珠江" } },
+      { properties: { class: "lake", depth: 2 } },
+    ]);
+    map.sourceFeatures.set("places:road", [
+      { properties: { kind: "primary" } },
+    ]);
+
+    // 非 source tile 的 data 事件不触发探测
+    map.emit("data", { dataType: "source" });
+    expect(analyses).toHaveLength(0);
+
+    map.emit("data", { dataType: "source", tile: {} });
+    expect(analyses).toHaveLength(1);
+    expect(analyses[0]).toEqual({
+      sources: { places: ["water", "road"] },
+      fields: {
+        places: {
+          water: ["class", "name", "depth"],
+          road: ["kind"],
+        },
+      },
+    });
+    expect(ctx.style.sourceCatalog.places.layers).toEqual(["water", "road"]);
+    expect(ctx.style.sourceCatalog.places.fields).toEqual({
+      water: ["class", "name", "depth"],
+      road: ["kind"],
+    });
+    expect(ctx.style.getFilterProperties(1)).toEqual(["class", "name", "depth"]);
+    expect(ctx.map.getSourceAnalysis()).toEqual(analyses[0]);
+
+    // 重复事件且结果未变化时不重复派发
+    map.emit("data", { dataType: "source", tile: {} });
+    expect(analyses).toHaveLength(1);
+
+    // 无关图层编辑不清空运行时目录
+    ctx.style.changeLayerProperty(1, "paint", "fill-color", "#123456");
+    expect(ctx.style.sourceCatalog.places.fields?.water).toEqual(["class", "name", "depth"]);
+
+    // 修改 source 定义时清空动态探测结果，等待新瓦片加载后重新探测
+    ctx.style.changeSource("places", { type: "vector", url: "https://example.com/other.json" } as any);
+    expect(ctx.style.sourceCatalog.places.layers).toEqual([]);
+    expect(ctx.style.sourceCatalog.places.fields).toEqual({});
+    expect(ctx.map.getSourceAnalysis()).toEqual({ sources: {}, fields: {} });
+
+    // detach 时也会清理
+    map.emit("data", { dataType: "source", tile: {} });
+    expect(ctx.style.sourceCatalog.places.layers).toEqual(["water", "road"]);
+    ctx.map.detach();
+    expect(ctx.style.sourceCatalog.places.layers).toEqual([]);
+    expect(ctx.style.sourceCatalog.places.fields).toEqual({});
+    expect(sourcesChanged).toHaveBeenCalled();
+  });
+
+  it("运行时探测节流：间隔内的事件合并到尾部执行", async () => {
+    vi.useFakeTimers();
+    try {
+      const vectorStyle = makeStyle([
+        { id: "water", type: "fill", source: "places", "source-layer": "water", paint: { "fill-color": "#00f" } },
+      ], {
+        sources: { places: { type: "vector", url: "https://example.com/tiles.json" } },
+      });
+      const { ctx, maps } = makeCtx({
+        initialStyle: vectorStyle,
+        config: { sourceAnalysisThrottleMs: 5000 },
+      });
+      await ctx.map.attach(container());
+      const map = maps[0];
+      map.style = { tileManagers: { places: { _source: { vectorLayerIds: ["water"] } } } };
+      map.sourceFeatures.set("places:water", [{ properties: { class: "river" } }]);
+
+      map.emit("data", { dataType: "source", tile: {} });
+      expect(ctx.map.getSourceAnalysis().fields.places.water).toEqual(["class"]);
+
+      map.sourceFeatures.set("places:water", [{ properties: { class: "river", name: "珠江" } }]);
+      map.emit("data", { dataType: "source", tile: {} });
+      map.emit("data", { dataType: "source", tile: {} });
+      expect(ctx.map.getSourceAnalysis().fields.places.water).toEqual(["class"]);
+      expect(map.sourceQueryCalls.length).toBe(1); // 首次立即探测 1 次；间隔内的事件尚未执行
+
+      vi.advanceTimersByTime(5000);
+      expect(ctx.map.getSourceAnalysis().fields.places.water).toEqual(["class", "name"]);
+      expect(map.sourceQueryCalls.length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("重复 attach 同一容器幂等；切换容器会卸载旧地图；资源移除后状态重置", async () => {

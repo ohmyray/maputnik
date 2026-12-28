@@ -76,6 +76,45 @@ describe("StyleService 根属性、数据源与过滤器字段", () => {
     expect(ctx.style.sourceCatalog.vec.fields).toEqual({ water: ["class", "name"], road: ["kind"] });
     expect(ctx.style.getFilterProperties(0)).toEqual(["class", "name"]);
   });
+
+  it("sourceCatalog 合并 TileJSON 目录与地图运行时探测目录，可独立清空", () => {
+    const ctx = makeCtx();
+    const changed = vi.fn();
+    ctx.on("style/sources", changed);
+    ctx.style.setSourceCatalog({
+      vec: {
+        ...(ctx.style.style.sources.vec as any),
+        layers: ["water"],
+        fields: { water: ["name"] },
+        catalogLoaded: true,
+      },
+    });
+    ctx.style.setMapSourceCatalog({
+      vec: {
+        layers: ["water", "road"],
+        fields: { water: ["name", "class"], road: ["kind"] },
+      },
+    });
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(ctx.style.sourceCatalog.vec.layers).toEqual(["water", "road"]);
+    expect(ctx.style.sourceCatalog.vec.fields).toEqual({
+      water: ["name", "class"],
+      road: ["kind"],
+    });
+    // 相同内容不重复派发事件
+    ctx.style.setMapSourceCatalog({
+      vec: {
+        layers: ["water", "road"],
+        fields: { water: ["name", "class"], road: ["kind"] },
+      },
+    });
+    expect(changed).toHaveBeenCalledTimes(2);
+
+    ctx.style.setMapSourceCatalog({});
+    expect(changed).toHaveBeenCalledTimes(3);
+    expect(ctx.style.sourceCatalog.vec.layers).toEqual(["water"]);
+    expect(ctx.style.sourceCatalog.vec.fields).toEqual({ water: ["name"] });
+  });
 });
 
 describe("SpecService 精灵目录", () => {

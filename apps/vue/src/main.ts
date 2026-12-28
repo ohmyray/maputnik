@@ -6,6 +6,7 @@ import {
   DEFAULT_MAPBOXGL_113_CSS_URL,
   DEFAULT_MAPBOXGL_113_WEBGL2_CSS_URL,
   MapService,
+  layerWatcherPlugin,
 } from "@maputnik/map";
 import {
   LocalStorageStyleStore,
@@ -71,6 +72,7 @@ async function bootstrap() {
   ctx.plugin(layerListPlugin);
   ctx.plugin(layerEditorPlugin);
   ctx.plugin(mapPreviewPlugin);
+  ctx.plugin(layerWatcherPlugin);
   ctx.plugin(expressionPresetsPlugin);
   await ctx.start();
 

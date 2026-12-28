@@ -48,7 +48,7 @@ apps/
 - 提交流程：`load(style, { resetHistory?, save? })`（打开/替换样式，重置历史并选中第 0 层）、`updateStyle(style, { addRevision?, save?, selectedLayerIndex? })`、`undo()` / `redo()`
 - 选中：`selectLayer(index | null)`、`selectLayerById(id)`
 - 图层命令：`addLayer(type, { id?, source?, sourceLayer? })`、`removeLayer(index)`、`duplicateLayer(index)`、`moveLayer({ oldIndex, newIndex })`、`toggleLayerVisibility(index)`、`renameLayer(index, id)`、`changeLayer(index, layer)`、`changeLayerType(index, type)`、`changeLayerProperty(index, group, property, value)`、`changeLayerFilter(index, filter)`
-- 源目录：`setSourceCatalog(catalog)`（由 `sourceCatalogPlugin` 调用，派发 `style/sources`）
+- 源目录：`setSourceCatalog(catalog)`（由 `sourceCatalogPlugin` 调用，派发 `style/sources`）、`setMapSourceCatalog(catalog)`（由 `layerWatcherPlugin` 合并地图运行时探测到的 vector layers / 字段，可传空目录清空）
 
 事件（`declare module "@cordisjs/core"` 扩充）：
 
@@ -69,6 +69,10 @@ apps/
 
 `inject: ["style"]`。监听 `style/changed`，仅当 sources 的 `[id, type, url]` 组合变化时才重新抓取 TileJSON（序号防过期响应），把 `vector_layers` 合并进 `sourceCatalog` 供 `source-layer` 下拉与过滤器字段补全使用。
 
+### `layerWatcherPlugin`
+
+`inject: ["style", "map"]`。监听 `ctx.map` 派发的 `map/vectorlayers` 事件，把地图运行时从已加载矢量瓦片中探测到的 `vector_layers` 与属性字段通过 `ctx.style.setMapSourceCatalog()` 合并进 `sourceCatalog`（与 TileJSON 目录取并集）；源定义变化或地图 `detach` 时由 `MapService` 派发空目录自动清理。对应 React 版 `LayerWatcher` 的运行时字段补全能力，但组件与插件不需要接触地图内部结构。
+
 ## @maputnik/map
 
 ### `ctx.map` — MapService
@@ -84,7 +88,8 @@ apps/
 - **状态读取**：`getViewState()` 返回 `{ ready, zoom, center, bearing, pitch, bounds, error }` 快照；同时提供只读 getter：`attached / renderer / engine / ready / zoom / center / bearing / pitch / bounds / error`。
 - **相机与控件**：`flyTo` / `easeTo` / `jumpTo` / `fitBounds` / `zoomIn` / `zoomOut` / `setZoom` / `setCenter` / `setBearing` / `setPitch` / `resetNorth` / `stopAnimation` / `resize` / `addControl` / `removeControl` / `addZoomControl` / `removeZoomControl` / `addNavigationControl` / `removeNavigationControl`；统一返回 `this`，未挂载时为安全 no-op。MapLibre 与 Mapbox 下均内置 `ZoomControl`（分别带 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom`，实时显示 `Zoom: xx.xx`）与导航控件。
 - **初始化对齐 React**：MapLibre 默认 `hash: true`、`localIdeographFontFamily: false`、`transformRequest` 将站内 `/` 相对路径补全为同源绝对地址（可由 `mapOptions` 覆盖）；Mapbox 后端同样应用 `hash: true`、`attributionControl` 与 `transformRequest`，额外选项可由 `mapboxMapOptions` 覆盖。
-- **查询与投影**：`queryFeatures(geometryOrOptions?, options?)`（接受 `{ x, y }`、`[x, y]`、`[[x1, y1], [x2, y2]]` 或 `{ layers, filter, ... }` 查询选项），返回归一化的 `MapFeatureInfo[]`（`id / layerId / source / sourceLayer / properties / geometry`，最上层在前）；`project(lngLat)`、`unproject(point)`；未挂载或查询失败时返回 `[] / null` 而不抛错。
+- **查询与投影**：`queryFeatures(geometryOrOptions?, options?)`（接受 `{ x, y }`、`[x, y]`、`[[x1, y1], [x2, y2]]` 或 `{ layers, filter, ... }` 查询选项），返回归一化的 `MapFeatureInfo[]`（`id / layerId / source / sourceLayer / properties / geometry`，最上层在前）；`querySourceFeatures(sourceId, { sourceLayer? })` 查询单个 source 已加载的源要素；`project(lngLat)`、`unproject(point)`；未挂载或查询失败时返回 `[] / null` 而不抛错。
+- **运行时矢量图层探测**（对应 React 版 `LayerWatcher`）：GL 后端监听地图 `data` 事件（`dataType === "source"` 且带 `tile`），从 MapLibre `style.tileManagers` / Mapbox `style.sourceCaches` 的 `_source.vectorLayerIds` 获取各 source 的 vector layers，并按默认 5000ms 节流（`sourceAnalysisThrottleMs` 可配置）调用 `querySourceFeatures(sourceId, { sourceLayer })` 汇总属性名字段，结果变化时派发 `map/vectorlayers`；`getSourceAnalysis()` 返回当前目录，源定义变更或 `detach` 时清空并派发空目录。应用通过 `layerWatcherPlugin` 将其合并进 `ctx.style.sourceCatalog`，补全 `source-layer` 下拉与过滤器属性候选。
 - **调试选项**：`setDebugOptions()` 支持 MapLibre / Mapbox 的 `showTileBoundaries / showCollisionBoxes / showOverdrawInspector / maxZoom`，以及 OpenLayers 的 `debugToolbox`（同步切换 `.maputnik-ol-debug` 调试浮层）。
 - **错误处理**：`clearError()` 清空最近一次地图错误并派发 `map/view`；MapLibre / Mapbox 的 `error` 事件、`setStyle` 异常与 OpenLayers 样式应用异常都会进入同一错误通道，其中 Mapbox 令牌缺失/无效错误会归一化为 `MAPBOX_ACCESS_TOKEN_REQUIRED`。
 
@@ -97,6 +102,7 @@ apps/
 | `map/error` | `string` | 地图或样式应用出错 |
 | `map/click` / `map/dblclick` / `map/contextmenu` | `{ lngLat, point, features }` | 鼠标点击 / 双击 / 右键地图，`features` 为归一化后的命中要素 |
 | `map/hover` | `{ lngLat, point, features } \| null` | 鼠标移动时的要素拾取；移出画布为 `null`（`queryHoverFeatures: false` 可关闭） |
+| `map/vectorlayers` | `{ sources, fields }` | 从已加载矢量瓦片中探测到的 vector layers / 属性字段更新（清空时派发 `{ sources: {}, fields: {} }`） |
 
 后续地图交互（点击拾取、悬停检查、高亮、相机联动等）都通过 `ctx.map` 方法与 `map/*` 事件实现，不要在组件或插件中直接操作 MapLibre 实例：
 
@@ -199,8 +205,8 @@ npm run vue:build            # vue-tsc + vite build（apps/vue）
 | 包 | 测试文件 | 用例数 | 说明 |
 | --- | --- | --- | --- |
 | `@maputnik/core` | 11 | 83 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、引擎目录与版本解析（`engineFromMetadata` / `enginesForRenderer` / `normalizeEngineVersion` / 内联后缀） |
-| `@maputnik/cordis` | 2 | 19 | StyleService 提交/历史/选中/图层命令/源目录/diff infos，SpecService，sourceCatalogPlugin / assetCatalogPlugin |
-| `@maputnik/map` | 4 | 37 | MapService：attach/detach、预览样式与 dirtyStyle 同步、错误通道、相机/控件命令、点击/悬停要素事件、查询/投影、检查器/调试选项/搜索、异步挂载竞态；Mapbox GL 后端（懒加载、令牌优先级与缺失降级、事件/查询/调试路由、失败/过期挂载）；Mapbox GL JS 1.13 fork / WebGL2 fork 引擎（版本解析与别名、无令牌挂载、按需脚本/样式资源与多构建串行缓存、useWebGL2 透传与 mapOptions 覆盖、版本互相切换与失败恢复）；OpenLayers 后端分支、渲染器互相切换 |
+| `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录（TileJSON 与地图运行时目录合并）/diff infos，SpecService，sourceCatalogPlugin / assetCatalogPlugin |
+| `@maputnik/map` | 4 | 40 | MapService：attach/detach、预览样式与 dirtyStyle 同步、错误通道、相机/控件命令、点击/悬停要素事件、查询/投影、运行时矢量图层/字段探测（data 事件、节流、源变化/detach 清理、`layerWatcherPlugin` 合并 sourceCatalog）、检查器/调试选项/搜索、异步挂载竞态；Mapbox GL 后端（懒加载、令牌优先级与缺失降级、sourceCaches 探测、事件/查询/调试路由、失败/过期挂载）；Mapbox GL JS 1.13 fork / WebGL2 fork 引擎（版本解析与别名、无令牌挂载、按需脚本/样式资源与多构建串行缓存、useWebGL2 透传与 mapOptions 覆盖、版本互相切换与失败恢复）；OpenLayers 后端分支、渲染器互相切换 |
 | `@maputnik/vue-ui` | 20 | 128 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + 弹窗标题本地化与关闭 key + OpenLayers 调试弹窗 |
 | `@maputnik/vue-app` | 7 | 40 | 演示样式校验、App 外壳（可拖拽三栏布局/键盘调整/持久化/消息面板/多弹窗/URL 哈希/快捷键）、工具栏（品牌/视图/语言/跳过链接/溢出菜单）、MapPreview（ctx.map 挂载/样式同步/错误关闭/控件）、useSidebarLayout（归一化/拖拽/持久化/边界）、toolbar-layout 可见数量算法、useMapState |
 

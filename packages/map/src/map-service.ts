@@ -50,6 +50,7 @@ import type {
   MapQueryGeometry,
   MapQueryPoint,
   MapSearchResult,
+  MapSourceAnalysis,
   MapViewState,
 } from "./types";
 
@@ -118,6 +119,11 @@ export interface MapServiceConfig {
   debugOptions?: MapDebugOptions;
   /** 自定义地理编码搜索实现 */
   searchProvider?: MapSearchProvider;
+  /**
+   * 运行时矢量图层/字段探测的最短间隔（毫秒，默认 5000，与 React 版 LayerWatcher 一致）；
+   * 设为 0 可关闭节流（测试用）。
+   */
+  sourceAnalysisThrottleMs?: number;
 }
 
 function errorMessage(error: unknown): string {
@@ -151,6 +157,23 @@ function transformRequestUrl(url: string): { url: string } {
     nextUrl = `${window.location.origin}${nextUrl}`;
   }
   return { url: nextUrl };
+}
+
+/** 只取会影响矢量图层探测结果的 source 定义字段，避免每次编辑都序列化内联 GeoJSON。 */
+function styleSourceSignature(style: StyleSpecificationWithId): string {
+  const sources = (style?.sources ?? {}) as Record<string, any>;
+  return JSON.stringify(
+    Object.entries(sources).map(([sourceId, source]) => [
+      sourceId,
+      source?.type,
+      source?.url ?? null,
+      source?.tiles ?? null,
+    ]),
+  );
+}
+
+function emptySourceAnalysis(): MapSourceAnalysis {
+  return { sources: {}, fields: {} };
 }
 
 async function defaultLoadMapboxGl(): Promise<MapboxGlRuntime> {
@@ -298,6 +321,10 @@ export class MapService extends Service<MapServiceConfig> {
   private debugOptions: MapDebugOptions;
   private navControl: IControl | undefined;
   private zoomControl: IControl | undefined;
+  private sourceAnalysis: MapSourceAnalysis = emptySourceAnalysis();
+  private sourceAnalysisTimer: ReturnType<typeof setTimeout> | undefined;
+  private sourceAnalysisLastRunAt = 0;
+  private sourceSignature = "";
 
   constructor(ctx: Context, config: MapServiceConfig = {}) {
     super(ctx, "map", true);
@@ -402,6 +429,22 @@ export class MapService extends Service<MapServiceConfig> {
     };
   }
 
+  /** 返回运行时从已加载矢量瓦片探测到的目录（source → vector layers / 字段）。 */
+  getSourceAnalysis(): MapSourceAnalysis {
+    const fields: Record<string, Record<string, string[]>> = {};
+    for (const [sourceId, layers] of Object.entries(this.sourceAnalysis.fields)) {
+      fields[sourceId] = {};
+      for (const [layerId, names] of Object.entries(layers)) {
+        fields[sourceId][layerId] = names.slice();
+      }
+    }
+    const sources: Record<string, string[]> = {};
+    for (const [sourceId, layers] of Object.entries(this.sourceAnalysis.sources)) {
+      sources[sourceId] = layers.slice();
+    }
+    return { sources, fields };
+  }
+
   /* ------------------------------ 样式 ------------------------------ */
 
   /** 基于当前 `ctx.style`（优先 dirtyStyle）生成普通预览样式副本。 */
@@ -424,6 +467,12 @@ export class MapService extends Service<MapServiceConfig> {
   /** 手动把当前样式重新应用到地图（一般由 style/changed 自动触发）。 */
   refreshStyle(): void {
     const style = this.getActiveStyle();
+    const nextSourceSignature = styleSourceSignature(style);
+    if (this.map && nextSourceSignature !== this.sourceSignature) {
+      // 源定义变化时清空旧的运行时探测结果，等待新瓦片加载后重新探测
+      this.sourceSignature = nextSourceSignature;
+      this.resetSourceAnalysis();
+    }
     const targetEngine = engineFromStyle(style, this.config.rendererVersion);
     const targetRenderer = targetEngine.renderer;
     const nextMapboxToken = mapboxTokenFromStyle(style)
@@ -553,6 +602,7 @@ export class MapService extends Service<MapServiceConfig> {
       this.activeEngineId === targetEngine.id
     ) return;
     this.detach();
+    this.sourceSignature = styleSourceSignature(style);
     const token = ++this.attachToken;
     this.container = container;
     this.activeRenderer = targetRenderer;
@@ -756,6 +806,8 @@ export class MapService extends Service<MapServiceConfig> {
   detach(): void {
     this.attachToken++;
     this.removeMapboxScriptStylesheet();
+    this.resetSourceAnalysis();
+    this.sourceSignature = "";
     const map = this.map;
     const ol = this.ol;
     const hadState = Boolean(map || ol || this.container || this.state.error);
@@ -1004,6 +1056,23 @@ export class MapService extends Service<MapServiceConfig> {
     }
   }
 
+  /**
+   * 查询某个 source 中当前已加载的要素（对应 React 版 LayerWatcher 使用的 `querySourceFeatures`）；
+   * 仅支持 GL 后端，OpenLayers 或未挂载时返回 []。
+   */
+  querySourceFeatures(sourceId: string, options?: { sourceLayer?: string }): MapFeatureInfo[] {
+    if (!this.map || this.ol) return [];
+    try {
+      const features = (this.map as any).querySourceFeatures?.(
+        sourceId,
+        options?.sourceLayer ? { sourceLayer: options.sourceLayer } : undefined,
+      ) ?? [];
+      return features.map((feature: any) => this.toFeatureInfo(feature));
+    } catch {
+      return [];
+    }
+  }
+
   /** 经纬度 → 屏幕像素坐标；地图未挂载时返回 null。 */
   project(lngLat: LngLatLike): MapPoint | null {
     if (this.ol) return this.ol.project(lngLat);
@@ -1019,6 +1088,103 @@ export class MapService extends Service<MapServiceConfig> {
     const position = Array.isArray(point) ? point : [point.x, point.y];
     const lngLat = (this.map as any).unproject(position as PointLike);
     return [lngLat.lng, lngLat.lat];
+  }
+
+  /* ------------------------------ 运行时矢量图层探测 ------------------------------ */
+
+  private resetSourceAnalysis(): void {
+    if (this.sourceAnalysisTimer) {
+      clearTimeout(this.sourceAnalysisTimer);
+      this.sourceAnalysisTimer = undefined;
+    }
+    this.sourceAnalysisLastRunAt = 0;
+    const hadAnalysis = Object.keys(this.sourceAnalysis.sources).length > 0
+      || Object.keys(this.sourceAnalysis.fields).length > 0;
+    this.sourceAnalysis = emptySourceAnalysis();
+    if (hadAnalysis) this.ctx.emit("map/vectorlayers", this.getSourceAnalysis());
+  }
+
+  /** 与 React 版 `lodash.throttle(..., 5000)` 对齐：首次立即探测，间隔内合并到尾部。 */
+  private scheduleSourceAnalysis(): void {
+    const throttleMs = Math.max(0, this.config.sourceAnalysisThrottleMs ?? 5000);
+    if (throttleMs === 0) {
+      this.analyzeSourceLayers();
+      return;
+    }
+    const now = Date.now();
+    const elapsed = now - this.sourceAnalysisLastRunAt;
+    if (elapsed >= throttleMs) {
+      this.sourceAnalysisLastRunAt = now;
+      this.analyzeSourceLayers();
+      return;
+    }
+    if (this.sourceAnalysisTimer) return;
+    this.sourceAnalysisTimer = setTimeout(() => {
+      this.sourceAnalysisTimer = undefined;
+      this.sourceAnalysisLastRunAt = Date.now();
+      this.analyzeSourceLayers();
+    }, throttleMs - elapsed);
+  }
+
+  private analyzeSourceLayers(): void {
+    const map = this.map as any;
+    if (!map) return;
+
+    const sources: Record<string, string[]> = {};
+    const containers = map.style?.tileManagers ?? map.style?.sourceCaches ?? {};
+    for (const sourceId of Object.keys(containers)) {
+      const container = containers[sourceId];
+      const source = container?._source ?? container?.getSource?.();
+      const ids = source?.vectorLayerIds;
+      if (Array.isArray(ids) && ids.length > 0) {
+        sources[sourceId] = [...new Set(ids.map((id: any) => String(id)))];
+      }
+    }
+
+    // 部分引擎/测试假实现不暴露内部 source cache：退化为查询已加载要素的 sourceLayer
+    if (Object.keys(sources).length === 0 && typeof map.querySourceFeatures === "function") {
+      const styleSources = (map.getStyle?.()?.sources ?? this.ctx.style?.style?.sources ?? {}) as Record<string, any>;
+      for (const [sourceId, source] of Object.entries(styleSources)) {
+        if (source?.type !== "vector" && source?.type !== "geojson") continue;
+        try {
+          const features: any[] = map.querySourceFeatures(sourceId) ?? [];
+          const layerIds: string[] = [...new Set<string>(
+            features
+              .map((feature: any) => feature?.sourceLayer)
+              .filter((id: any): id is string => typeof id === "string" && id.length > 0),
+          )];
+          if (layerIds.length > 0) sources[sourceId] = layerIds;
+        } catch {
+          // 忽略无法查询的 source
+        }
+      }
+    }
+
+    const fields: Record<string, Record<string, string[]>> = {};
+    for (const [sourceId, layerIds] of Object.entries(sources)) {
+      fields[sourceId] = {};
+      for (const layerId of layerIds) {
+        const propertyNames = new Set<string>();
+        try {
+          const features = typeof map.querySourceFeatures === "function"
+            ? map.querySourceFeatures(sourceId, { sourceLayer: layerId }) ?? []
+            : [];
+          for (const feature of features) {
+            for (const name of Object.keys(feature?.properties ?? {})) {
+              propertyNames.add(String(name));
+            }
+          }
+        } catch {
+          // 忽略单个 source-layer 查询失败
+        }
+        fields[sourceId][layerId] = [...propertyNames];
+      }
+    }
+
+    const next: MapSourceAnalysis = { sources, fields };
+    if (JSON.stringify(next) === JSON.stringify(this.sourceAnalysis)) return;
+    this.sourceAnalysis = next;
+    this.ctx.emit("map/vectorlayers", this.getSourceAnalysis());
   }
 
   /* ------------------------------ 内部实现 ------------------------------ */
@@ -1142,6 +1308,13 @@ export class MapService extends Service<MapServiceConfig> {
       this.state = { ...this.state, ready: true };
       this.updateView();
       this.ctx.emit("map/ready", this.getViewState());
+    });
+
+    // 与 React 版 MapMaplibreGl 的 onDataChange 对齐：源瓦片数据到达时探测矢量图层与字段
+    listen("data", (event: any) => {
+      if (this.map !== map) return;
+      if (event?.dataType !== "source" || !event?.tile) return;
+      this.scheduleSourceAnalysis();
     });
 
     listen("error", (event: any) => {

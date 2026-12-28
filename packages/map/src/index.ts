@@ -43,6 +43,7 @@ export type {
   MapQueryGeometry,
   MapQueryPoint,
   MapSearchResult,
+  MapSourceAnalysis,
   MapViewState,
 } from "./types";
 export {
@@ -54,5 +55,6 @@ export {
   normalizeInspectLayerId,
   type InspectFeatureGroup,
 } from "./inspect";
+export { layerWatcherPlugin } from "./layer-watcher-plugin";
 export { ZoomControl } from "./zoom-control";
 export type { ZoomControlEngine } from "./zoom-control";

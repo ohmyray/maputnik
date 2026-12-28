@@ -67,6 +67,7 @@ export class StyleService extends Service<StyleServiceConfig> {
 
   private revisions: RevisionStore;
   private catalog: Record<string, SourceWithLayers> = {};
+  private mapCatalog: Record<string, SourceWithLayers> = {};
 
   constructor(ctx: Context, config: StyleServiceConfig = {}) {
     super(ctx, "style", true);
@@ -106,15 +107,23 @@ export class StyleService extends Service<StyleServiceConfig> {
     return this.revisions.revisions.length;
   }
 
-  /** 样式中的 source 加上已抓取到的 vector_layers 列表与字段目录。 */
+  /** 样式中的 source 加上已抓取到的 vector_layers 列表与字段目录（合并 TileJSON 与地图运行时探测结果）。 */
   get sourceCatalog(): Record<string, SourceWithLayers> {
     const catalog: Record<string, SourceWithLayers> = {};
     for (const [sourceId, source] of Object.entries(this.style.sources)) {
       const fetched = this.catalog[sourceId];
+      const detected = this.mapCatalog[sourceId];
+      const layers = [...new Set([...(fetched?.layers ?? []), ...(detected?.layers ?? [])])];
+      const fields: Record<string, string[]> = {};
+      for (const sourceFields of [fetched?.fields, detected?.fields]) {
+        for (const [layerId, names] of Object.entries(sourceFields ?? {})) {
+          fields[layerId] = [...new Set([...(fields[layerId] ?? []), ...names])];
+        }
+      }
       catalog[sourceId] = {
         ...(source as any),
-        layers: fetched?.layers ?? [],
-        fields: fetched?.fields ?? {},
+        layers,
+        fields,
         catalogLoaded: fetched?.catalogLoaded,
       } as SourceWithLayers;
     }
@@ -423,6 +432,20 @@ export class StyleService extends Service<StyleServiceConfig> {
       };
     }
     this.catalog = next;
+    this.ctx.emit("style/sources");
+  }
+
+  /** 由 layerWatcherPlugin 在地图运行时探测到 vector layers / 字段后调用（与 TileJSON 目录合并）。 */
+  setMapSourceCatalog(catalog: Record<string, { layers?: string[]; fields?: Record<string, string[]> }>): void {
+    const next: Record<string, SourceWithLayers> = {};
+    for (const [sourceId, entry] of Object.entries(catalog)) {
+      next[sourceId] = {
+        layers: [...(entry.layers ?? [])],
+        fields: { ...(entry.fields ?? {}) },
+      } as SourceWithLayers;
+    }
+    if (JSON.stringify(next) === JSON.stringify(this.mapCatalog)) return;
+    this.mapCatalog = next;
     this.ctx.emit("style/sources");
   }
 }

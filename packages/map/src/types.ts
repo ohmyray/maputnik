@@ -75,3 +75,13 @@ export interface MapModeEvent {
   mode: MapMode;
   inspect: boolean;
 }
+
+/**
+ * 地图运行时从已加载矢量瓦片中探测到的目录（对应 React 版 LayerWatcher）：
+ * - `sources`：sourceId → 已加载的 vector layer id 列表（来自地图内部 vectorLayerIds）
+ * - `fields`：sourceId → vectorLayerId → 从 querySourceFeatures 汇总到的属性名列表
+ */
+export interface MapSourceAnalysis {
+  sources: Record<string, string[]>;
+  fields: Record<string, Record<string, string[]>>;
+}
