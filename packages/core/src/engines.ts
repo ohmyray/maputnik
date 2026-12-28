@@ -24,8 +24,9 @@ export interface MapEngineOption {
 
 export const MAPBOXGL_3_ENGINE_ID = "mapboxgl";
 export const MAPBOXGL_1_13_ENGINE_ID = "mapboxgl-1.13";
+export const MAPBOXGL_1_13_WEBGL2_ENGINE_ID = "mapboxgl-1.13-webgl2";
 
-/** 内置引擎版本目录（当前 npm 依赖版本 + 本地 Mapbox GL JS 1.13 fork）。 */
+/** 内置引擎版本目录（当前 npm 依赖版本 + 本地 Mapbox GL JS 1.13 fork / WebGL2 fork）。 */
 export const MAP_ENGINE_CATALOG: readonly MapEngineOption[] = [
   {
     id: "mlgljs",
@@ -49,6 +50,14 @@ export const MAP_ENGINE_CATALOG: readonly MapEngineOption[] = [
     version: "1.13",
     runtimeVersion: "1.13.3",
     label: "Mapbox GL JS 1.13.3 (local fork)",
+    requiresAccessToken: false,
+  },
+  {
+    id: MAPBOXGL_1_13_WEBGL2_ENGINE_ID,
+    renderer: "mapboxgl",
+    version: "1.13-webgl2",
+    runtimeVersion: "1.13.3",
+    label: "Mapbox GL JS 1.13.3 WebGL2 (local fork)",
     requiresAccessToken: false,
   },
   {
@@ -90,7 +99,9 @@ export function rendererFromMetadata(metadata: unknown): MapRendererFamily {
 
 /**
  * 规范化版本字符串为内置引擎版本标识：
- * - Mapbox GL JS：`1` / `1.13` / `1.13.2` / `1.13.3` → `1.13`（本地 fork）；`3` / `3.x` → `3`（npm 3.x）
+ * - Mapbox GL JS：`1` / `1.13` / `1.13.2` / `1.13.3` → `1.13`（本地 fork）；
+ *   `1.13-webgl2` / `1.13.3-webgl2` / `webgl2` → `1.13-webgl2`（WebGL2 fork）；
+ *   `3` / `3.x` → `3`（npm 3.x）
  * - MapLibre GL JS → `6`；OpenLayers → `10`
  * 缺省或无法识别的版本回退到该渲染器的默认版本。
  */
@@ -101,6 +112,14 @@ export function normalizeEngineVersion(renderer: MapRendererFamily, rawVersion?:
       ? rawVersion.trim()
       : "";
   if (renderer === "mapboxgl") {
+    const normalized = raw.toLowerCase().replace(/[\s_]+/g, "-");
+    if (
+      normalized === "webgl2"
+      || normalized === "1-webgl2"
+      || /^1(?:\.13(?:\.\d+)?)?-(?:webgl2|webgl-2)$/.test(normalized)
+    ) {
+      return "1.13-webgl2";
+    }
     if (raw && /^1(?:$|\.|x)/i.test(raw)) return "1.13";
     return "3";
   }

@@ -4,43 +4,75 @@ import { fileURLToPath } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig, type Plugin } from "vite";
 
-const MAPBOXGL_113_ASSET_PREFIX = "engines/mapbox-gl-1.13";
-/** 默认读取与本仓库同级（workspace 根）的 mapboxgl1.13 fork 构建产物；可用 MAPUTNIK_MAPBOXGL_1_13_DIR 覆盖。 */
-const DEFAULT_MAPBOXGL_113_DIST = fileURLToPath(new URL("../../../../mapboxgl1.13/dist", import.meta.url));
+/** 本仓库 apps/vue 相对 workspace 根的路由；本地 fork 构建默认放在 workspace 根同级目录。 */
+const WORKSPACE_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 
-interface EngineAsset {
-  fileName: string;
-  sourcePath: string;
-  contentType: string;
+interface EngineAssetSet {
+  name: string;
+  prefix: string;
+  envVar: string;
+  distDir: string;
+  assets: Array<{ fileName: string; sourcePath: string; contentType: string }>;
 }
 
 /**
- * 把本地 Mapbox GL JS 1.13 fork 构建产物（dist/mapbox-gl.js、mapbox-gl.css）作为静态资源提供：
- * - dev / preview 通过中间件响应 `engines/mapbox-gl-1.13/*`；
- * - build 通过 emitFile 写入产物目录（相对 base "./" 仍按相对地址加载）。
+ * 本地 Mapbox GL JS 1.13 fork 资源集合：
+ * - `mapboxgl1.13`（性能优化 fork）→ engines/mapbox-gl-1.13/*
+ * - `mapbox-gl-js`（feat/use-webgl2 fork）→ engines/mapbox-gl-1.13-webgl2/*
+ * 均可用环境变量覆盖 dist 目录；dev / preview 通过中间件响应，build 通过 emitFile 写入产物。
  */
-function mapboxGl113AssetsPlugin(): Plugin {
-  const distDir = process.env.MAPUTNIK_MAPBOXGL_1_13_DIR
-    ? path.resolve(process.env.MAPUTNIK_MAPBOXGL_1_13_DIR)
-    : DEFAULT_MAPBOXGL_113_DIST;
-  const assets: EngineAsset[] = [
+function createEngineAssetSets(): EngineAssetSet[] {
+  const definitions = [
     {
-      fileName: `${MAPBOXGL_113_ASSET_PREFIX}/mapbox-gl.js`,
-      sourcePath: path.join(distDir, "mapbox-gl.js"),
-      contentType: "text/javascript; charset=utf-8",
+      name: "Mapbox GL JS 1.13 fork",
+      prefix: "engines/mapbox-gl-1.13",
+      envVar: "MAPUTNIK_MAPBOXGL_1_13_DIR",
+      defaultDir: path.join(WORKSPACE_ROOT, "mapboxgl1.13", "dist"),
     },
     {
-      fileName: `${MAPBOXGL_113_ASSET_PREFIX}/mapbox-gl.css`,
-      sourcePath: path.join(distDir, "mapbox-gl.css"),
-      contentType: "text/css; charset=utf-8",
+      name: "Mapbox GL JS 1.13 WebGL2 fork",
+      prefix: "engines/mapbox-gl-1.13-webgl2",
+      envVar: "MAPUTNIK_MAPBOXGL_WEBGL2_DIR",
+      defaultDir: path.join(WORKSPACE_ROOT, "mapbox-gl-js", "dist"),
     },
   ];
-  const missingMessage = (asset: EngineAsset) =>
-    `Mapbox GL JS 1.13 fork asset not found: ${asset.sourcePath}. Build the sibling mapboxgl1.13 repository or set MAPUTNIK_MAPBOXGL_1_13_DIR to its dist directory.`;
+  return definitions.map((definition) => {
+    const distDir = process.env[definition.envVar]
+      ? path.resolve(process.env[definition.envVar] as string)
+      : definition.defaultDir;
+    const common = {
+      name: definition.name,
+      prefix: definition.prefix,
+      envVar: definition.envVar,
+      distDir,
+    };
+    return {
+      ...common,
+      assets: [
+        {
+          fileName: `${definition.prefix}/mapbox-gl.js`,
+          sourcePath: path.join(distDir, "mapbox-gl.js"),
+          contentType: "text/javascript; charset=utf-8",
+        },
+        {
+          fileName: `${definition.prefix}/mapbox-gl.css`,
+          sourcePath: path.join(distDir, "mapbox-gl.css"),
+          contentType: "text/css; charset=utf-8",
+        },
+      ],
+    };
+  });
+}
+
+function mapboxGl113AssetsPlugin(): Plugin {
+  const assetSets = createEngineAssetSets();
+  const allAssets = assetSets.flatMap(set => set.assets.map(asset => ({ ...asset, set })));
+  const missingMessage = (asset: (typeof allAssets)[number]) =>
+    `${asset.set.name} asset not found: ${asset.sourcePath}. Build the local fork or set ${asset.set.envVar} to its dist directory.`;
 
   const serveAsset = (req: { url?: string; method?: string }, res: any, next: () => void) => {
     const requestPath = (req.url ?? "").split("?")[0];
-    const asset = assets.find(item => requestPath === `/${item.fileName}` || requestPath === item.fileName);
+    const asset = allAssets.find(item => requestPath === `/${item.fileName}` || requestPath === item.fileName);
     if (!asset) return next();
     if (!fs.existsSync(asset.sourcePath)) {
       res.statusCode = 500;
@@ -63,12 +95,14 @@ function mapboxGl113AssetsPlugin(): Plugin {
       server.middlewares.use(serveAsset);
     },
     buildStart() {
-      if (!fs.existsSync(distDir)) {
-        this.warn(`Mapbox GL JS 1.13 fork dist not found at ${distDir}; the 1.13 engine asset will be omitted from this build.`);
+      for (const set of assetSets) {
+        if (!fs.existsSync(set.distDir)) {
+          this.warn(`${set.name} dist not found at ${set.distDir}; set ${set.envVar} to include its assets in this build.`);
+        }
       }
     },
     generateBundle() {
-      for (const asset of assets) {
+      for (const asset of allAssets) {
         if (!fs.existsSync(asset.sourcePath)) {
           this.warn(missingMessage(asset));
           continue;

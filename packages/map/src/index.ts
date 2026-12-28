@@ -3,10 +3,13 @@ import "./events";
 export {
   DEFAULT_MAPBOXGL_113_CSS_URL,
   DEFAULT_MAPBOXGL_113_SCRIPT_URL,
+  DEFAULT_MAPBOXGL_113_WEBGL2_CSS_URL,
+  DEFAULT_MAPBOXGL_113_WEBGL2_SCRIPT_URL,
   MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR,
   MapService,
   engineFromStyle,
   loadMapboxGl113FromScript,
+  loadMapboxGlScript,
   mapboxTokenFromStyle,
   parseNominatimResults,
   rendererFromStyle,
@@ -18,6 +21,7 @@ export type {
   MapFactory,
   MapRenderer,
   MapServiceConfig,
+  MapboxGlScriptEngineOptions,
 } from "./map-service";
 export { OpenLayersBackend } from "./openlayers-backend";
 export type { OpenLayersBackendLike, OpenLayersCallbacks, OpenLayersViewSnapshot } from "./openlayers-backend";

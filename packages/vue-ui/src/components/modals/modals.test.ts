@@ -136,9 +136,13 @@ describe("ModalSettings", () => {
     expect(versionSelect.findAll("option").map(option => [option.attributes("value"), option.text()])).toEqual([
       ["3", "Mapbox GL JS 3.37.1（npm）"],
       ["1.13", "Mapbox GL JS 1.13.3（本地 fork）"],
+      ["1.13-webgl2", "Mapbox GL JS 1.13.3 WebGL2（本地 fork）"],
     ]);
     await versionSelect.setValue("1.13");
     expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("1.13");
+    await versionSelect.setValue("1.13-webgl2");
+    expect((ctx.style.style.metadata as any)["maputnik:renderer_version"]).toBe("1.13-webgl2");
+    await versionSelect.setValue("1.13");
 
     const tokenInput = wrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']");
     expect(tokenInput.exists()).toBe(true);

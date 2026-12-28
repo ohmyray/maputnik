@@ -27,6 +27,7 @@ import type {} from "@maputnik/cordis";
 import type { MapEngineOption, MapRendererFamily, StyleSpecificationWithId } from "@maputnik/core";
 import {
   MAPBOXGL_1_13_ENGINE_ID,
+  MAPBOXGL_1_13_WEBGL2_ENGINE_ID,
   MAP_ENGINE_CATALOG,
   createEmptyStyle,
   engineFromMetadata,
@@ -68,8 +69,20 @@ export interface MapboxGlRuntime {
   version?: string;
 }
 
-/** 加载 Mapbox GL 运行时模块的工厂（默认动态 import `mapbox-gl/esm`）。 */
+/** 加载 Mapbox GL 运行时模块的工厂（默认动态 import `mapbox-gl/esm` 或加载本地 fork 脚本）。 */
 export type MapboxGlLoader = () => Promise<MapboxGlRuntime>;
+
+/** 本地脚本版 Mapbox GL JS 引擎（如 1.13 fork / WebGL2 fork）配置。 */
+export interface MapboxGlScriptEngineOptions {
+  /** UMD 脚本地址；默认使用内置地址（相对文档基准 URL 解析），可指定任意自托管构建 */
+  scriptUrl?: string;
+  /** 样式地址；提供时在激活该引擎期间挂载 `<link data-maputnik-engine="...">`，切换/卸载时移除 */
+  cssUrl?: string;
+  /** 自定义运行时加载器（测试或替换构建时使用） */
+  loader?: MapboxGlLoader;
+  /** 传给 Map 的额外初始化选项（与 mapboxMapOptions 合并，后者优先；WebGL2 fork 默认 `useWebGL2: true`） */
+  mapOptions?: Record<string, unknown>;
+}
 
 /** 地理编码搜索提供者（默认使用 Nominatim），测试或私有部署可注入。 */
 export type MapSearchProvider = (query: string) => Promise<MapSearchResult[]>;
@@ -79,13 +92,9 @@ export interface MapServiceConfig {
   createMap?: MapFactory;
   /** 自定义 Mapbox GL 3.x（npm）运行时加载器（测试或替换 Mapbox 引擎时使用） */
   loadMapboxGl?: MapboxGlLoader;
-  /** 自定义 Mapbox GL 1.13（本地 fork）运行时加载器（测试或替换 fork 引擎时使用） */
-  loadMapboxGl113?: MapboxGlLoader;
-  /** Mapbox GL JS 1.13 fork 脚本地址（默认 `engines/mapbox-gl-1.13/mapbox-gl.js`，相对文档基准 URL 解析） */
-  mapboxGl113Url?: string;
-  /** Mapbox GL JS 1.13 fork 样式地址；提供时在激活 1.13 引擎期间挂载 `<link>`，切换/卸载时移除 */
-  mapboxGl113CssUrl?: string;
-  /** Mapbox GL JS 默认引擎版本（样式 metadata `maputnik:renderer_version` 缺省时使用，例如 `1.13`） */
+  /** 按引擎 id 覆盖本地脚本引擎配置（如 `mapboxgl-1.13`、`mapboxgl-1.13-webgl2` 的脚本/样式/加载器/Map 选项） */
+  mapboxGlEngines?: Record<string, MapboxGlScriptEngineOptions>;
+  /** Mapbox GL JS 默认引擎版本（样式 metadata `maputnik:renderer_version` 缺省时使用，例如 `1.13` / `1.13-webgl2`） */
   rendererVersion?: string;
   /** 自定义 OpenLayers 后端工厂（测试或替换 OpenLayers 引擎时使用） */
   createOpenLayersBackend?: (callbacks: OpenLayersCallbacks) => OpenLayersBackendLike;
@@ -154,6 +163,24 @@ async function defaultLoadMapboxGl(): Promise<MapboxGlRuntime> {
 
 export const DEFAULT_MAPBOXGL_113_SCRIPT_URL = "engines/mapbox-gl-1.13/mapbox-gl.js";
 export const DEFAULT_MAPBOXGL_113_CSS_URL = "engines/mapbox-gl-1.13/mapbox-gl.css";
+export const DEFAULT_MAPBOXGL_113_WEBGL2_SCRIPT_URL = "engines/mapbox-gl-1.13-webgl2/mapbox-gl.js";
+export const DEFAULT_MAPBOXGL_113_WEBGL2_CSS_URL = "engines/mapbox-gl-1.13-webgl2/mapbox-gl.css";
+
+interface MapboxScriptEngineDefaults {
+  scriptUrl: string;
+  mapOptions: Record<string, unknown>;
+}
+
+const MAPBOXGL_SCRIPT_ENGINE_DEFAULTS: Record<string, MapboxScriptEngineDefaults> = {
+  [MAPBOXGL_1_13_ENGINE_ID]: {
+    scriptUrl: DEFAULT_MAPBOXGL_113_SCRIPT_URL,
+    mapOptions: {},
+  },
+  [MAPBOXGL_1_13_WEBGL2_ENGINE_ID]: {
+    scriptUrl: DEFAULT_MAPBOXGL_113_WEBGL2_SCRIPT_URL,
+    mapOptions: { useWebGL2: true },
+  },
+};
 
 /** 将相对资源地址按当前文档基准 URL 解析为绝对地址；绝对 URL / data / blob 原样返回。 */
 function resolveBrowserUrl(url: string): string {
@@ -176,33 +203,35 @@ function mapboxRuntimeFromGlobal(value: any, versionPrefix: string): MapboxGlRun
   };
 }
 
-const mapboxGl113ScriptPromises = new Map<string, Promise<MapboxGlRuntime>>();
+const mapboxGlScriptPromises = new Map<string, Promise<MapboxGlRuntime>>();
+let mapboxGlScriptQueue: Promise<unknown> = Promise.resolve();
 
 /**
- * 以 `<script>` 方式加载 UMD 版 Mapbox GL JS 1.13 本地 fork（默认 `engines/mapbox-gl-1.13/mapbox-gl.js`），
- * 从 `window.mapboxgl` 取回运行时；同一 URL 只加载一次，失败后清理缓存允许重试。
+ * 以 `<script>` 方式按 URL 串行加载 UMD 版 Mapbox GL JS 1.13 本地构建
+ * （支持优化 fork / WebGL2 fork 等多个脚本引擎），从 `window.mapboxgl` 取回并快照运行时；
+ * 同一 URL 只加载一次，失败后清理缓存允许重试。串行加载可避免两个 UMD 构建同时改写全局 `window.mapboxgl` 时串包。
  */
-export function loadMapboxGl113FromScript(url = DEFAULT_MAPBOXGL_113_SCRIPT_URL): Promise<MapboxGlRuntime> {
+export function loadMapboxGlScript(
+  url = DEFAULT_MAPBOXGL_113_SCRIPT_URL,
+  engineId = MAPBOXGL_1_13_ENGINE_ID,
+): Promise<MapboxGlRuntime> {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return Promise.reject(new Error("Mapbox GL JS 1.13 can only be loaded in a browser environment"));
+    return Promise.reject(new Error(`Mapbox GL JS 1.13 (${engineId}) can only be loaded in a browser environment`));
   }
-  const win = window as any;
-  const existing = mapboxRuntimeFromGlobal(win.mapboxgl, "1.13");
-  if (existing) return Promise.resolve(existing);
-
   const resolvedUrl = resolveBrowserUrl(url);
-  const cached = mapboxGl113ScriptPromises.get(resolvedUrl);
+  const cached = mapboxGlScriptPromises.get(resolvedUrl);
   if (cached) return cached;
+  const win = window as any;
 
-  const promise = new Promise<MapboxGlRuntime>((resolve, reject) => {
+  const load = () => new Promise<MapboxGlRuntime>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = resolvedUrl;
     script.async = true;
-    script.dataset.maputnikEngine = MAPBOXGL_1_13_ENGINE_ID;
+    script.dataset.maputnikEngine = engineId;
     script.onload = () => {
       const runtime = mapboxRuntimeFromGlobal(win.mapboxgl, "1.13");
       if (!runtime) {
-        mapboxGl113ScriptPromises.delete(resolvedUrl);
+        mapboxGlScriptPromises.delete(resolvedUrl);
         script.remove();
         reject(new Error(`Mapbox GL JS 1.13 loaded from ${resolvedUrl} but did not expose a 1.13 runtime`));
         return;
@@ -210,14 +239,24 @@ export function loadMapboxGl113FromScript(url = DEFAULT_MAPBOXGL_113_SCRIPT_URL)
       resolve(runtime);
     };
     script.onerror = () => {
-      mapboxGl113ScriptPromises.delete(resolvedUrl);
+      mapboxGlScriptPromises.delete(resolvedUrl);
       script.remove();
       reject(new Error(`Failed to load Mapbox GL JS 1.13 from ${resolvedUrl}`));
     };
     document.head.appendChild(script);
   });
-  mapboxGl113ScriptPromises.set(resolvedUrl, promise);
+  const promise = mapboxGlScriptQueue.catch(() => undefined).then(load);
+  mapboxGlScriptQueue = promise.catch(() => undefined);
+  mapboxGlScriptPromises.set(resolvedUrl, promise);
   return promise;
+}
+
+/** 兼容旧调用：加载 Mapbox GL JS 1.13 UMD 脚本（默认使用优化 fork 引擎 id）。 */
+export function loadMapboxGl113FromScript(
+  url = DEFAULT_MAPBOXGL_113_SCRIPT_URL,
+  engineId = MAPBOXGL_1_13_ENGINE_ID,
+): Promise<MapboxGlRuntime> {
+  return loadMapboxGlScript(url, engineId);
 }
 
 let pmtilesRegistered = false;
@@ -251,7 +290,7 @@ export class MapService extends Service<MapServiceConfig> {
   private activeEngineId: string | undefined;
   private mapboxRuntime: MapboxGlRuntime | undefined;
   private mapboxToken: string | undefined;
-  private mapboxGl113CssLink: HTMLLinkElement | undefined;
+  private mapboxScriptCssLink: { engineId: string; link: HTMLLinkElement } | undefined;
   private container: HTMLElement | undefined;
   private attachToken = 0;
   private state: MapViewState;
@@ -622,26 +661,30 @@ export class MapService extends Service<MapServiceConfig> {
         this.setError(MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR);
         return;
       }
-      const mapOptions = this.config.mapboxMapOptions ?? {};
-      const options: MapboxMapOptions = {
+      const scriptEngine = this.resolveMapboxScriptEngine(targetEngine.id);
+      const mapOptions = {
+        ...(scriptEngine?.mapOptions ?? {}),
+        ...(this.config.mapboxMapOptions ?? {}),
+      };
+      const options = {
         ...mapOptions,
         container,
         style: style as unknown as MapboxMapOptions["style"],
         center: center as unknown as MapboxMapOptions["center"],
         zoom,
-        hash: mapOptions.hash ?? true,
-        transformRequest: mapOptions.transformRequest ?? transformRequestUrl,
-        attributionControl: typeof mapOptions.attributionControl === "boolean" ? mapOptions.attributionControl : true,
-      };
+        hash: (mapOptions as any).hash ?? true,
+        transformRequest: (mapOptions as any).transformRequest ?? transformRequestUrl,
+        attributionControl: typeof (mapOptions as any).attributionControl === "boolean" ? (mapOptions as any).attributionControl : true,
+      } as unknown as MapboxMapOptions;
       if (nextMapboxToken) options.accessToken = nextMapboxToken;
       try {
         let runtime: MapboxGlRuntime;
-        if (targetEngine.id === MAPBOXGL_1_13_ENGINE_ID) {
-          if (this.config.mapboxGl113CssUrl) {
-            this.ensureMapboxGl113Stylesheet(this.config.mapboxGl113CssUrl);
+        if (scriptEngine) {
+          if (scriptEngine.cssUrl) {
+            this.ensureMapboxScriptStylesheet(scriptEngine.cssUrl, targetEngine.id);
           }
-          const loader = this.config.loadMapboxGl113
-            ?? (() => loadMapboxGl113FromScript(this.config.mapboxGl113Url ?? DEFAULT_MAPBOXGL_113_SCRIPT_URL));
+          const loader = scriptEngine.loader
+            ?? (() => loadMapboxGlScript(scriptEngine.scriptUrl, targetEngine.id));
           runtime = await loader();
         } else {
           const loader = this.config.loadMapboxGl ?? defaultLoadMapboxGl;
@@ -653,7 +696,7 @@ export class MapService extends Service<MapServiceConfig> {
         this.mapboxToken = nextMapboxToken;
       } catch (error) {
         if (token === this.attachToken) {
-          this.removeMapboxGl113Stylesheet();
+          this.removeMapboxScriptStylesheet();
           this.mapboxRuntime = undefined;
           this.mapboxToken = undefined;
           // 保留容器与目标引擎标识：切换引擎版本/渲染器或补齐令牌后 refreshStyle 可自动恢复
@@ -712,7 +755,7 @@ export class MapService extends Service<MapServiceConfig> {
   /** 卸载地图并释放当前渲染器资源；可重复调用。 */
   detach(): void {
     this.attachToken++;
-    this.removeMapboxGl113Stylesheet();
+    this.removeMapboxScriptStylesheet();
     const map = this.map;
     const ol = this.ol;
     const hadState = Boolean(map || ol || this.container || this.state.error);
@@ -996,22 +1039,39 @@ export class MapService extends Service<MapServiceConfig> {
     return [geometry.x, geometry.y];
   }
 
-  private ensureMapboxGl113Stylesheet(url: string): void {
+  private resolveMapboxScriptEngine(engineId: string): {
+    scriptUrl: string;
+    cssUrl?: string;
+    loader?: MapboxGlLoader;
+    mapOptions: Record<string, unknown>;
+  } | undefined {
+    const defaults = MAPBOXGL_SCRIPT_ENGINE_DEFAULTS[engineId];
+    const override = this.config.mapboxGlEngines?.[engineId];
+    if (!defaults && !override) return undefined;
+    return {
+      scriptUrl: override?.scriptUrl ?? defaults?.scriptUrl ?? DEFAULT_MAPBOXGL_113_SCRIPT_URL,
+      cssUrl: override?.cssUrl,
+      loader: override?.loader,
+      mapOptions: { ...(defaults?.mapOptions ?? {}), ...(override?.mapOptions ?? {}) },
+    };
+  }
+
+  private ensureMapboxScriptStylesheet(url: string, engineId: string): void {
     if (typeof document === "undefined" || !document.head) return;
     const resolvedUrl = resolveBrowserUrl(url);
-    if (this.mapboxGl113CssLink?.href === resolvedUrl) return;
-    this.removeMapboxGl113Stylesheet();
+    if (this.mapboxScriptCssLink?.engineId === engineId && this.mapboxScriptCssLink.link.href === resolvedUrl) return;
+    this.removeMapboxScriptStylesheet();
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = resolvedUrl;
-    link.dataset.maputnikEngine = MAPBOXGL_1_13_ENGINE_ID;
+    link.dataset.maputnikEngine = engineId;
     document.head.appendChild(link);
-    this.mapboxGl113CssLink = link;
+    this.mapboxScriptCssLink = { engineId, link };
   }
 
-  private removeMapboxGl113Stylesheet(): void {
-    this.mapboxGl113CssLink?.remove();
-    this.mapboxGl113CssLink = undefined;
+  private removeMapboxScriptStylesheet(): void {
+    this.mapboxScriptCssLink?.link.remove();
+    this.mapboxScriptCssLink = undefined;
   }
 
   private setError(message: string): void {

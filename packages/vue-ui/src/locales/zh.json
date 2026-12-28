@@ -334,9 +334,10 @@
   "Name of the feature property to use as feature id.": "用作要素 ID 的要素属性名称。",
   "Name or mapping of the feature property to use as feature id.": "用作要素 ID 的要素属性名称或映射。",
   "Renderer version": "渲染器版本",
-  "Engine version used to display the style. Mapbox GL JS 1.13 loads the local fork build.": "用于显示样式的引擎版本；Mapbox GL JS 1.13 会加载本地 fork 构建。",
+  "Engine version used to display the style. Mapbox GL JS 1.13 loads the local fork build.": "用于显示样式的引擎版本；Mapbox GL JS 1.13 会加载本地 fork 构建（支持优化 fork 与 WebGL2 fork）。",
   "MapLibre GL JS 6.23.1": "MapLibre GL JS 6.23.1",
   "Mapbox GL JS 3.37.1 (npm)": "Mapbox GL JS 3.37.1（npm）",
   "Mapbox GL JS 1.13.3 (local fork)": "Mapbox GL JS 1.13.3（本地 fork）",
-  "OpenLayers 10.11.0 (experimental)": "OpenLayers 10.11.0（实验）"
+  "OpenLayers 10.11.0 (experimental)": "OpenLayers 10.11.0（实验）",
+  "Mapbox GL JS 1.13.3 WebGL2 (local fork)": "Mapbox GL JS 1.13.3 WebGL2（本地 fork）"
 }

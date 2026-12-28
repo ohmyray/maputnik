@@ -2,8 +2,18 @@ import { Buffer } from "buffer";
 import { createApp } from "vue";
 import { Context } from "cordis";
 import { SpecService, StyleService, assetCatalogPlugin, sourceCatalogPlugin } from "@maputnik/cordis";
-import { DEFAULT_MAPBOXGL_113_CSS_URL, MapService } from "@maputnik/map";
-import { LocalStorageStyleStore, getStyleUrlFromAddressbarAndRemoveItIfNeeded, loadStyleUrl } from "@maputnik/core";
+import {
+  DEFAULT_MAPBOXGL_113_CSS_URL,
+  DEFAULT_MAPBOXGL_113_WEBGL2_CSS_URL,
+  MapService,
+} from "@maputnik/map";
+import {
+  LocalStorageStyleStore,
+  MAPBOXGL_1_13_ENGINE_ID,
+  MAPBOXGL_1_13_WEBGL2_ENGINE_ID,
+  getStyleUrlFromAddressbarAndRemoveItIfNeeded,
+  loadStyleUrl,
+} from "@maputnik/core";
 import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -46,8 +56,16 @@ async function bootstrap() {
   ctx.plugin(MapService, {
     mapboxAccessToken: import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || undefined,
     rendererVersion: import.meta.env.VITE_RENDERER_VERSION || undefined,
-    mapboxGl113Url: import.meta.env.VITE_MAPBOXGL_113_URL || undefined,
-    mapboxGl113CssUrl: import.meta.env.VITE_MAPBOXGL_113_CSS_URL || DEFAULT_MAPBOXGL_113_CSS_URL,
+    mapboxGlEngines: {
+      [MAPBOXGL_1_13_ENGINE_ID]: {
+        scriptUrl: import.meta.env.VITE_MAPBOXGL_113_URL || undefined,
+        cssUrl: import.meta.env.VITE_MAPBOXGL_113_CSS_URL || DEFAULT_MAPBOXGL_113_CSS_URL,
+      },
+      [MAPBOXGL_1_13_WEBGL2_ENGINE_ID]: {
+        scriptUrl: import.meta.env.VITE_MAPBOXGL_113_WEBGL2_URL || undefined,
+        cssUrl: import.meta.env.VITE_MAPBOXGL_113_WEBGL2_CSS_URL || DEFAULT_MAPBOXGL_113_WEBGL2_CSS_URL,
+      },
+    },
   });
   ctx.plugin(UiService);
   ctx.plugin(layerListPlugin);
