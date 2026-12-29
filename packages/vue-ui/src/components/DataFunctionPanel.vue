@@ -15,6 +15,7 @@ import {
 } from "@maputnik/core";
 import type { DataFunctionValue, FieldSpec } from "@maputnik/core";
 import SpecValueInput from "./SpecValueInput.vue";
+import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
 
 /**
@@ -69,9 +70,7 @@ function stopLevel(stop: any): string | number {
   return typeof stop[0] === "object" && stop[0] !== null ? stop[0].value : stop[0];
 }
 
-function onZoomChange(idx: number, event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  const zoom = raw === "" ? undefined : Number(raw);
+function onZoomChange(idx: number, zoom: number | undefined) {
   const stop = stops.value![idx];
   emit(
     "update:modelValue",
@@ -79,14 +78,16 @@ function onZoomChange(idx: number, event: Event) {
   );
 }
 
-function onDataValueChange(idx: number, event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  const value = currentType.value === "categorical" ? raw : raw === "" ? 0 : Number(raw);
+function onDataValueChange(idx: number, value: string | number | undefined) {
   const stop = stops.value![idx];
   emit(
     "update:modelValue",
     setDataStop(props.modelValue, props.fieldSpec, idx, { zoom: stopZoom(stop), value }, stop[1]),
   );
+}
+
+function onCategoricalValueChange(idx: number, event: Event) {
+  onDataValueChange(idx, (event.target as HTMLInputElement).value);
 }
 
 function onOutputChange(idx: number, value: unknown) {
@@ -175,23 +176,28 @@ function onAddStop() {
         <tbody>
           <tr v-for="(stop, idx) in stops" :key="idx">
             <td>
-              <input
-                class="mut-input mut-input--number"
-                type="number"
-                min="0"
-                max="22"
-                :value="stopZoom(stop) ?? ''"
+              <NumberInput
+                :model-value="stopZoom(stop)"
+                :min="0"
+                :max="22"
                 :aria-label="`${label} ${t('Zoom')} ${idx + 1}`"
-                @change="onZoomChange(idx, $event)"
+                @update:model-value="(value) => onZoomChange(idx, value)"
               />
             </td>
             <td>
               <input
+                v-if="currentType === 'categorical'"
                 class="mut-input"
-                :type="currentType === 'categorical' ? 'text' : 'number'"
+                type="text"
                 :value="stopLevel(stop)"
                 :aria-label="`${label} ${t('Input value')} ${idx + 1}`"
-                @change="onDataValueChange(idx, $event)"
+                @change="onCategoricalValueChange(idx, $event)"
+              />
+              <NumberInput
+                v-else
+                :model-value="typeof stopLevel(stop) === 'number' ? stopLevel(stop) as number : undefined"
+                :aria-label="`${label} ${t('Input value')} ${idx + 1}`"
+                @update:model-value="(value) => onDataValueChange(idx, value)"
               />
             </td>
             <td>

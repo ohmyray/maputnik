@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
   type?: "number" | "string";
   defaultValue?: unknown[];
   ariaLabel?: string;
+  itemAriaLabels?: string[];
   dataWdKey?: string;
 }>(), {
   type: "string",
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 type DraftValue = string | number | undefined;
 
 const draft = ref<DraftValue[]>(normalize(props.modelValue));
+let hasEmitted = false;
 let lastEmitted: string | undefined;
 
 function normalize(value: unknown): DraftValue[] {
@@ -32,8 +34,9 @@ function normalize(value: unknown): DraftValue[] {
 }
 
 watch(() => props.modelValue, (value) => {
-  // 父组件接受了不完整状态（undefined）时不要清空用户正在填写的草稿
-  if (lastEmitted !== undefined && JSON.stringify(value) === lastEmitted) return;
+  // 父组件接受了刚提交的值（包括不完整的 undefined）时不要清空用户正在填写的草稿
+  if (hasEmitted && JSON.stringify(value) === lastEmitted) return;
+  hasEmitted = false;
   draft.value = normalize(value);
 }, { deep: true });
 
@@ -52,6 +55,7 @@ function isComplete(values: DraftValue[]): boolean {
 function emitDraft(next: DraftValue[]) {
   draft.value = next;
   const output = isComplete(next) ? next as Array<string | number> : undefined;
+  hasEmitted = true;
   lastEmitted = JSON.stringify(output);
   emit("update:modelValue", output);
 }
@@ -78,7 +82,7 @@ function onInput(index: number, event: Event) {
         :model-value="typeof draft[index] === 'number' ? draft[index] as number : undefined"
         :default-value="!hasAnyValue && Array.isArray(defaultValue) && typeof defaultValue[index] === 'number' ? defaultValue[index] as number : undefined"
         :required="hasAnyValue"
-        :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+        :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel ?? 'value'} ${index + 1}`"
         :data-wd-key="`array-input:${index}`"
         @update:model-value="onNumberInput(index, $event)"
       />
@@ -89,7 +93,7 @@ function onInput(index: number, event: Event) {
         :value="draft[index] ?? ''"
         :placeholder="placeholder(index)"
         :required="hasAnyValue"
-        :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+        :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel ?? 'value'} ${index + 1}`"
         :data-wd-key="`array-input:${index}`"
         @change="onInput(index, $event)"
       />

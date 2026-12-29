@@ -75,6 +75,13 @@ describe("LayerEditor", () => {
     await wrapper.find("[data-wd-key='layer-source']").setValue("roads");
     expect((ctx.style.layers[1] as any).source).toBe("roads");
 
+    const minZoomRange = wrapper.find("[data-wd-key='min-zoom.input-range']");
+    expect(minZoomRange.exists()).toBe(true);
+    expect(minZoomRange.attributes()).toMatchObject({ min: "0", max: "24", step: "any", type: "range" });
+    const maxZoomRange = wrapper.find("[data-wd-key='max-zoom.input-range']");
+    expect(maxZoomRange.exists()).toBe(true);
+    expect(maxZoomRange.attributes()).toMatchObject({ min: "0", max: "24", type: "range" });
+
     await wrapper.find("[data-wd-key='min-zoom.input-text']").setValue("5");
     expect((ctx.style.layers[1] as any).minzoom).toBe(5);
 
@@ -89,7 +96,7 @@ describe("LayerEditor", () => {
     expect((ctx.style.layers[1] as any).metadata?.["maputnik:comment"]).toBeUndefined();
   });
 
-  it("source 为 vector 且已抓取 vector_layers 时，source-layer 使用输入框 + datalist 自动补全", async () => {
+  it("source 为 vector 且已抓取 vector_layers 时，source-layer 使用组合框自动补全", async () => {
     const ctx = createTestContext(groupedStyle());
     ctx.style.setSourceCatalog({
       ...ctx.style.sourceCatalog,
@@ -100,9 +107,10 @@ describe("LayerEditor", () => {
     await wrapper.find("[data-wd-key='layer-source']").setValue("roads");
     const sourceLayer = wrapper.find("[data-wd-key='layer-source-layer']");
     expect(sourceLayer.element.tagName).toBe("INPUT");
-    expect(sourceLayer.attributes("list")).toBeTruthy();
-    const listId = sourceLayer.attributes("list")!;
-    expect(wrapper.findAll(`#${listId} option`).map(o => o.attributes("value"))).toEqual(["road", "rail"]);
+    await sourceLayer.trigger("focus");
+    const items = Array.from(sourceLayer.element.parentElement!.querySelectorAll(".maputnik-autocomplete-menu-item"))
+      .map(item => item.textContent);
+    expect(items).toEqual(["road", "rail"]);
 
     await sourceLayer.setValue("road");
     expect((ctx.style.layers[1] as any)["source-layer"]).toBe("road");

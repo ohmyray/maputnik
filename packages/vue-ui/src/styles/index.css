@@ -997,6 +997,15 @@
   min-width: 0;
 }
 
+.mut-inline-fields > .mut-array-input {
+  display: contents;
+}
+
+.mut-inline-fields > .mut-array-input > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .mut-list-editor {
   display: flex;
   flex-direction: column;
@@ -1412,6 +1421,43 @@
 .mut-autocomplete-input,
 .mut-url-input {
   width: 100%;
+}
+
+.mut-autocomplete-input {
+  position: relative;
+}
+
+.mut-font-list__item .mut-autocomplete-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.maputnik-autocomplete-menu {
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 2px 0;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+
+.maputnik-autocomplete-menu-item {
+  padding: 5px 8px;
+  color: var(--mut-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  cursor: pointer;
+  user-select: none;
+}
+
+.maputnik-autocomplete-menu-item:hover {
+  background: var(--mut-bg-muted);
+}
+
+.maputnik-autocomplete-menu-item-selected {
+  background: var(--mut-accent-soft);
+  color: var(--mut-text);
 }
 
 .mut-url-input__error {

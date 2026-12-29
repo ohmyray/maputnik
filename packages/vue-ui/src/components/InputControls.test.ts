@@ -19,6 +19,16 @@ describe("对齐 React InputSpec 的输入控件", () => {
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([undefined]);
     await inputs[1].setValue("6");
     expect(wrapper.emitted("update:modelValue")![1]).toEqual([[5, 6]]);
+
+    const controlled = mount(ArrayInput, {
+      props: { modelValue: [1, 2], length: 2, type: "number" },
+    });
+    const controlledInputs = controlled.findAll(".mut-number-input");
+    await controlledInputs[0].setValue("");
+    expect(controlled.emitted("update:modelValue")!.at(-1)).toEqual([undefined]);
+    await controlled.setProps({ modelValue: undefined });
+    await controlledInputs[0].setValue("5");
+    expect(controlled.emitted("update:modelValue")!.at(-1)).toEqual([[5, 2]]);
   });
 
   it("DynamicArrayInput：按类型追加/删除，删空发送 undefined，maxLength 限制添加", async () => {
@@ -63,18 +73,37 @@ describe("对齐 React InputSpec 的输入控件", () => {
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([undefined]);
   });
 
-  it("AutocompleteInput：可自由输入并渲染 datalist 候选", async () => {
+  it("AutocompleteInput：聚焦展示过滤菜单，支持键盘选择、实时提交与 Escape 关闭", async () => {
     const wrapper = mount(AutocompleteInput, {
-      props: { modelValue: "roads", options: ["roads", "rail"], dataWdKey: "demo-ac", ariaLabel: "Source Layer" },
+      props: { modelValue: "roads", options: [["roads", "Roads"], "rail"], dataWdKey: "demo-ac", ariaLabel: "Source Layer" },
     });
     const input = wrapper.find("[data-wd-key='demo-ac']");
     expect(input.element.tagName).toBe("INPUT");
-    const listId = input.attributes("list")!;
-    expect(wrapper.findAll(`#${listId} option`).map(o => o.attributes("value"))).toEqual(["roads", "rail"]);
+    expect(input.attributes("role")).toBe("combobox");
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(0);
+
+    await input.trigger("focus");
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["Roads"]);
 
     await input.setValue("");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([undefined]);
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["Roads", "rail"]);
+
+    await input.setValue("ra");
+    expect(wrapper.emitted("update:modelValue")![1]).toEqual(["ra"]);
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["rail"]);
+
+    await input.trigger("keydown", { key: "ArrowDown" });
+    expect(wrapper.find(".maputnik-autocomplete-menu-item-selected").text()).toBe("rail");
+    await input.trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("update:modelValue")![2]).toEqual(["rail"]);
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(0);
+
+    await input.trigger("focus");
+    await input.trigger("keydown", { key: "Escape" });
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(0);
+
     await input.setValue("custom");
-    expect(wrapper.emitted("update:modelValue")![1]).toEqual(["custom"]);
+    expect(wrapper.emitted("update:modelValue")![3]).toEqual(["custom"]);
   });
 });

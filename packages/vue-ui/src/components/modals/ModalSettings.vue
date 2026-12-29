@@ -7,8 +7,10 @@ import {
   type MapRendererFamily,
 } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
+import ArrayInput from "../ArrayInput.vue";
 import FieldBlock from "../FieldBlock.vue";
 import JsonLiteralInput from "../JsonLiteralInput.vue";
+import NumberInput from "../NumberInput.vue";
 import UrlInput from "../UrlInput.vue";
 import SpecValueInput from "../SpecValueInput.vue";
 import ModalShell from "./ModalShell.vue";
@@ -56,9 +58,8 @@ function onText(key: string, event: Event) {
   setRoot(key, value === "" ? undefined : value);
 }
 
-function onNumber(key: string, event: Event) {
-  const raw = textOf(event);
-  setRoot(key, raw === "" ? undefined : Number(raw));
+function setRootNumber(key: string, value: number | undefined) {
+  setRoot(key, value);
 }
 
 function onSectionText(section: "light" | "terrain" | "sky" | "transition" | "projection", property: string, event: Event) {
@@ -66,9 +67,13 @@ function onSectionText(section: "light" | "terrain" | "sky" | "transition" | "pr
   setSection(section, property, value === "" ? undefined : value);
 }
 
-function onSectionNumber(section: "light" | "terrain" | "sky" | "transition" | "projection", property: string, event: Event) {
-  const raw = textOf(event);
-  setSection(section, property, raw === "" ? undefined : Number(raw));
+function setSectionNumber(section: "light" | "terrain" | "sky" | "transition" | "projection", property: string, value: number | undefined) {
+  setSection(section, property, value);
+}
+
+function fieldDefault(field: any): number | undefined {
+  const value = field?.default;
+  return typeof value === "number" ? value : undefined;
 }
 
 const metadata = computed<Record<string, any>>(() => (style.value.metadata as Record<string, any>) ?? {});
@@ -128,34 +133,20 @@ function onSpriteChange(event: Event) {
   setRoot("sprite", raw);
 }
 
-const centerLng = computed<number | "">(() => style.value.center?.[0] ?? "");
-const centerLat = computed<number | "">(() => style.value.center?.[1] ?? "");
-
-function onCenter(index: 0 | 1, event: Event) {
-  const raw = textOf(event);
-  const current = Array.isArray(style.value.center) ? style.value.center.slice() : [0, 0];
-  current[index] = raw === "" ? 0 : Number(raw);
-  setRoot("center", current);
-}
+const centerValue = computed<unknown[] | undefined>(() => (
+  Array.isArray(style.value.center) ? style.value.center : undefined
+));
 
 const light = computed<any>(() => style.value.light ?? {});
+const lightPositionValue = computed<unknown[] | undefined>(() => (
+  Array.isArray(light.value.position) ? light.value.position : undefined
+));
 const terrain = computed<any>(() => style.value.terrain ?? {});
 const sky = computed<any>(() => style.value.sky ?? {});
 const transition = computed<any>(() => style.value.transition ?? {});
 const projection = computed<any>(() => style.value.projection ?? {});
 
 const lightAnchors = computed<string[]>(() => Object.keys(spec.value?.light?.anchor?.values ?? { map: {}, viewport: {} }));
-const lightPositions = computed<number[]>(() => {
-  const value = light.value.position;
-  return Array.isArray(value) && value.length >= 3 ? value.slice(0, 3) : [1.15, 210, 30];
-});
-
-function onLightPosition(index: number, event: Event) {
-  const raw = textOf(event);
-  const next = lightPositions.value.slice();
-  next[index] = raw === "" ? 0 : Number(raw);
-  setSection("light", "position", next);
-}
 
 function useCurrentView() {
   const view = props.currentView;
@@ -221,24 +212,31 @@ function useCurrentView() {
     <div class="mut-form-grid">
       <FieldBlock :label="t('Center')" :field-spec="spec.$root?.center ?? {}">
         <div class="mut-inline-fields">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="centerLng" :aria-label="`${t('Center')} longitude`" @change="onCenter(0, $event)" />
-          <input class="mut-input mut-input--number" type="number" step="any" :value="centerLat" :aria-label="`${t('Center')} latitude`" @change="onCenter(1, $event)" />
+          <ArrayInput
+            :model-value="centerValue"
+            :length="2"
+            type="number"
+            :default-value="[0, 0]"
+            :aria-label="t('Center')"
+            :item-aria-labels="[`${t('Center')} longitude`, `${t('Center')} latitude`]"
+            @update:model-value="setRoot('center', $event)"
+          />
         </div>
       </FieldBlock>
       <FieldBlock :label="t('Zoom')" :field-spec="spec.$root?.zoom ?? {}">
-        <input class="mut-input mut-input--number" type="number" step="any" :value="style.zoom ?? ''" data-wd-key="modal:settings.zoom" @change="onNumber('zoom', $event)" />
+        <NumberInput :model-value="typeof style.zoom === 'number' ? style.zoom : undefined" :default-value="fieldDefault(spec.$root?.zoom) ?? 0" data-wd-key="modal:settings.zoom" @update:model-value="setRootNumber('zoom', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Bearing')" :field-spec="spec.$root?.bearing ?? {}">
-        <input class="mut-input mut-input--number" type="number" step="any" :value="style.bearing ?? ''" data-wd-key="modal:settings.bearing" @change="onNumber('bearing', $event)" />
+        <NumberInput :model-value="typeof style.bearing === 'number' ? style.bearing : undefined" :default-value="fieldDefault(spec.$root?.bearing)" data-wd-key="modal:settings.bearing" @update:model-value="setRootNumber('bearing', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Pitch')" :field-spec="spec.$root?.pitch ?? {}">
-        <input class="mut-input mut-input--number" type="number" step="any" :value="style.pitch ?? ''" data-wd-key="modal:settings.pitch" @change="onNumber('pitch', $event)" />
+        <NumberInput :model-value="typeof style.pitch === 'number' ? style.pitch : undefined" :default-value="fieldDefault(spec.$root?.pitch)" data-wd-key="modal:settings.pitch" @update:model-value="setRootNumber('pitch', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Roll')" :field-spec="spec.$root?.roll ?? {}">
-        <input class="mut-input mut-input--number" type="number" step="any" :value="style.roll ?? ''" data-wd-key="modal:settings.roll" @change="onNumber('roll', $event)" />
+        <NumberInput :model-value="typeof style.roll === 'number' ? style.roll : undefined" :default-value="fieldDefault(spec.$root?.roll)" data-wd-key="modal:settings.roll" @update:model-value="setRootNumber('roll', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Center altitude')" :field-spec="spec.$root?.centerAltitude ?? {}">
-        <input class="mut-input mut-input--number" type="number" step="any" :value="style.centerAltitude ?? ''" data-wd-key="modal:settings.center-altitude" @change="onNumber('centerAltitude', $event)" />
+        <NumberInput :model-value="typeof style.centerAltitude === 'number' ? style.centerAltitude : undefined" :default-value="fieldDefault(spec.$root?.centerAltitude)" data-wd-key="modal:settings.center-altitude" @update:model-value="setRootNumber('centerAltitude', $event)" />
       </FieldBlock>
     </div>
 
@@ -255,11 +253,18 @@ function useCurrentView() {
           <SpecValueInput :model-value="light.color" :field-spec="spec.light?.color ?? { type: 'color' }" field-name="light-color" @update:model-value="setSection('light', 'color', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Light intensity')" :field-spec="spec.light?.intensity ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="light.intensity ?? ''" data-wd-key="modal:settings.light-intensity" @change="onSectionNumber('light', 'intensity', $event)" />
+          <NumberInput :model-value="typeof light.intensity === 'number' ? light.intensity : undefined" :default-value="fieldDefault(spec.light?.intensity)" data-wd-key="modal:settings.light-intensity" @update:model-value="setSectionNumber('light', 'intensity', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Light position')" :field-spec="spec.light?.position ?? {}">
           <div class="mut-inline-fields">
-            <input v-for="(item, index) in lightPositions" :key="index" class="mut-input mut-input--number" type="number" step="any" :value="item" :aria-label="`${t('Light position')} ${index + 1}`" @change="onLightPosition(index, $event)" />
+            <ArrayInput
+              :model-value="lightPositionValue"
+              :length="3"
+              type="number"
+              :default-value="[1.15, 210, 30]"
+              :aria-label="t('Light position')"
+              @update:model-value="setSection('light', 'position', $event)"
+            />
           </div>
         </FieldBlock>
       </div>
@@ -272,7 +277,7 @@ function useCurrentView() {
           <input class="mut-input" type="text" :value="terrain.source ?? ''" data-wd-key="modal:settings.maputnik:terrain_source" @change="onSectionText('terrain', 'source', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Terrain exaggeration')" :field-spec="spec.terrain?.exaggeration ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="terrain.exaggeration ?? ''" data-wd-key="modal:settings.terrain-exaggeration" @change="onSectionNumber('terrain', 'exaggeration', $event)" />
+          <NumberInput :model-value="typeof terrain.exaggeration === 'number' ? terrain.exaggeration : undefined" :default-value="fieldDefault(spec.terrain?.exaggeration)" data-wd-key="modal:settings.terrain-exaggeration" @update:model-value="setSectionNumber('terrain', 'exaggeration', $event)" />
         </FieldBlock>
       </div>
     </section>
@@ -290,16 +295,16 @@ function useCurrentView() {
           <SpecValueInput :model-value="sky['fog-color']" :field-spec="spec.sky?.['fog-color'] ?? { type: 'color' }" field-name="fog-color" @update:model-value="setSection('sky', 'fog-color', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Sky horizon blend')" :field-spec="spec.sky?.['sky-horizon-blend'] ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="sky['sky-horizon-blend'] ?? ''" data-wd-key="modal:settings.sky-horizon-blend" @change="onSectionNumber('sky', 'sky-horizon-blend', $event)" />
+          <NumberInput :model-value="typeof sky['sky-horizon-blend'] === 'number' ? sky['sky-horizon-blend'] : undefined" :default-value="fieldDefault(spec.sky?.['sky-horizon-blend'])" data-wd-key="modal:settings.sky-horizon-blend" @update:model-value="setSectionNumber('sky', 'sky-horizon-blend', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Horizon fog blend')" :field-spec="spec.sky?.['horizon-fog-blend'] ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="sky['horizon-fog-blend'] ?? ''" data-wd-key="modal:settings.horizon-fog-blend" @change="onSectionNumber('sky', 'horizon-fog-blend', $event)" />
+          <NumberInput :model-value="typeof sky['horizon-fog-blend'] === 'number' ? sky['horizon-fog-blend'] : undefined" :default-value="fieldDefault(spec.sky?.['horizon-fog-blend'])" data-wd-key="modal:settings.horizon-fog-blend" @update:model-value="setSectionNumber('sky', 'horizon-fog-blend', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Fog ground blend')" :field-spec="spec.sky?.['fog-ground-blend'] ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="sky['fog-ground-blend'] ?? ''" data-wd-key="modal:settings.fog-ground-blend" @change="onSectionNumber('sky', 'fog-ground-blend', $event)" />
+          <NumberInput :model-value="typeof sky['fog-ground-blend'] === 'number' ? sky['fog-ground-blend'] : undefined" :default-value="fieldDefault(spec.sky?.['fog-ground-blend'])" data-wd-key="modal:settings.fog-ground-blend" @update:model-value="setSectionNumber('sky', 'fog-ground-blend', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Atmosphere blend')" :field-spec="spec.sky?.['atmosphere-blend'] ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="sky['atmosphere-blend'] ?? ''" data-wd-key="modal:settings.atmosphere-blend" @change="onSectionNumber('sky', 'atmosphere-blend', $event)" />
+          <NumberInput :model-value="typeof sky['atmosphere-blend'] === 'number' ? sky['atmosphere-blend'] : undefined" :default-value="fieldDefault(spec.sky?.['atmosphere-blend'])" data-wd-key="modal:settings.atmosphere-blend" @update:model-value="setSectionNumber('sky', 'atmosphere-blend', $event)" />
         </FieldBlock>
       </div>
     </section>
@@ -308,10 +313,10 @@ function useCurrentView() {
       <h3>{{ t("Transition & Projection") }}</h3>
       <div class="mut-form-grid">
         <FieldBlock :label="t('Transition delay')" :field-spec="spec.transition?.delay ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="transition.delay ?? ''" data-wd-key="modal:settings.transition-delay" @change="onSectionNumber('transition', 'delay', $event)" />
+          <NumberInput :model-value="typeof transition.delay === 'number' ? transition.delay : undefined" :default-value="fieldDefault(spec.transition?.delay)" data-wd-key="modal:settings.transition-delay" @update:model-value="setSectionNumber('transition', 'delay', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Transition duration')" :field-spec="spec.transition?.duration ?? {}">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="transition.duration ?? ''" data-wd-key="modal:settings.transition-duration" @change="onSectionNumber('transition', 'duration', $event)" />
+          <NumberInput :model-value="typeof transition.duration === 'number' ? transition.duration : undefined" :default-value="fieldDefault(spec.transition?.duration)" data-wd-key="modal:settings.transition-duration" @update:model-value="setSectionNumber('transition', 'duration', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Projection')" :field-spec="spec.$root?.projection ?? {}">
           <select class="mut-select" :value="projection.type ?? ''" data-wd-key="modal:settings.projection" @change="onSectionText('projection', 'type', $event)">

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { SourceEditorMode } from "@maputnik/core";
+import ArrayInput from "../ArrayInput.vue";
 import FieldBlock from "../FieldBlock.vue";
 import JsonCodeEditor from "../JsonCodeEditor.vue";
+import NumberInput from "../NumberInput.vue";
 import DynamicArrayInput from "../DynamicArrayInput.vue";
 import UrlInput from "../UrlInput.vue";
 import { t } from "../../i18n";
@@ -43,9 +45,8 @@ function setStringValue(key: string, value: string | undefined) {
   patch({ [key]: value === "" ? undefined : value });
 }
 
-function setNumber(key: string, event: Event) {
-  const raw = inputValue(event);
-  patch({ [key]: raw === "" ? undefined : Number(raw) });
+function setNumber(key: string, value: number | undefined) {
+  patch({ [key]: value });
 }
 
 function setBoolean(key: string, event: Event) {
@@ -66,10 +67,9 @@ function coordinates(): number[][] {
   return Array.isArray(value) && value.length === 4 ? value.map(pair => [pair?.[0] ?? 0, pair?.[1] ?? 0]) : [[0, 0], [0, 0], [0, 0], [0, 0]];
 }
 
-function setCoordinate(pairIndex: number, axis: 0 | 1, event: Event) {
-  const next = coordinates().map(pair => pair.slice());
-  const raw = inputValue(event);
-  next[pairIndex][axis] = raw === "" ? 0 : Number(raw);
+function setCoordinate(pairIndex: number, value: unknown[] | undefined) {
+  const next = coordinates().map(pair => pair.slice()) as unknown[];
+  next[pairIndex] = value;
   patch({ coordinates: next });
 }
 
@@ -151,10 +151,10 @@ function onPromoteIdMapping(value: unknown) {
         <UrlInput :model-value="pmtilesUrl" data-wd-key="modal:sources.add.source_url" @update:model-value="onPmtilesUrl" />
       </FieldBlock>
       <FieldBlock :label="t('Min Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? ''" data-wd-key="modal:sources.add.minzoom" @change="setNumber('minzoom', $event)" />
+        <NumberInput :model-value="typeof source.minzoom === 'number' ? source.minzoom : undefined" data-wd-key="modal:sources.add.minzoom" @update:model-value="setNumber('minzoom', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Max Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? ''" data-wd-key="modal:sources.add.maxzoom" @change="setNumber('maxzoom', $event)" />
+        <NumberInput :model-value="typeof source.maxzoom === 'number' ? source.maxzoom : undefined" data-wd-key="modal:sources.add.maxzoom" @update:model-value="setNumber('maxzoom', $event)" />
       </FieldBlock>
     </template>
 
@@ -193,18 +193,16 @@ function onPromoteIdMapping(value: unknown) {
         </select>
       </FieldBlock>
       <FieldBlock :label="t('Min Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.minzoom ?? 0" data-wd-key="modal:sources.add.minzoom" @change="setNumber('minzoom', $event)" />
+        <NumberInput :model-value="typeof source.minzoom === 'number' ? source.minzoom : 0" data-wd-key="modal:sources.add.minzoom" @update:model-value="setNumber('minzoom', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Max Zoom')">
-        <input class="mut-input mut-input--number" type="number" :value="source.maxzoom ?? 22" data-wd-key="modal:sources.add.maxzoom" @change="setNumber('maxzoom', $event)" />
+        <NumberInput :model-value="typeof source.maxzoom === 'number' ? source.maxzoom : 22" data-wd-key="modal:sources.add.maxzoom" @update:model-value="setNumber('maxzoom', $event)" />
       </FieldBlock>
       <FieldBlock v-if="isTileSizeMode" :label="t('Tile Size')">
-        <input
-          class="mut-input mut-input--number"
-          type="number"
-          :value="source.tileSize ?? (isRasterDemMode ? 256 : 512)"
+        <NumberInput
+          :model-value="typeof source.tileSize === 'number' ? source.tileSize : (isRasterDemMode ? 256 : 512)"
           data-wd-key="modal:sources.add.tile_size"
-          @change="setNumber('tileSize', $event)"
+          @update:model-value="setNumber('tileSize', $event)"
         />
       </FieldBlock>
       <FieldBlock v-if="isRasterDemMode" :label="t('Encoding')">
@@ -235,13 +233,20 @@ function onPromoteIdMapping(value: unknown) {
 
     <div v-if="isImageOrVideo" class="mut-form-grid">
       <FieldBlock
-        v-for="(pair, pairIndex) in coordinates()"
+        v-for="(_pair, pairIndex) in coordinates()"
         :key="pairIndex"
         :label="t(coordinateNames[pairIndex])"
       >
         <div class="mut-inline-fields">
-          <input class="mut-input mut-input--number" type="number" step="any" :value="pair[0]" :aria-label="`${t(coordinateNames[pairIndex])} longitude`" @change="setCoordinate(pairIndex, 0, $event)" />
-          <input class="mut-input mut-input--number" type="number" step="any" :value="pair[1]" :aria-label="`${t(coordinateNames[pairIndex])} latitude`" @change="setCoordinate(pairIndex, 1, $event)" />
+          <ArrayInput
+            :model-value="source.coordinates?.[pairIndex]"
+            :length="2"
+            type="number"
+            :default-value="[0, 0]"
+            :aria-label="t(coordinateNames[pairIndex])"
+            :item-aria-labels="[`${t(coordinateNames[pairIndex])} longitude`, `${t(coordinateNames[pairIndex])} latitude`]"
+            @update:model-value="setCoordinate(pairIndex, $event)"
+          />
         </div>
       </FieldBlock>
     </div>

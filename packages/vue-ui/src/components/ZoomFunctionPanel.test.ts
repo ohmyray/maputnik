@@ -36,8 +36,8 @@ describe("ZoomFunctionPanel", () => {
 
     const rows = wrapper.findAll(".mut-stops-table tbody tr");
     expect(rows).toHaveLength(2);
-    expect((rows[0].find("input[type='number']").element as HTMLInputElement).value).toBe("0");
-    expect((rows[1].find("input[type='number']").element as HTMLInputElement).value).toBe("10");
+    expect((rows[0].find(".mut-number-input").element as HTMLInputElement).value).toBe("0");
+    expect((rows[1].find(".mut-number-input").element as HTMLInputElement).value).toBe("10");
   });
 
   it("修改 base、zoom 与输出值会生成新的 zoom 函数", async () => {
@@ -46,11 +46,11 @@ describe("ZoomFunctionPanel", () => {
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ base: 2, stops: [[0, 1], [10, 5]] }]);
 
     const firstRow = wrapper.findAll(".mut-stops-table tbody tr")[0];
-    await firstRow.find("input[type='number']").setValue("3");
+    await firstRow.find(".mut-number-input").setValue("3");
     expect(wrapper.emitted("update:modelValue")![1]).toEqual([{ base: 1.5, stops: [[3, 1], [10, 5]] }]);
 
     const secondRow = wrapper.findAll(".mut-stops-table tbody tr")[1];
-    await secondRow.find("input[type='number']").setValue("8");
+    await secondRow.find(".mut-number-input").setValue("8");
     expect(wrapper.emitted("update:modelValue")![2]).toEqual([{ base: 1.5, stops: [[0, 1], [8, 5]] }]);
   });
 

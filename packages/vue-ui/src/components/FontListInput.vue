@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import AutocompleteInput from "./AutocompleteInput.vue";
 import { t } from "../i18n";
 
 /**
  * 字体栈输入（对应 React 版 InputFont.tsx）：始终保留尾部一个空输入框，
- * 每项给出 `ctx.spec.fonts`（通过 fieldSpec.values 传入）的候选列表。
+ * 每项使用组合框给出 `ctx.spec.fonts`（通过 fieldSpec.values 传入）的候选列表。
  */
 const props = withDefaults(defineProps<{
   modelValue?: string[];
@@ -54,15 +55,13 @@ function removeAt(index: number) {
 <template>
   <ul class="mut-font-list" :data-wd-key="dataWdKey">
     <li v-for="(value, index) in rows" :key="index" class="mut-font-list__item">
-      <input
-        class="mut-input"
-        type="text"
-        :value="value"
-        :list="fonts.length ? `mut-font-options-${ariaLabel}` : undefined"
+      <AutocompleteInput
+        :model-value="value"
+        :options="fonts"
         :placeholder="index === rows.length - 1 ? t('Add font') : t('No value')"
         :aria-label="`${ariaLabel} ${index + 1}`"
         data-wd-key="font-input"
-        @change="updateAt(index, ($event.target as HTMLInputElement).value)"
+        @update:model-value="updateAt(index, $event ?? '')"
       />
       <button
         v-if="index < rows.length - 1"
@@ -73,7 +72,4 @@ function removeAt(index: number) {
       >×</button>
     </li>
   </ul>
-  <datalist v-if="fonts.length" :id="`mut-font-options-${ariaLabel}`">
-    <option v-for="font in fonts" :key="font" :value="font"></option>
-  </datalist>
 </template>

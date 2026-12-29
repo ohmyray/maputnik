@@ -12,8 +12,7 @@ describe("SingleFilterEditor", () => {
     expect(inputs).toHaveLength(2);
     expect((inputs[0].element as HTMLInputElement).value).toBe("kind");
     expect((inputs[1].element as HTMLInputElement).value).toBe("city");
-    expect(inputs[0].attributes("list")).toBeTruthy();
-    expect(wrapper.findAll("datalist option").map(option => option.attributes("value"))).toEqual(["kind", "name"]);
+    expect(wrapper.find("datalist").exists()).toBe(false);
 
     const options = wrapper.find("select").findAll("option").map(option => option.element.value);
     expect(options).toEqual(otherFilterOps);
@@ -65,9 +64,17 @@ describe("SingleFilterEditor", () => {
     expect(numeric.emitted("update:modelValue")![0]).toEqual([[">=", "rank", 3]]);
   });
 
-  it("没有可用属性时不会渲染 datalist", () => {
-    const wrapper = mount(SingleFilterEditor, { props: { filter: ["==", "kind", "city"] } });
-    expect(wrapper.find("datalist").exists()).toBe(false);
-    expect(wrapper.find("input").attributes("list")).toBeUndefined();
+  it("可用属性通过组合框菜单展示，空属性列表不显示候选项", async () => {
+    const withProps = mount(SingleFilterEditor, {
+      props: { filter: ["==", "kind", "city"], properties: { kind: {}, name: {} } },
+    });
+    const input = withProps.find(".mut-single-filter__prop");
+    await input.setValue("");
+    expect(withProps.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["kind", "name"]);
+    expect(withProps.find("datalist").exists()).toBe(false);
+
+    const withoutProps = mount(SingleFilterEditor, { props: { filter: ["==", "kind", "city"] } });
+    await withoutProps.find("input").trigger("focus");
+    expect(withoutProps.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(0);
   });
 });

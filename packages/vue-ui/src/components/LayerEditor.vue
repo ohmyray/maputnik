@@ -148,18 +148,8 @@ function onSourceLayerChange(value: string | undefined) {
   ctx.style.changeLayerProperty(index.value, null, "source-layer", value);
 }
 
-function onMinzoomRange(event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  ctx.style.changeLayerProperty(index.value, null, "minzoom", raw === "" ? undefined : Number(raw));
-}
-
 function onMinzoomChange(value: number | undefined) {
   ctx.style.changeLayerProperty(index.value, null, "minzoom", value);
-}
-
-function onMaxzoomRange(event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  ctx.style.changeLayerProperty(index.value, null, "maxzoom", raw === "" ? undefined : Number(raw));
 }
 
 function onMaxzoomChange(value: number | undefined) {
@@ -302,53 +292,31 @@ function onLayerJsonChange(value: unknown) {
             </FieldBlock>
 
             <FieldBlock :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message" data-wd-key="min-zoom">
-              <div class="mut-number-container" data-wd-key="min-zoom.input">
-                <input
-                  class="mut-input-range"
-                  type="range"
-                  min="0"
-                  max="24"
-                  step="any"
-                  :value="(layer as any).minzoom ?? 0"
-                  :aria-label="`${t('Min Zoom')} range`"
-                  data-wd-key="min-zoom.input-range"
-                  @input="onMinzoomRange"
-                />
-                <NumberInput
-                  :model-value="typeof (layer as any).minzoom === 'number' ? (layer as any).minzoom : undefined"
-                  :default-value="Number(minZoomSpec.default ?? 0)"
-                  :min="0"
-                  :max="24"
-                  :aria-label="t('Min Zoom')"
-                  data-wd-key="min-zoom.input-text"
-                  @update:model-value="onMinzoomChange"
-                />
-              </div>
+              <NumberInput
+                :model-value="typeof (layer as any).minzoom === 'number' ? (layer as any).minzoom : undefined"
+                :default-value="Number(minZoomSpec.default ?? 0)"
+                :min="0"
+                :max="24"
+                allow-range
+                :range-step="1"
+                :aria-label="t('Min Zoom')"
+                data-wd-key="min-zoom.input"
+                @update:model-value="onMinzoomChange"
+              />
             </FieldBlock>
 
             <FieldBlock :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message" data-wd-key="max-zoom">
-              <div class="mut-number-container" data-wd-key="max-zoom.input">
-                <input
-                  class="mut-input-range"
-                  type="range"
-                  min="0"
-                  max="24"
-                  step="any"
-                  :value="(layer as any).maxzoom ?? 24"
-                  :aria-label="`${t('Max Zoom')} range`"
-                  data-wd-key="max-zoom.input-range"
-                  @input="onMaxzoomRange"
-                />
-                <NumberInput
-                  :model-value="typeof (layer as any).maxzoom === 'number' ? (layer as any).maxzoom : undefined"
-                  :default-value="Number(maxZoomSpec.default ?? 24)"
-                  :min="0"
-                  :max="24"
-                  :aria-label="t('Max Zoom')"
-                  data-wd-key="max-zoom.input-text"
-                  @update:model-value="onMaxzoomChange"
-                />
-              </div>
+              <NumberInput
+                :model-value="typeof (layer as any).maxzoom === 'number' ? (layer as any).maxzoom : undefined"
+                :default-value="Number(maxZoomSpec.default ?? 24)"
+                :min="0"
+                :max="24"
+                allow-range
+                :range-step="1"
+                :aria-label="t('Max Zoom')"
+                data-wd-key="max-zoom.input"
+                @update:model-value="onMaxzoomChange"
+              />
             </FieldBlock>
 
             <FieldBlock

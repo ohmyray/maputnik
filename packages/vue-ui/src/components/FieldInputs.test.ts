@@ -15,8 +15,9 @@ describe("FontListInput", () => {
     });
     const inputs = wrapper.findAll("input");
     expect(inputs).toHaveLength(2);
-    expect(inputs[1].attributes("list")).toBe("mut-font-options-text-font");
-    expect(wrapper.findAll("datalist option").map(o => o.attributes("value"))).toEqual(["Open Sans Regular", "Noto Sans"]);
+    expect(wrapper.find("datalist").exists()).toBe(false);
+    await inputs[1].trigger("focus");
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["Open Sans Regular", "Noto Sans"]);
 
     await inputs[1].setValue("Noto Sans");
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Open Sans Regular", "Noto Sans"]]);
@@ -77,7 +78,8 @@ describe("SpecValueInput 字体与图标属性分派", () => {
       },
     });
     expect(wrapper.find(".mut-font-list").exists()).toBe(true);
-    expect(wrapper.findAll("datalist option")).toHaveLength(2);
+    await wrapper.findAll("input")[1].trigger("focus");
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(2);
     await wrapper.findAll("input")[1].setValue("Noto Sans");
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Open Sans Regular", "Noto Sans"]]);
   });
@@ -126,8 +128,9 @@ describe("LayerEditor 过滤器字段补全", () => {
     const wrapper = mountWithCordis(LayerEditor, ctx);
     const input = wrapper.find(".mut-single-filter__prop");
     expect(input.exists()).toBe(true);
-    const listId = input.attributes("list");
-    expect(wrapper.findAll(`#${listId} option`).map(o => o.attributes("value"))).toEqual(["class", "name", "oneway"]);
+    await input.setValue("");
     await nextTick();
+    await nextTick();
+    expect(wrapper.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["class", "name", "oneway"]);
   });
 });

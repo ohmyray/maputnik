@@ -93,7 +93,7 @@ describe("DataFunctionPanel", () => {
     }]);
 
     const rows3 = wrapper.findAll(".mut-stops-table tbody tr");
-    await rows3[1].findAll("input[type='text']")[1].setValue("#0000ff");
+    await rows3[1].find(".mut-color-input__text").setValue("#0000ff");
     expect(wrapper.emitted("update:modelValue")![2]).toEqual([{
       ...categoricalValue,
       stops: [
@@ -129,8 +129,10 @@ describe("DataFunctionPanel", () => {
     } as DataFunctionValue;
     const wrapper = mountPanel(value, numericSpec);
     const rows = wrapper.findAll(".mut-stops-table tbody tr");
-    expect(rows[0].findAll("input")[1].attributes("type")).toBe("number");
-    await rows[0].findAll("input")[1].setValue("7");
+    const valueInput = rows[0].findAll("input")[1];
+    expect(valueInput.classes()).toContain("mut-number-input");
+    expect(valueInput.attributes("type")).toBe("text");
+    await valueInput.setValue("7");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{
       ...value,
       stops: [

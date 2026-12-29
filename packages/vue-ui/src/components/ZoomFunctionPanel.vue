@@ -11,6 +11,7 @@ import {
 } from "@maputnik/core";
 import type { FieldSpec, ZoomFunctionValue } from "@maputnik/core";
 import SpecValueInput from "./SpecValueInput.vue";
+import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
 
 /**
@@ -46,9 +47,7 @@ function onBaseChange(value: unknown) {
   emit("update:modelValue", changeFunctionBase(props.modelValue, value === undefined ? undefined : Number(value)));
 }
 
-function onZoomChange(idx: number, event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  const zoom = raw === "" ? undefined : Number(raw);
+function onZoomChange(idx: number, zoom: number | undefined) {
   emit("update:modelValue", setZoomStop(props.modelValue, idx, zoom, stops.value[idx][1]));
 }
 
@@ -107,14 +106,12 @@ function onAddStop() {
         <tbody>
           <tr v-for="(stop, idx) in stops" :key="idx">
             <td>
-              <input
-                class="mut-input mut-input--number"
-                type="number"
-                min="0"
-                max="22"
-                :value="stop[0] ?? ''"
+              <NumberInput
+                :model-value="typeof stop[0] === 'number' ? stop[0] : undefined"
+                :min="0"
+                :max="22"
                 :aria-label="`${label} ${t('Zoom')} ${idx + 1}`"
-                @change="onZoomChange(idx, $event)"
+                @update:model-value="(value) => onZoomChange(idx, value)"
               />
             </td>
             <td>

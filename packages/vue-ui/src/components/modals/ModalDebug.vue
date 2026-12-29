@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from "vue";
+import NumberInput from "../NumberInput.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
 
@@ -48,9 +49,7 @@ function toggleDebugToolbox(event: Event) {
 
 let maxZoomTimer: number | undefined;
 
-function onMaxZoom(event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  const value = raw === "" ? undefined : Number(raw);
+function onMaxZoom(value: number | undefined) {
   if (maxZoomTimer !== undefined) window.clearTimeout(maxZoomTimer);
   maxZoomTimer = window.setTimeout(() => {
     maxZoomTimer = undefined;
@@ -105,14 +104,12 @@ const osmLink = computed(() => {
       <div v-if="!isOpenLayers" class="mut-field">
         <div class="mut-field__head"><div class="mut-field__label"><span>{{ t("Max Zoom") }}</span></div></div>
         <div class="mut-field__body">
-          <input
-            class="mut-input mut-input--number"
-            type="number"
-            min="0"
-            :value="options.maxZoom ?? ''"
+          <NumberInput
+            :model-value="typeof options.maxZoom === 'number' ? options.maxZoom : undefined"
+            :min="0"
             data-wd-key="modal:debug.max-zoom"
             :aria-label="t('Max Zoom')"
-            @change="onMaxZoom"
+            @update:model-value="onMaxZoom"
           />
         </div>
       </div>

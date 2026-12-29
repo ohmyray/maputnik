@@ -238,7 +238,7 @@ describe("SourceTypeEditor", () => {
     await wrapper.setProps({ mode: "image", source: { type: "image", url: "https://x/a.png", coordinates: [[0, 0], [0, 0], [0, 0], [0, 0]] } });
     await wrapper.find("[data-wd-key='source-url']").setValue("https://x/b.png");
     expect(await applySourceEmit(wrapper)).toMatchObject({ url: "https://x/b.png" });
-    const coordInputs = wrapper.findAll("input[type='number']");
+    const coordInputs = wrapper.findAll(".mut-number-input");
     await coordInputs[0].setValue("1");
     expect(await applySourceEmit(wrapper)).toMatchObject({ coordinates: [[1, 0], [0, 0], [0, 0], [0, 0]] });
     await coordInputs[1].setValue("2");
@@ -257,11 +257,11 @@ describe("SourceTypeEditor", () => {
     const wrapper = mount(SourceTypeEditor, {
       props: { mode: "tilexyz_raster-dem" as const, source: { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"] } },
     });
-    await wrapper.find("[data-wd-key='modal:sources.add.tile_size']").setValue("256");
+    await wrapper.find("[data-wd-key='modal:sources.add.tile_size']").setValue("128");
     await applySourceEmit(wrapper);
     await wrapper.find("[data-wd-key='source-encoding']").setValue("terrarium");
     await applySourceEmit(wrapper);
-    expect(wrapper.emitted("update:source")!.at(-1)![0]).toMatchObject({ tileSize: 256, encoding: "terrarium" });
+    expect(wrapper.emitted("update:source")!.at(-1)![0]).toMatchObject({ tileSize: 128, encoding: "terrarium" });
     expect(wrapper.find("[data-wd-key='source-attribution']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='source-volatile']").exists()).toBe(false);
 
@@ -671,6 +671,7 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
       expect(wrapper.emitted("update:debug")!.length).toBe(1);
       vi.advanceTimersByTime(500);
       expect(wrapper.emitted("update:debug")!.at(-1)).toEqual([{ maxZoom: 17 }]);
+      await wrapper.setProps({ debugOptions: { maxZoom: 17 } });
       await wrapper.find("[data-wd-key='modal:debug.max-zoom']").setValue("");
       vi.advanceTimersByTime(500);
       expect(wrapper.emitted("update:debug")!.at(-1)).toEqual([{ maxZoom: undefined }]);
