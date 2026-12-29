@@ -39,14 +39,18 @@ describe("FieldBlock", () => {
     });
     const btn = wrapper.find(".mut-field__doc-btn");
     expect(btn.exists()).toBe(true);
+    expect(btn.attributes("data-wd-key")).toBe("field-doc-button-A");
+    expect(btn.attributes("aria-label")).toBe("open property documentation");
     expect(wrapper.find(".mut-field__doc").exists()).toBe(false);
 
     await btn.trigger("click");
     expect(wrapper.find(".mut-field__doc").text()).toBe("一段属性说明");
     expect(btn.attributes("aria-expanded")).toBe("true");
+    expect(btn.attributes("aria-label")).toBe("close property documentation");
 
     await btn.trigger("click");
     expect(wrapper.find(".mut-field__doc").exists()).toBe(false);
     expect(btn.attributes("aria-expanded")).toBe("false");
+    expect(btn.attributes("aria-label")).toBe("open property documentation");
   });
 });

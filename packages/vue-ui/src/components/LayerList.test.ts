@@ -182,6 +182,40 @@ describe("LayerList", () => {
     expect(wrapper.find("[data-wd-key='layer-list-item:water-dot-copy:name']").exists()).toBe(true);
   });
 
+  it("列表导航角色、分组 aria-controls、行 id 与整行点击选中与 React 对齐", async () => {
+    const ctx = createTestContext();
+    ctx.style.addLayer("fill", { id: "road-bg", source: "places" });
+    ctx.style.addLayer("line", { id: "road-line", source: "places" });
+    const wrapper = mountWithCordis(LayerList, ctx);
+
+    const nav = wrapper.find("[role='navigation']");
+    expect(nav.exists()).toBe(true);
+    expect(nav.attributes("aria-label")).toBe("图层列表");
+
+    const toggle = wrapper.find("[data-wd-key='layer-list-group:road-3']");
+    expect(toggle.attributes("aria-controls")).toBe("layers-list-road-bg-0 layers-list-road-line-0");
+    await toggle.trigger("click");
+    expect(wrapper.find("#layers-list-road-bg-0").exists()).toBe(true);
+    expect(wrapper.find("#layers-list-road-line-0").exists()).toBe(true);
+
+    const buildingsRow = wrapper.find("[data-wd-key='layer-list-item:buildings']");
+    expect(buildingsRow.find(".mut-layer-item__main").attributes("title")).toBe("buildings");
+    await buildingsRow.trigger("click");
+    expect(ctx.style.selectedLayerIndex).toBe(1);
+
+    // 拖拽手柄等行内空白区域点击也走 li 的整行选中；显隐按钮冒泡同样选中
+    await wrapper.find("[data-wd-key='layer-list-item:pois'] .mut-layer-item__drag").trigger("click");
+    expect(ctx.style.selectedLayerIndex).toBe(2);
+    await wrapper.find("[data-wd-key='layer-list-item:background:toggle-visibility']").trigger("click");
+    expect(ctx.style.selectedLayerIndex).toBe(0);
+    expect((ctx.style.layers[0] as any).layout.visibility).toBe("none");
+
+    // 复制按钮阻止冒泡且仍复制目标行（duplicateLayer 自身会把选中设为副本索引）
+    await wrapper.find("[data-wd-key='layer-list-item:pois:copy']").trigger("click");
+    expect(ctx.style.layers.some(layer => layer.id === "pois-copy")).toBe(true);
+    expect(ctx.style.selectedLayerIndex).toBe(2);
+  });
+
   it("头部 Add Layer 按钮打开 ModalAddLayer 弹窗", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(LayerList, ctx);

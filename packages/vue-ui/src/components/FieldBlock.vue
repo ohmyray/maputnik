@@ -27,8 +27,9 @@ const showDoc = ref(false);
           class="mut-field__doc-btn"
           :class="{ 'is-active': showDoc }"
           :title="t('Show documentation')"
-          :aria-label="t('Show documentation')"
+          :aria-label="showDoc ? 'close property documentation' : 'open property documentation'"
           :aria-expanded="showDoc"
+          :data-wd-key="`field-doc-button-${label}`"
           @click="showDoc = !showDoc"
         >?</button>
       </div>

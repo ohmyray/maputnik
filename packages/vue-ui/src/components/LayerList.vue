@@ -27,21 +27,24 @@ function layerPrefix(name: string): string {
   return name.replace(" ", "-").replace("_", "-").split("-")[0] || "(unnamed)";
 }
 
-const rows = computed(() => state.layers.value.map((layer, index) => {
-  const layerErrors = collectLayerErrors(state.errors.value, index);
-  return {
-    layer: layer as StyleLayer,
-    index,
-    errorCount: Object.keys(layerErrors).length,
-  };
-}).reverse());
+function decorateRows(layerList: StyleLayer[]) {
+  const seen = new Map<string, number>();
+  return layerList.map((layer, index) => {
+    const occurrence = seen.get(layer.id) ?? 0;
+    seen.set(layer.id, occurrence + 1);
+    return {
+      layer: layer as StyleLayer,
+      index,
+      errorCount: Object.keys(collectLayerErrors(state.errors.value, index)).length,
+      domId: `layers-list-${layer.id}-${occurrence}`,
+    };
+  });
+}
+
+const rows = computed(() => decorateRows(state.layers.value).reverse());
 
 function buildGroups(layerList: StyleLayer[]): Array<{ key: string; prefix: string; rows: typeof rows.value }> {
-  const ordered = layerList.map((layer, index) => ({
-    layer,
-    index,
-    errorCount: Object.keys(collectLayerErrors(state.errors.value, index)).length,
-  })).reverse();
+  const ordered = decorateRows(layerList).reverse();
   const result: Array<{ key: string; prefix: string; rows: typeof ordered }> = [];
   for (const row of ordered) {
     const prefix = layerPrefix(row.layer.id);
@@ -110,6 +113,14 @@ function toggleAllGroups() {
 
 function addLayer() {
   ctx.style.addLayer(newLayerType.value);
+}
+
+function selectRow(index: number) {
+  ctx.style.selectLayer(index);
+}
+
+function groupControls(group: { rows: Array<{ index: number; domId: string }> }): string {
+  return group.rows.slice().sort((a, b) => a.index - b.index).map(row => row.domId).join(" ");
 }
 
 function duplicateRow(index: number, event: MouseEvent) {
@@ -202,92 +213,96 @@ watch(() => state.selectedLayerIndex.value, async () => {
       >＋ {{ t("Add layer") }}</button>
     </div>
 
-    <div v-if="rows.length" ref="listEl" class="mut-layer-list__items">
-      <template v-for="group in groups" :key="group.key">
-        <div v-if="group.rows.length > 1" class="mut-layer-group">
-          <button
-            type="button"
-            class="mut-layer-group__toggle"
-            :aria-expanded="!isGroupCollapsed(group.key)"
-            :data-wd-key="`layer-list-group:${group.key}`"
-            @click="toggleGroup(group.key)"
-          >
-            <span class="mut-layer-group__caret">{{ isGroupCollapsed(group.key) ? "▸" : "▾" }}</span>
-            <span>{{ group.prefix }}</span>
-            <span class="mut-layer-group__count">{{ group.rows.length }}</span>
-          </button>
-        </div>
-        <ul v-show="group.rows.length === 1 || !isGroupCollapsed(group.key)" class="mut-layer-list__group-items">
-          <template v-for="row in group.rows" :key="`${row.index}:${row.layer.id}`">
-            <li
-              v-if="isRowVisible(group, row.index)"
-              class="mut-layer-item"
-              :class="{
-                'is-selected': row.index === state.selectedLayerIndex.value,
-                'is-dragging': dragSourceIndex === row.index,
-                'is-drop-target': dragTargetIndex === row.index && dragSourceIndex !== row.index,
-              }"
-              :data-selected="row.index === state.selectedLayerIndex.value ? 'true' : undefined"
-              :data-wd-key="`layer-list-item:${row.layer.id}`"
-              :data-layer-index="row.index"
-              draggable="true"
-              @dragstart="onDragStart(row.index, $event)"
-              @dragover.prevent="onDragOver(row.index)"
-              @drop.prevent="onDrop(row.index)"
-              @dragend="onDragEnd"
+    <div v-if="rows.length" ref="listEl" role="navigation" :aria-label="t('Layers list')" class="mut-layer-list__items">
+        <template v-for="group in groups" :key="group.key">
+          <div v-if="group.rows.length > 1" class="mut-layer-group">
+            <button
+              type="button"
+              class="mut-layer-group__toggle"
+              :aria-expanded="!isGroupCollapsed(group.key)"
+              :aria-controls="groupControls(group)"
+              :data-wd-key="`layer-list-group:${group.key}`"
+              @click="toggleGroup(group.key)"
             >
-              <span class="mut-layer-item__drag" title="拖动排序" aria-hidden="true">⋮⋮</span>
-              <button
-                type="button"
-                class="mut-layer-item__vis"
-                :class="{ 'is-hidden': isHidden(row.layer) }"
-                :title="isHidden(row.layer) ? t('Show') : t('Hide')"
-                :aria-label="`${isHidden(row.layer) ? t('Show') : t('Hide')} ${row.layer.id}`"
-                :aria-pressed="isHidden(row.layer)"
-                :data-wd-key="`layer-list-item:${row.layer.id}:toggle-visibility`"
-                @click="ctx.style.toggleLayerVisibility(row.index)"
-              >{{ isHidden(row.layer) ? "◌" : "◉" }}</button>
-
-              <button
-                type="button"
-                class="mut-layer-item__main"
-                :aria-current="row.index === state.selectedLayerIndex.value"
-                :data-wd-key="`layer-list-item:${row.layer.id}:name`"
-                @click="ctx.style.selectLayer(row.index)"
+              <span class="mut-layer-group__caret">{{ isGroupCollapsed(group.key) ? "▸" : "▾" }}</span>
+              <span>{{ group.prefix }}</span>
+              <span class="mut-layer-group__count">{{ group.rows.length }}</span>
+            </button>
+          </div>
+          <ul v-show="group.rows.length === 1 || !isGroupCollapsed(group.key)" class="mut-layer-list__group-items">
+            <template v-for="row in group.rows" :key="`${row.index}:${row.layer.id}`">
+              <li
+                v-if="isRowVisible(group, row.index)"
+                :id="row.domId"
+                class="mut-layer-item"
+                :class="{
+                  'is-selected': row.index === state.selectedLayerIndex.value,
+                  'is-dragging': dragSourceIndex === row.index,
+                  'is-drop-target': dragTargetIndex === row.index && dragSourceIndex !== row.index,
+                }"
+                :data-selected="row.index === state.selectedLayerIndex.value ? 'true' : undefined"
+                :data-wd-key="`layer-list-item:${row.layer.id}`"
+                :data-layer-index="row.index"
+                draggable="true"
+                @click="selectRow(row.index)"
+                @dragstart="onDragStart(row.index, $event)"
+                @dragover.prevent="onDragOver(row.index)"
+                @drop.prevent="onDrop(row.index)"
+                @dragend="onDragEnd"
               >
-                <span class="mut-layer-item__id">{{ row.layer.id || "[empty_string]" }}</span>
-                <span class="mut-layer-item__meta">
-                  <span class="mut-layer-item__type">{{ row.layer.type }}</span>
-                  <span
-                    v-if="row.errorCount > 0"
-                    class="mut-layer-item__errors"
-                    :title="`${row.errorCount}`"
-                  >! {{ row.errorCount }}</span>
-                </span>
-              </button>
+                <span class="mut-layer-item__drag" title="拖动排序" aria-hidden="true">⋮⋮</span>
+                <button
+                  type="button"
+                  class="mut-layer-item__vis"
+                  :class="{ 'is-hidden': isHidden(row.layer) }"
+                  :title="isHidden(row.layer) ? t('Show') : t('Hide')"
+                  :aria-label="`${isHidden(row.layer) ? t('Show') : t('Hide')} ${row.layer.id}`"
+                  :aria-pressed="isHidden(row.layer)"
+                  :data-wd-key="`layer-list-item:${row.layer.id}:toggle-visibility`"
+                  @click="ctx.style.toggleLayerVisibility(row.index)"
+                >{{ isHidden(row.layer) ? "◌" : "◉" }}</button>
 
-              <button
-                type="button"
-                class="mut-layer-item__action"
-                title="复制图层"
-                :aria-label="`复制图层 ${row.layer.id}`"
-                :data-wd-key="`layer-list-item:${row.layer.id}:copy`"
-                @click="duplicateRow(row.index, $event)"
-              >⧉</button>
-              <button
-                type="button"
-                class="mut-layer-item__action mut-layer-item__action--danger"
-                title="删除图层"
-                :aria-label="`删除图层 ${row.layer.id}`"
-                :data-wd-key="`layer-list-item:${row.layer.id}:delete`"
-                @click="removeRow(row.index, $event)"
-              >✕</button>
-            </li>
-          </template>
-        </ul>
-      </template>
-    </div>
+                <button
+                  type="button"
+                  class="mut-layer-item__main"
+                  :title="row.layer.id"
+                  :aria-current="row.index === state.selectedLayerIndex.value"
+                  :data-wd-key="`layer-list-item:${row.layer.id}:name`"
+                  @click.stop="ctx.style.selectLayer(row.index)"
+                >
+                  <span class="mut-layer-item__id">{{ row.layer.id || "[empty_string]" }}</span>
+                  <span class="mut-layer-item__meta">
+                    <span class="mut-layer-item__type">{{ row.layer.type }}</span>
+                    <span
+                      v-if="row.errorCount > 0"
+                      class="mut-layer-item__errors"
+                      :title="`${row.errorCount}`"
+                    >! {{ row.errorCount }}</span>
+                  </span>
+                </button>
 
-    <div v-else class="mut-empty">{{ t("No layers") }}</div>
+                <button
+                  type="button"
+                  class="mut-layer-item__action"
+                  title="复制图层"
+                  :aria-label="`复制图层 ${row.layer.id}`"
+                  :data-wd-key="`layer-list-item:${row.layer.id}:copy`"
+                  @click="duplicateRow(row.index, $event)"
+                >⧉</button>
+                <button
+                  type="button"
+                  class="mut-layer-item__action mut-layer-item__action--danger"
+                  title="删除图层"
+                  :aria-label="`删除图层 ${row.layer.id}`"
+                  :data-wd-key="`layer-list-item:${row.layer.id}:delete`"
+                  @click="removeRow(row.index, $event)"
+                >✕</button>
+              </li>
+            </template>
+          </ul>
+        </template>
+      </div>
+
+      <div v-else role="navigation" :aria-label="t('Layers list')" class="mut-empty">{{ t("No layers") }}</div>
   </section>
 </template>
