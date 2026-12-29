@@ -1,0 +1,6 @@
+node_modules
+dist
+.batfish_tmp
+_batfish_tmp
+_batfish_site
+src/pages/search-index.json

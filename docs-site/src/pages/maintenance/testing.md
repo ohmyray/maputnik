@@ -1,0 +1,149 @@
+---
+title: "测试与浏览器回归"
+description: "workspace 单测、类型检查、构建验证、无头 Chromium 回归与新增测试编写规范。"
+---
+
+# 测试与浏览器回归
+
+本页是提交改动前的验证清单与测试编写指南。测试分层与 React 对齐方法见 [测试策略与 React 对齐](/design/testing/)。
+
+## 提交前最低验证清单
+
+在仓库根目录依次执行：
+
+```bash
+# 1. 全量单元测试 + 组件测试（5 个 workspace 包）
+npm run test-workspace
+
+# 2. 全量类型检查
+npm run typecheck-workspace
+
+# 3. Vue 应用生产构建（含 vue-tsc）
+npm run vue:build
+```
+
+最近一次基准结果（供回归对比）：
+
+| 包 | 测试文件 | 用例数 |
+| --- | --- | --- |
+| `@maputnik/core` | 11 | 85 |
+| `@maputnik/cordis` | 2 | 20 |
+| `@maputnik/map` | 6 | 68 |
+| `@maputnik/vue-ui` | 25 | 164 |
+| `@maputnik/vue-app` | 7 | 41 |
+| **合计** | **51** | **378** |
+
+任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
+
+## 运行单个测试
+
+```bash
+npm run test -w @maputnik/core -- src/engines.test.ts
+npm run test -w @maputnik/vue-ui -- src/components/LayerEditor.test.ts
+npm run test -w @maputnik/map -- src/mapboxgl.test.ts
+npm run typecheck -w @maputnik/vue-app
+```
+
+也可以进入对应包目录执行 `npx vitest run <file>`。
+
+## 测试环境与工具
+
+- 测试框架：Vitest。
+- Vue 组件测试：`@vue/test-utils` + happy-dom；每个 `Component.vue` 配同目录 `Component.test.ts`。
+- 测试工具：`packages/vue-ui/src/test-utils.ts` 的 `createTestContext()` 与 `mountWithCordis(component, ctx, options)`；后者通过 `vueCordisPlugin` 注入测试 Context。
+- Cordis 服务测试：`new Context()` + `ctx.plugin(...)`，捕获事件断言。
+- 异步模块：`await ctx.start()` 后再操作服务；测试结束确保调用 `detach()` 或销毁 Context，避免监听泄漏。
+
+## 浏览器级回归
+
+涉及真实布局、滚动、焦点、下拉弹层、WebGL 地图交互的改动，需要额外做无头 Chromium 回归。当前环境使用本地 Chromium / Playwright 驱动脚本（脚本通常放在 `/tmp`，不进入仓库）。
+
+### 推荐流程
+
+1. 启动开发服务器：
+
+   ```bash
+   npm run vue:dev
+   ```
+
+   或构建后用 `npx vite preview -w @maputnik/vue-app`（端口同为 8890）。
+
+2. 用无头 Chromium 打开 <http://localhost:8890/>，执行对应回归脚本或手工检查清单。
+3. 测试涉及地图引擎时，确认本地 fork 资源存在（`../mapboxgl1.13/dist` 与 `../mapbox-gl-js/dist`），否则相关引擎返回 500，页面显示错误提示，这属于预期降级路径而非测试失败。
+4. 回归完成后停止开发服务器（`Ctrl+C` 或结束对应进程）。
+
+### 按改动类型选择回归范围
+
+| 改动区域 | 必测项 |
+| --- | --- |
+| 图层列表 | 分组折叠、选中、复制/删除/显隐、拖拽、重命名/重复 ID 校验、整行点击、行 id 与 aria |
+| 图层编辑器 | 字段类型切换、折叠重置仅显式切换触发、Layer options 菜单键盘与禁用项、字段文档按钮 aria |
+| 输入控件 | 数字草稿 `"0."` 与越界恢复、范围滑块/键盘步进、颜色面板、SpritePicker、自动补全、URL 输入 Enter 提交 |
+| 函数/表达式/过滤器 | 转换按钮、停靠点增删改、表达式预设、嵌套过滤器与转表达式 |
+| 弹窗 | 多弹窗、Escape、空 URL 禁用、错误横幅/关闭/清除、数据源字段校验、全局状态增删、调试弹窗随引擎变化 |
+| 工具栏与快捷键 | 溢出菜单、视图/语言下拉、单键快捷键在输入框聚焦时抑制、撤销重做 |
+| URL 与打开导出 | `modal` / `view` / `layer` 参数恢复与哈希校验、`?style=`、保存/另存为/HTML 导出 |
+| 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全 |
+| 文档站 | 导航、搜索、深浅色主题、窄屏侧栏、代码块复制、404、构建产物（见下节） |
+
+### 文档站验证
+
+```bash
+cd docs-site
+npm install        # 首次或依赖变更后
+npm run search-index
+npm run typecheck
+npm run build
+npm run serve      # 端口 8895，手动或脚本检查页面后停止
+```
+
+浏览器检查至少覆盖：首页、任意使用/设计/接口/维护页面、搜索弹窗（`⌘K` / 点击搜索、输入关键词、方向键、Enter、Esc）、主题切换、移动端视口侧栏展开、代码块复制按钮、页内目录高亮、上一页/下一页、404 页面。生产构建用 `npm run serve` 验证控制台无错误；`npm run dev` 下 Batfish 内部会打印 React 18 `createRoot` / `childContextTypes` 弃用警告，属已知噪声，只需确认页面交互正常。
+
+## 如何新增测试
+
+### core 逻辑测试
+
+- 在对应模块同目录新建或追加 `*.test.ts`，直接导入被测函数。
+- 断言返回值与输入不可变性；覆盖边界（空数组、缺省值、非法输入、旧写法迁移）。
+- 引擎/规则类改动要同时覆盖版本别名与回退。
+
+### Cordis 服务与插件测试
+
+- 使用 `createTestContext` 或手工 `Context`，注册 `SpecService`、`StyleService`、`MapService`（注入伪后端）。
+- 监听事件记录载荷，断言事件触发顺序与次数。
+- 插件测试用注入 `fetchImpl` 验证异步请求、缓存 key 与过期请求丢弃。
+
+### Vue 组件测试
+
+```ts
+import { describe, expect, it } from "vitest";
+import { createTestContext, mountWithCordis } from "../test-utils";
+import MyComponent from "./MyComponent.vue";
+
+it("emits update when clicked", async () => {
+  const ctx = createTestContext();
+  const wrapper = mountWithCordis(MyComponent, ctx, { props: { modelValue: 1 } });
+  await wrapper.get('[data-wd-key="my-button"]').trigger("click");
+  expect(wrapper.emitted("update:modelValue")?.[0]).toEqual([2]);
+});
+```
+
+- 优先通过 `data-wd-key` 选择元素，保持与浏览器脚本一致的定位方式。
+- 既断言渲染结构（类名、aria、禁用态），也断言与 Cordis 服务的联动（如点击后 `ctx.style.selectedLayerIndex` 变化）。
+- 涉及 CodeMirror 的测试可真实挂载或 stub；不要依赖异步定时器未等待的断言。
+
+### 浏览器回归脚本
+
+- 放在临时目录，使用 Playwright / Chromium 打开本地服务。
+- 每个场景输出明确的 check 结果与截图（需要时），脚本结束打印 `N checks / M issues` 并以非零状态表示失败。
+- 回归通过后再提交编辑器改动；不要把临时脚本提交进仓库，除非团队明确决定将其纳入正式测试。
+
+## 提交前自查
+
+- [ ] `npm run test-workspace` 全部通过，用例数未意外减少
+- [ ] `npm run typecheck-workspace` 通过
+- [ ] `npm run vue:build` 通过（本地 fork 缺失时仅允许对应警告）
+- [ ] 涉及界面/交互的改动已做浏览器回归并停止预览服务
+- [ ] 已更新 `CHANGELOG.md`、`packages/README.md` 与 docs-site 对应文档
+- [ ] `docs-site` 构建通过（涉及文档改动时）
+- [ ] `git status` 仅包含本次预期改动

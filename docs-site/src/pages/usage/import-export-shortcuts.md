@@ -1,0 +1,110 @@
+---
+title: "打开、导出与快捷键"
+description: "样式文件、URL、公共图库、HTML 导出、代码编辑器、全局状态、URL 深链与快捷键。"
+---
+
+# 打开、导出与快捷键
+
+## 打开样式
+
+工具栏 `nav:open` 或快捷键 `o` 打开 `ModalOpen.vue`。可用来源：
+
+1. **本地文件**：点击文件选择区或把 `.json` 文件拖到拖放区（`modal:open.dropzone`、`modal:open.file`、`modal:open.file.input`）。
+2. **URL**：在输入框粘贴样式 JSON 地址（`modal:open.url.input`），输入时实时校验协议与 CORS；校验通过后可直接按 `Enter` 加载，无需先失焦。输入框为空时「加载 URL」按钮（`modal:open.url.button`）处于禁用状态；按 `Enter` 仍会提示错误。加载期间显示进度状态，错误显示在 `modal:open.error`。
+3. **公共图库**：从样式目录（`open:gallery:<item.id>`）选择内置或公共样式源；条目使用 `public-source:<key>` 键名。
+4. **最近样式**：应用启动时会从 `LocalStorageStyleStore` 恢复最近样式；存储不可用时回退到演示样式。
+
+另外，应用启动时支持地址栏 `?style=<URL>`：
+
+- `main.ts` 调用 `getStyleUrlFromAddressbarAndRemoveItIfNeeded()` 读取 URL 并移除参数；
+- 弹出确认框后通过 `loadStyleUrl` 加载；
+- 取消确认则忽略该参数，继续恢复本地最新样式。
+
+打开成功后调用 `ctx.style.load(style)`：替换当前样式、重置撤销历史、默认选中第 0 层，并保存到本地存储。
+
+## 导出样式
+
+工具栏 `nav:export` 或快捷键 `e` 打开 `ModalExport.vue`：
+
+| 操作 | 键名 | 说明 |
+| --- | --- | --- |
+| 保存 | `modal:export.save` | 优先使用已持有的 File System Access 文件句柄直接写回；没有句柄时退化为下载 |
+| 另存为 | `modal:export.save-as` | 文件选择器保存为新的 `.json` 文件，并记录句柄 |
+| 导出 HTML | `modal:export.html` | 生成可独立打开的 HTML 预览（样式键名 `modal:export.${token.key}`） |
+| 状态 | `modal:export.status` | 展示保存/导出进度与错误 |
+
+导出内容来自当前 `ctx.style.style`（不是剔除非法属性后的 `dirtyStyle`），所以即使样式有校验错误也会原样保存，便于修正后继续编辑。
+
+导出弹窗与打开弹窗共享 File System Access 文件句柄（`App.vue` 的 `fileHandle`），先打开某个本地文件再导出会直接写回该文件。
+
+## 代码编辑器
+
+工具栏 `nav:code-editor` 打开 `ModalCodeEditor.vue`（键名 `modal:code-editor`）内嵌 CodeMirror 6：
+
+- 语法高亮 JSON、实时语法校验与 style-spec 语义诊断（`lintByType` / `lintStyle`）。
+- 可展开/收起诊断面板查看每条诊断的路径与说明。
+- 点击应用后把文本解析为样式对象并提交到 `ctx.style`；解析失败会在弹窗内显示错误。
+- 弹窗错误元素带 `maputnik-modal-error` 类。
+
+## 数据源、设置与全局状态
+
+| 弹窗 | 快捷键 | 入口键名 | 说明 |
+| --- | --- | --- | --- |
+| 数据源 | `d` | `nav:sources` / `modal:sources` | 管理样式 sources，见 [图层、属性与数据源](/usage/editing/) |
+| 样式设置 | `s` | `nav:settings` / `modal:settings` | 样式元信息、视图、光照、投影、渲染器与引擎版本、Mapbox 令牌 |
+| 全局状态 | `g` | `nav:global-state` / `modal:global-state` | 管理 `maputnik:global_state` 变量 |
+| 调试 | `!` | `modal:debug` | 瓦片边界、碰撞框、overdraw、maxZoom / OpenLayers debugToolbox |
+| 快捷键帮助 | `?` | `nav:help` / `modal:shortcuts` | 快捷键列表 |
+
+弹窗标题与关闭按钮均带本地化文案与 `data-wd-key`（如 `modal:settings`、关闭按钮 `modal:*` 前缀）。
+
+## 多弹窗、URL 状态与深链
+
+编辑器支持同时打开多个弹窗，并把状态同步到地址栏查询参数（使用 `history.replaceState`，不产生额外历史记录）：
+
+| 查询参数 | 含义 | 示例 |
+| --- | --- | --- |
+| `modal` | 打开的弹窗列表，逗号分隔 | `?modal=settings,sources` |
+| `view` | 地图视图模式，默认 `map` 时省略 | `?view=inspect` |
+| `layer` | `<样式哈希>~<选中图层索引>` | `?layer=123456~2` |
+
+启动时 `restoreFromUrl()` 读取这些参数：
+
+- `modal` 中仅接受已知弹窗名（`settings`、`sources`、`open`、`export`、`addLayer`、`globalState`、`shortcuts`、`debug`、`codeEditor`）。
+- `layer` 的哈希部分必须与当前样式的 `hashStyle` 一致，索引必须在有效范围内，否则忽略（防止旧链接选中错误的图层）。
+- `view` 非法值回退到 `map`。
+
+`?style=<URL>` 用于启动时加载远端样式（见上文「打开样式」）。
+
+## 快捷键
+
+Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
+
+### 通用
+
+| 快捷键 | 行为 |
+| --- | --- |
+| `Cmd/Ctrl + Z` | 撤销（输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 聚焦时不拦截） |
+| `Cmd/Ctrl + Shift + Z` 或 `Ctrl + Y` | 重做（同上，编辑控件聚焦时不拦截） |
+| `Escape` | 关闭所有弹窗，并让当前焦点元素失焦 |
+| `?` | 打开/关闭快捷键帮助 |
+| `o` | 打开/关闭「打开样式」弹窗 |
+| `e` | 打开/关闭「导出」弹窗 |
+| `d` | 打开/关闭「数据源」弹窗 |
+| `s` | 打开/关闭「样式设置」弹窗 |
+| `g` | 打开/关闭「全局状态」弹窗 |
+| `i` | 在普通地图与检查器视图之间切换 |
+| `m` | 聚焦地图画布（`.maplibregl-canvas` 或 `.mapboxgl-canvas`） |
+| `!` | 打开/关闭调试弹窗 |
+
+单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略（`?` 打开帮助弹窗期间除外）。`Cmd/Ctrl + Z` 系列则仅在编辑控件聚焦时交给浏览器/控件自身处理。
+
+### 图层编辑器菜单
+
+**Layer options** 菜单支持键盘操作：`ArrowDown` / `ArrowUp` 循环移动（关闭状态下 `ArrowDown` 高亮首个可用项、`ArrowUp` 高亮末个可用项），`Home` / `End` 跳到首尾，`Enter` / `Space` 选择，`Escape` 关闭并归还焦点，`Tab` 或外部点击关闭；禁用项（例如首层不能上移、末层不能下移）会被跳过。
+
+### 可拖拽分栏
+
+- 手柄聚焦后用方向键调整宽度，`Shift + 方向键` 大步长，`Home` / `End` 跳到最小/最大，`Enter` 或双击恢复默认宽度。
+
+更多界面说明见 [编辑器界面与操作](/usage/editor/)。

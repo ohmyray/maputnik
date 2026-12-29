@@ -110,6 +110,19 @@ The Vite config serves and emits both forks' `dist/mapbox-gl.js` and `dist/mapbo
 VITE_MAPBOX_ACCESS_TOKEN=pk... npm run vue:dev
 VITE_RENDERER_VERSION=1.13-webgl2 npm run vue:dev   # mapboxgl styles without a version pick the WebGL2 fork
 ```
+### Vue + Cordis documentation site
+
+The Vue + Cordis rewrite documentation is built with [`@israyyo/batfish`](https://www.npmjs.com/package/@israyyo/batfish) in the standalone `docs-site/` package (it has its own `package-lock.json` and React 18 tree because Batfish 2.4.10 only declares React 15–18 peers while the root React editor uses React 19). It covers the design documents, usage guide, package API reference and maintenance guides:
+
+```bash
+npm run docs:dev            # generate search index + start Batfish at http://localhost:8895/
+npm run docs:build          # build static site into docs-site/dist/
+npm run docs:serve          # preview the built docs-site/dist/ at http://localhost:8895/
+npm run docs:typecheck      # tsc --noEmit for docs-site
+```
+
+`docs-site/` is intentionally not part of the root npm workspaces. Run `npm install` inside `docs-site/` once before using the docs scripts (or run `npm run docs:build` directly after `npm ci --prefix docs-site` in CI). See `docs-site/src/pages/maintenance/docs-site.md` (built at `/maintenance/docs-site/`) for the page structure, navigation/search-index sync rules and Batfish 2.4.10 notes.
+
 See [`packages/README.md`](./packages/README.md) for the architecture, extension points and testing guide.
 
 ## Tests

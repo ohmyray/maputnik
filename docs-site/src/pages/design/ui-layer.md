@@ -1,0 +1,251 @@
+---
+title: "UI 组件与插件化设计"
+description: "vue-ui 组件分层、ctx.ui 扩展点、面板/工具栏/扩展分组/表达式预设与 data-wd-key。"
+---
+
+# UI 组件与插件化设计
+
+`@maputnik/vue-ui` 是 Vue 3 界面层。它只负责渲染、交互事件与本地视图状态，业务变换全部调用 `@maputnik/core`，状态与命令全部来自 `@maputnik/cordis` 服务，扩展入口统一通过 `ctx.ui`（`UiService`）。
+
+## 设计原则
+
+1. **组件不持有样式状态**：组件通过 `useStyleState(ctx)` / `useSpecState(ctx)` 读取响应式状态，通过 `ctx.style.*` 命令修改样式。
+2. **逻辑与视图分离**：可复用的数据变换放在 `@maputnik/core`；组件内的纯逻辑（如快捷键、分组、键盘导航）尽量提取为可单测函数或组件外部模块。
+3. **装配即插件**：面板、工具栏项、图层编辑器扩展分组与表达式预设都以 `ctx.ui` 注册表的方式挂载，注册函数返回注销函数，配合 `ctx.effect` 在插件卸载时自动清理。
+4. **对齐 React 行为与键名**：所有交互细节（草稿输入、组合框键盘、弹窗焦点、错误横幅、`data-wd-key`）尽可能与 React 原版一致，方便浏览器回归脚本复用。
+
+## 目录结构
+
+```text
+packages/vue-ui/src/
+├── index.ts                 公共导出（组件、composables、UiService、i18n、插件）
+├── context.ts               cordisContextKey / vueCordisPlugin / useCordis
+├── composables/
+│   ├── useStyleState.ts     订阅 style/changed、style/selection、style/sources、style/history
+│   └── useSpecState.ts      订阅 spec/changed
+├── services/ui-service.ts   ctx.ui（UiService）
+├── i18n.ts + locales/zh.json
+├── styles/index.css         统一 mut- 前缀样式（入口 "@maputnik/vue-ui/style.css"）
+├── plugins/
+│   ├── layer-list.ts        layerListPlugin（left，order 10）
+│   └── layer-editor.ts      layerEditorPlugin（center，order 20）
+├── components/
+│   ├── FieldBlock.vue / SpecDoc.vue
+│   ├── SpecValueInput.vue / NumberInput.vue / ColorInput.vue / EnumInput.vue
+│   ├── ArrayInput.vue / DynamicArrayInput.vue / VariableAnchorOffsetCollectionInput.vue
+│   ├── AutocompleteInput.vue / UrlInput.vue / FontListInput.vue / SpritePicker.vue
+│   ├── JsonLiteralInput.vue / JsonCodeEditor.vue
+│   ├── FunctionButtons.vue / FieldFunction.vue / ZoomFunctionPanel.vue / DataFunctionPanel.vue / ExpressionProperty.vue
+│   ├── FilterEditor.vue / SingleFilterEditor.vue / FilterBlock.vue / PropertyGroup.vue
+│   ├── LayerList.vue / LayerEditor.vue / LayerEditorMenu.vue
+│   └── modals/ (ModalShell、ModalSettings、ModalSources、SourceTypeEditor、ModalOpen、ModalExport、ModalAddLayer、ModalGlobalState、ModalShortcuts、ModalDebug、ModalCodeEditor)
+└── test-utils.ts            createTestContext / mountWithCordis
+```
+
+## 上下文与响应式桥接
+
+### vueCordisPlugin 与 useCordis
+
+```ts
+// main.ts
+app.use(vueCordisPlugin, ctx);
+
+// 任意组件
+const ctx = useCordis(); // 返回注入的 Cordis Context
+```
+
+`vueCordisPlugin` 通过 Vue 的 `provide` 注入 `ctx`，`useCordis()` 在组件上下文中取回；测试工具 `mountWithCordis` 也用它注入测试 Context。
+
+### useStyleState
+
+```ts
+export interface StyleState {
+  style: ShallowRef<StyleSpecificationWithId>;
+  dirtyStyle: ShallowRef<StyleSpecificationWithId | undefined>;
+  errors: ShallowRef<MappedError[]>;
+  selectedLayerIndex: Ref<number>;
+  selectionRevision: Ref<number>;
+  sources: ShallowRef<Record<string, SourceWithLayers>>;
+  canUndo: Ref<boolean>;
+  canRedo: Ref<boolean>;
+  layers: ComputedRef<StyleLayer[]>;
+  selectedLayer: ComputedRef<StyleLayer | undefined>;
+}
+```
+
+`useStyleState(ctx)` 订阅 `style/changed`、`style/selection`、`style/sources`、`style/history`，在组件卸载时自动注销监听。`selectionRevision` 是图层编辑器重置折叠状态的关键信号。
+
+### useSpecState
+
+`useSpecState(ctx)` 订阅 `spec/changed`，返回 `spec / fonts / sprites / spriteCatalog` 四个 `ShallowRef`，同样在作用域销毁时注销。
+
+## UiService（`ctx.ui`）扩展点
+
+```ts
+export type PanelArea = "left" | "center" | "right";
+
+export interface PanelContribution {
+  id: string;
+  area: PanelArea;
+  title: string;
+  order?: number;
+  component: Component;
+  props?: Record<string, unknown>;
+}
+
+export interface ToolbarItemContribution {
+  id: string;
+  title: string;
+  order?: number;
+  component: Component;
+}
+
+export interface EditorGroupContribution {
+  id: string;
+  title: string;
+  order?: number;
+  when?: (layer: StyleLayer) => boolean;
+  component: Component;
+  props?: (layer: StyleLayer) => Record<string, unknown>;
+}
+
+export interface ExpressionPresetContribution {
+  id: string;
+  title: string;
+  description?: string;
+  build: (fieldSpec: FieldSpec) => any;
+}
+```
+
+`UiService` 维护四个 `shallowReactive` 注册表，排序规则是 `order ?? 100` 升序：
+
+| 注册表 | 查询方法 | 消费者 |
+| --- | --- | --- |
+| `panels` | `panelsIn(area)` | `App.vue` 三栏布局 |
+| `toolbarItems` | `sortedToolbarItems()` | 工具栏插件/扩展（供定制） |
+| `editorGroups` | `sortedEditorGroups(layer)` | `LayerEditor.vue` |
+| `expressionPresets` | `expressionPresets` | `ExpressionProperty.vue` |
+
+所有 `register*` 方法返回注销函数：
+
+```ts
+registerPanel(panel: PanelContribution): () => void
+registerToolbarItem(item: ToolbarItemContribution): () => void
+registerEditorGroup(group: EditorGroupContribution): () => void
+registerExpressionPreset(preset: ExpressionPresetContribution): () => void
+```
+
+### 插件示例：注册面板
+
+```ts
+import type { Plugin } from "cordis";
+import MyPanel from "../components/MyPanel.vue";
+
+export const myPanelPlugin: Plugin.Object = {
+  name: "my-panel",
+  inject: ["ui"],
+  apply(ctx) {
+    ctx.effect(() => ctx.ui.registerPanel({
+      id: "my-panel",
+      area: "right",
+      title: "我的面板",
+      order: 40,
+      component: MyPanel,
+    }));
+  },
+};
+```
+
+### 插件示例：图层编辑器扩展分组
+
+```ts
+export const layerStatsPlugin: Plugin.Object = {
+  name: "layer-stats",
+  inject: ["ui", "style"],
+  apply(ctx) {
+    ctx.effect(() => ctx.ui.registerEditorGroup({
+      id: "layer-stats",
+      title: "图层统计",
+      order: 90,
+      when: layer => layer.type === "fill",
+      component: LayerStats,
+      props: layer => ({ layerId: layer.id }),
+    }));
+  },
+};
+```
+
+分组组件会收到 `props(layer)`，并可通过 `useCordis()` 读取 `ctx.style` / `ctx.spec` / `ctx.map`。
+
+### 插件示例：表达式预设
+
+应用级插件 `apps/vue/src/plugins/expression-presets.ts` 通过 `ctx.ui.registerExpressionPreset` 注册了「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个预设；`ExpressionProperty.vue` 自动渲染按钮并在点击时调用 `preset.build(fieldSpec)` 写回表达式值。
+
+## 默认面板插件
+
+| 插件 | 注册内容 | 键/区域 |
+| --- | --- | --- |
+| `layerListPlugin` | `Layers` 面板 → `LayerList` | `left`，`order: 10` |
+| `layerEditorPlugin` | 图层编辑器 → `LayerEditor` | `center`，`order: 20` |
+| `mapPreviewPlugin`（`apps/vue`） | 地图预览 → `MapPreview` | `right`，`order: 30`，`inject: ["ui", "map"]` |
+
+## 组件实现要点
+
+### 输入控件族
+
+- `FieldBlock.vue`：统一字段包装（标签、文档折叠、操作插槽、错误、主体）；文档按钮带 `field-doc-button-<label>`、`aria-expanded` 与本地化无障碍标签。
+- `SpecValueInput.vue`：按 `FieldSpec` 分派到 `NumberInput` / `EnumInput` / `ColorInput` / `ArrayInput` / `DynamicArrayInput` / `VariableAnchorOffsetCollectionInput` / `FontListInput` / `SpritePicker` / `AutocompleteInput` / `UrlInput` / `JsonLiteralInput` 等。
+- `NumberInput.vue`：草稿式数字输入（`type="text" inputmode="decimal"`），范围模式同时渲染滑块与文本框，`data-wd-key` 保留在容器并派生 `-range` / `-text`。
+- `ColorInput.vue`：色块 + 文本联动，颜色面板支持 HSV/Alpha 与 RGBA/HEX 通道、遮罩关闭、视口边界钳制与 RTL 定位。
+- `SpritePicker.vue`：搜索、键盘循环、空间不足向上翻转、36px 固定预览并适配 DPR 图集。
+- `AutocompleteInput.vue`：组合框输入，大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭、空间不足向上翻转。
+- `UrlInput.vue`：输入过程中实时协议/CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue`，让打开弹窗可直接按 Enter 加载。
+- `JsonCodeEditor.vue`：CodeMirror 6 封装，支持 JSON 语法校验、`lintByType` 语义诊断与 lint gutter。
+
+### 函数与表达式
+
+- `FieldFunction.vue` 根据值形态分派字面量 / zoom 函数 / 数据函数 / 表达式，并通过 `FunctionButtons.vue` 提供转换按钮。
+- `ZoomFunctionPanel.vue` / `DataFunctionPanel.vue` 分别编辑 zoom 与数据函数：类型、base、属性/默认值、停靠点表、转换与删除。
+- `ExpressionProperty.vue` 集成 CodeMirror 表达式编辑器、撤销/删除表达式按钮和 `ctx.ui.expressionPresets` 预设按钮区。
+
+### 过滤器
+
+`FilterEditor.vue` 组合 `FilterBlock.vue` 与 `SingleFilterEditor.vue`，支持简单条件、`all` / `any` / `none` 组合与嵌套、向表达式过滤器转换，以及旧式 `has` / `!has` 提示。
+
+### 图层列表与图层编辑器
+
+- `LayerList.vue`：前缀分组折叠、倒序展示、选中高亮、错误徽标、拖拽排序、行内复制/删除/显隐、分组头 `aria-controls` 与稳定的行 id。
+- `LayerEditor.vue` + `LayerEditorMenu.vue`：基础字段、折叠分组、Layer options 菜单键盘交互、扩展分组渲染、字段文档与错误提示。
+- 当 `selectionRevision` 递增（显式切换选中图层）时重置所有折叠分组为展开；移动/重命名当前图层不会递增该值，折叠状态保持。
+
+### 弹窗
+
+所有弹窗基于 `ModalShell.vue` 统一外壳（标题、关闭按钮、`data-wd-key` 与 `maputnik-modal-error` 错误样式），包括：打开、导出、数据源、源类型编辑器、样式设置、添加图层、全局状态、快捷键、调试弹窗与代码编辑器。
+
+错误交互约定：
+
+- `ModalAddLayer` 的错误显示在顶部 `.mut-modal-error.maputnik-modal-error` 横幅中，带关闭按钮，修改 ID 时自动清除。
+- `ModalOpen` URL 为空时禁用加载按钮（按 Enter 仍提示错误）。
+- `ModalOpen` / `ModalCodeEditor` 的错误元素同时带 `maputnik-modal-error` 类。
+
+## i18n
+
+```ts
+export const supportedLanguages = { zh: "简体中文" } as const;
+export const locale: Ref<SupportedLanguage>;
+export function getLanguage(): SupportedLanguage;
+export function setLanguage(language: string): boolean;
+export function t(key: string): string;
+```
+
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 331 个 key）。
+- 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染。
+- 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。
+
+## 样式
+
+`@maputnik/vue-ui/style.css` 指向 `packages/vue-ui/src/styles/index.css`，全部类名以 `mut-` 为前缀，不与 React 版的 SCSS 冲突。应用入口 `apps/vue/src/main.ts` 引入该样式表以及三个地图库的 CSS（MapLibre、Mapbox、OpenLayers）。
+
+## 测试约定
+
+组件测试与组件同目录（`Component.vue` ↔ `Component.test.ts`），使用 Vitest + happy-dom + `@vue/test-utils`，通过 `createTestContext()` 创建含 `SpecService` / `StyleService` / `UiService` 的 Context，用 `mountWithCordis()` 挂载组件。测试既断言渲染，也断言事件载荷以及「组件 → Cordis 服务 → 状态变化」闭环。详见 [测试策略与 React 对齐](/design/testing/)。

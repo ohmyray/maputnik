@@ -24,7 +24,11 @@
     "vue:build": "npm run build -w @maputnik/vue-app",
     "test-unit-ci": "vitest run --coverage --reporter=json",
     "lint-css": "stylelint \"src/styles/*.scss\"",
-    "sort-styles": "jq 'sort_by(.id)' src/config/styles.json > tmp.json && mv tmp.json src/config/styles.json"
+    "sort-styles": "jq 'sort_by(.id)' src/config/styles.json > tmp.json && mv tmp.json src/config/styles.json",
+    "docs:dev": "npm run dev --prefix docs-site",
+    "docs:build": "npm run build --prefix docs-site",
+    "docs:serve": "npm run serve --prefix docs-site",
+    "docs:typecheck": "npm run typecheck --prefix docs-site"
   },
   "repository": {
     "type": "git",

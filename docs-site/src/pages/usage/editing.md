@@ -1,0 +1,174 @@
+---
+title: "图层、属性与数据源"
+description: "图层、paint/layout 属性、表达式/函数、过滤器、数据源、样式设置与全局状态编辑指南。"
+---
+
+# 图层、属性与数据源
+
+本页按编辑对象说明 Vue 版编辑器提供的全部编辑入口。所有修改都会经过 `ctx.style`（StyleService）的统一提交流程，因此每一步都会同步触发校验、地图预览更新、持久化与撤销历史。
+
+## 图层操作
+
+### 添加与删除
+
+- **添加**：点击图层列表顶部 **Add Layer**，在弹窗中选择图层类型（只列出当前 style-spec 支持的图层类型）、填写唯一 ID、选择兼容的数据源；除 `background` 外都必须选数据源，仅 source-backed 类型显示 `source-layer`。
+- **删除 / 复制 / 显隐 / 移动**：使用图层行内按钮或图层编辑器头部的 **Layer options** 菜单。
+- **拖拽排序**：在图层列表中拖拽行手柄；`ctx.style.moveLayer({ oldIndex, newIndex })` 会保持选中索引正确。
+- **重命名**：在图层编辑器 ID 字段修改；重名或非法 ID 会在字段与消息面板给出校验错误。
+
+### 基础字段
+
+| 字段 | 说明 |
+| --- | --- |
+| 图层 ID | 样式内唯一；重复时会在字段下方报错 |
+| 图层类型 | 切换类型时自动清理新类型不支持的 paint / layout 属性与过滤器 |
+| 数据源 | 组合框自动补全，列出样式中所有 source 及 `source-layer` 目录 |
+| source-layer | 仅 source-backed 图层可用；候选项来自 TileJSON 与地图运行时探测结果的并集 |
+| Min / Max zoom | 范围滑块 + 数字输入，`data-wd-key` 为 `min-zoom` / `max-zoom` 及 `.input` 后缀 |
+| 备注（comment） | 写入图层 metadata `maputnik:comment`，键名 `layer-comment` |
+| 过滤器 | 见下文「过滤器」 |
+| 绘制属性 / 布局属性 | 按 `ctx.spec` 的定义分组渲染，见下文「属性输入」 |
+| JSON 编辑器 | 直接编辑整个样式 JSON，带 `lintByType` 语义诊断 |
+
+### 图层扩展分组
+
+插件可以通过 `ctx.ui.registerEditorGroup({ id, title, order, when(layer), component, props(layer) })` 向图层编辑器追加自定义分组：
+
+- 分组头带 `data-wd-key="layer-editor-group:<title>"`。
+- `when(layer)` 返回 `false` 时该分组隐藏。
+- `props(layer)` 返回值作为组件 props 传入，组件可通过 `useCordis()` 访问 `ctx.style` / `ctx.spec` / `ctx.map`。
+
+## 属性输入
+
+`SpecValueInput.vue` 根据字段规范（`FieldSpec.type` 等）分派到对应的输入控件，组件全部带 `spec-field:<field>` / `spec-field-input:<field>` 键名（由 `FieldBlock` 统一包装）：
+
+| 规范类型 | 输入控件 | 行为要点 |
+| --- | --- | --- |
+| `number` | `NumberInput` | `type="text" inputmode="decimal"` 草稿输入：保留 `"0."`、越界文本等草稿，仅合法值实时提交，失焦规范化或恢复；范围字段（如 zoom）同时渲染滑块与文本框，按步长吸附，键盘 ±步长 |
+| `boolean` | 开关/复选框 | 未设置时显示规范默认值；提交写入显式布尔值 |
+| 短 `enum` | 按钮式单选 | 选项 ≤ 3 且标签总长 ≤ 20 时使用按钮单选 |
+| 长 `enum` | 原生下拉选择 | 无空选项，按规范枚举值渲染 |
+| `color` | `ColorInput` | 色块 + 文本联动，支持 `#rgb` 短 hex 展开；打开颜色面板调整饱和度/明度、色相、透明度与 RGBA/HEX 通道；支持遮罩关闭、视口边界钳制与 RTL 定位 |
+| 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空 |
+| 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined` |
+| 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移 |
+| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入） |
+| 图标（sprite） | `SpritePicker` | 下拉搜索 + 键盘循环（上下/Enter/Escape/Tab）、空间不足向上翻转、36px 固定预览并适配 DPR 图集 |
+| 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭 |
+| URL 字符串 | `UrlInput` | 输入时实时做协议 / CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue` |
+| 复杂字面量 | `JsonLiteralInput` | 直接编辑 JSON 字面量 |
+
+每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`）、操作插槽、错误提示与主体插槽。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
+
+## 函数与表达式
+
+字段值可以是字面量、zoom 函数、数据函数、表达式（以及高程 elevation 函数）。`FieldFunction.vue` 根据当前值形态分派，并在字面量右侧通过 `FunctionButtons.vue` 提供转换按钮：
+
+- 转为表达式（`convert-to-expression`）
+- 转为数据函数（`convert-to-data-function`）
+- 转为 zoom 函数（`convert-to-zoom-function`）
+- 转为高程函数（`make-elevation-function`）
+
+### Zoom 函数面板
+
+`ZoomFunctionPanel.vue` 支持：
+
+- 函数类型（linear / exponential / interval / categorical）
+- `base` 参数
+- zoom 停靠点表：增、删、改（缩放级别与输出值）
+- 转数据函数 / 转表达式 / 删除函数
+
+行包装块使用 `function-type` / `function-base` 键名，内部字段保留 `spec-field:base` / `spec-field-input:base` 嵌套键，与 React 版结构一致。
+
+### 数据函数面板
+
+`DataFunctionPanel.vue` 支持：
+
+- 函数类型：`categorical`、`interval`、`exponential`、`identity`、`interpolate`
+- `base`、`property`（要素属性名）、`default`（默认值）
+- 停靠点表：属性值 → 输出值，可增删改
+- 转 zoom 函数 / 转表达式 / 删除函数
+
+`property` 输入带自动补全，候选项来自当前图层的 source 字段目录（TileJSON + 运行时探测字段）。
+
+### 表达式编辑器
+
+`ExpressionProperty.vue` 使用 CodeMirror 6 的 `JsonCodeEditor(lintType="expression")`：
+
+- JSON 语法与 `lintByType` / `lintExpression` 语义诊断、lint gutter。
+- 撤销表达式（`undo-expression`）与删除表达式（`delete-expression`）。
+- 预设按钮区：渲染 `ctx.ui.expressionPresets` 中注册的预设，点击后调用 `preset.build(fieldSpec)` 并写回表达式值。应用内置「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个示例预设。
+
+## 过滤器
+
+过滤器编辑由 `FilterEditor.vue`、`SingleFilterEditor.vue` 与 `FilterBlock.vue` 组成：
+
+- 简单条件：属性名（组合框自动补全，来自当前 source 字段目录）＋ 操作符（`==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`!in`、`has`、`!has` 等）＋ 值。
+- 组合条件：`all` / `any` / `none` 组合，支持嵌套。
+- 嵌套或复杂过滤器会提示并可转换为表达式过滤器（`filter-convert-to-expression`），也支持从旧式 `has` / `!has` 写法的迁移提示。
+- 图层级别入口为图层编辑器中的过滤器折叠分组（`layer-filter-button`）。
+
+## 数据源（Sources）
+
+工具栏 `nav:sources` 打开 `ModalSources.vue`，左侧为已定义数据源列表（`source-item:<id>`、`source-delete:<id>`），右侧为源类型编辑器 `SourceTypeEditor.vue`。
+
+支持的源类型与模式：
+
+| 源类型 | 可填字段 | 说明 |
+| --- | --- | --- |
+| TileJSON | URL | 通过 TileJSON 端点获取瓦片与矢量图层目录 |
+| Tile URLs | `tiles` URL 列表、minzoom / maxzoom、scheme、tileSize | 多个瓦片 URL 可增删（`source-tile-url` / `source-tile-url-add`） |
+| PMTiles | `.pmtiles` 或 `pmtiles://` URL | 源目录与源编辑器都识别两种写法；样式预览由各引擎后端特殊处理（见引擎文档） |
+| GeoJSON | URL 或内联 JSON（`geojson_json`）、cluster、clusterRadius 等 | 内联 JSON 通过文本编辑 |
+| Image | 图片 URL、coordinates | 单张图片叠加 |
+| Video | 视频 URL 列表、coordinates | 多个视频 URL 可增删（`source-video-url` / `source-video-url-add`） |
+
+通用选项：
+
+- 源 ID 唯一性校验与 URL 校验。
+- Feature ID 字段映射：`source-promote-id` / `source-promote-id-mapping`（字段块包装结构与 React 版一致）。
+- Line metrics：`source-line-metrics`。
+- Generate ID：`source-generate-id`。
+- 新建数据源切换类型时只在同类模式间复用字段：`tilejson_*` 的 `url`、`tile_*` 的 `tiles` / 缩放 / `scheme` / `tileSize`、`geojson_json` 的 `cluster` 等；不会把 `url` 与 `tiles` 混入同一 source；编辑已有源不会把目录字段写回样式。
+
+保存后通过 `ctx.style.addSource` / `changeSource` / `deleteSource` 提交；添加新源时如果 ID 已存在会在弹窗中报错。
+
+## 样式设置（Style Settings）
+
+工具栏 `nav:settings` 或 `s` 打开 `ModalSettings.vue`，包含：
+
+- 样式基础信息：`name`、`owner`（映射到 `metadata`）、`glyphs`、`sprite`。
+- 地图视图：`center`、`zoom`、`bearing`、`pitch`、`roll`，以及「从当前地图视图同步」按钮 `modal:settings.view-from-map`。
+- 光照与天空 / 雾效（`light-*`、`sky-*`、`fog-*`、`atmosphere-blend`、`horizon-fog-blend` 等，取决于样式规范版本支持）。
+- 地形（`maputnik:terrain_source`、`terrain-exaggeration`）。
+- 投影（`projection`）。
+- 渲染器：`maputnik:renderer`（`mlgljs` / `mapboxgl` / `ol`）与 `maputnik:renderer_version`（Mapbox GL JS `3` / `1.13` / `1.13-webgl2`）。
+- Mapbox 访问令牌：`maputnik:mapbox_access_token`。
+- 转场：`transition-delay` / `transition-duration`。
+- 字体集合 `modal:settings.font-faces` 与精灵 `modal:settings.sprite`（字体名称列表）。
+
+设置项通过 `ctx.style.setStyleProperty(key, value)`、`setStyleSectionProperty(section, property, value)` 与 `setStyleMetadataProperty(property, value)` 写入。
+
+## 全局状态（Global State）
+
+工具栏 `nav:global-state` 或 `g` 打开 `ModalGlobalState.vue`：
+
+- 编辑 `metadata["maputnik:global_state"]` 中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value）。
+- 支持新增/删除变量行（`global-state-add-variable`、`global-state-remove-variable`），行内字段带 `global-state-row:<index>` 等键名。
+- 全局状态变量可在表达式中通过 `["global-state", "key"]` 引用；同时对应样式规范中的 `$root` 扩展。
+- 空状态时展示 `SpecDoc` 说明文档。
+
+## 代码编辑器
+
+工具栏 `nav:code-editor` 打开 `ModalCodeEditor.vue`：
+
+- 使用 CodeMirror 6 编辑整个样式 JSON。
+- 实时 JSON 语法与 style-spec 语义诊断（`lintByType` / `lintStyle`）。
+- 「应用更改」会解析并调用 `ctx.style.load` / `updateStyle` 替换整个样式。
+
+## 校验错误与提示
+
+- 每次提交都会运行 style-spec 校验，错误经 `MappedError` 映射为图层 / 源 / 过滤器的定位信息。
+- 无法直接用于地图预览的非法属性会被剔除，生成 `dirtyStyle` 交给 `ctx.map`；原始 `style` 保持不变。
+- 校验错误汇总到 `ctx.style.errors`，消息面板与图层列表徽标同步更新；点击消息可跳转到出错图层。
+- 撤销/重做会生成 diff 说明信息并通过 `style/infos` 展示在底部消息区。

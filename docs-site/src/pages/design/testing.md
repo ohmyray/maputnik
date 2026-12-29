@@ -1,0 +1,109 @@
+---
+title: "测试策略与 React 对齐"
+description: "单元/组件/浏览器回归测试金字塔、Playwright 对齐脚本、data-wd-key 与行为对齐方法。"
+---
+
+# 测试策略与 React 对齐
+
+Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为三层：**单元测试**验证 core 逻辑、**组件/应用测试**验证 Vue 交互与服务联动、**无头浏览器回归**验证真实页面与地图引擎行为。
+
+## 测试金字塔
+
+| 层级 | 工具 | 范围 | 典型命令 |
+| --- | --- | --- | --- |
+| 逻辑单测 | Vitest | `@maputnik/core`、`@maputnik/cordis`、`@maputnik/map` 的服务与工具函数 | `npm run test-workspace` |
+| 组件/应用测试 | Vitest + happy-dom + `@vue/test-utils` | `@maputnik/vue-ui` 全部组件与弹窗、`@maputnik/vue-app` 外壳/工具栏/地图预览/组合式函数 | `npm run test-workspace` |
+| 类型检查 | `vue-tsc` / `tsc --noEmit` | 五个 workspace 包 | `npm run typecheck-workspace` |
+| 浏览器回归 | 无头 Chromium（Playwright / 本地脚本） | 真实页面交互、下拉与输入、弹窗、URL 深链、地图引擎切换 | 手动运行脚本，见 [测试与浏览器回归](/maintenance/testing/) |
+| 文档站构建验证 | Batfish build + 本地预览 | `docs-site/` 静态页面、搜索索引、导航与锚点 | `cd docs-site && npm run build` |
+
+## 当前自动化测试规模
+
+最近一次全量运行（`npm run test-workspace`）的覆盖情况：
+
+| 包 | 测试文件 | 用例数 | 重点覆盖 |
+| --- | --- | --- | --- |
+| `@maputnik/core` | 11 | 85 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、source 模式识别、引擎目录与版本解析 |
+| `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录合并/diff infos、SpecService、sourceCatalogPlugin、assetCatalogPlugin |
+| `@maputnik/map` | 6 | 68 | MapService 生命周期、预览样式同步、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎、OpenLayers |
+| `@maputnik/vue-ui` | 25 | 164 | 全部输入控件、函数面板、过滤器、图层列表、图层编辑器、Layer options 菜单、全部弹窗与数据源编辑器、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
+| `@maputnik/vue-app` | 7 | 41 | 演示样式、App 外壳（分栏/快捷键/URL/多弹窗/消息面板）、工具栏与溢出、MapPreview、useSidebarLayout、toolbar-layout、useMapState |
+| **合计** | **51** | **378** | 全部通过 |
+
+新增测试后请同步更新本表与 `packages/README.md` 的测试统计。
+
+## 逻辑层测试（core / cordis / map）
+
+### 纯函数与 store
+
+- core 测试直接构造样式对象调用函数，断言返回值与不可变性（旧对象未被修改）。
+- 引擎版本解析测试覆盖 `engineFromMetadata`、`enginesForRenderer`、`normalizeEngineVersion`、内联后缀 `mapboxgl@1.13` / `mapboxgl@1.13-webgl2` 与回退规则。
+- `RevisionStore` 与 `undoMessages` / `redoMessages` 在 `urlopen-diff.test.ts` / `style.test.ts` 中验证。
+
+### 服务测试
+
+- `StyleService` 测试通过 Cordis `new Context()` + `ctx.plugin(...)` 注册，捕获 `ctx.on("style/changed")` 等事件断言载荷与触发次数。
+- `MapService` 测试大量使用配置注入：`createMap`（伪 MapLibre 实例）、`loadMapboxGl`、`createOpenLayersBackend`，不依赖真实 WebGL 环境即可验证 attach/detach、样式应用、事件路由与故障恢复。
+- 插件测试验证 `ctx.effect` 注销行为以及异步抓取请求的序号防过期逻辑（注入 `fetchImpl`）。
+
+## Vue 组件测试
+
+### 测试工具
+
+`packages/vue-ui/src/test-utils.ts` 提供：
+
+```ts
+const ctx = createTestContext({ initialStyle? });
+// 创建包含 SpecService / StyleService / UiService 的 Context
+
+mountWithCordis(Component, ctx, { props, slots, stubs });
+// 通过 vueCordisPlugin 注入 Context 并挂载组件
+```
+
+- 每个 `Component.vue` 都有同目录的 `Component.test.ts`（例如 `LayerEditor.vue` ↔ `LayerEditor.test.ts`，`modals/*.vue` 对应 `modals/modals.test.ts`）。
+- 测试断言包括：渲染结构（标签、文档折叠、错误提示、按钮禁用态）、事件载荷（`emitted()` 校验）、组件 → Cordis 服务 → 状态变化的闭环（如点击图层列表后 `ctx.style.selectedLayerIndex` 变化）。
+- `JsonCodeEditor.vue` 在 happy-dom 下做真实 CodeMirror 6 冒烟；其他组件测试可用 `stubs: { JsonCodeEditor: ... }` 轻量替换。
+- 表达式预设等扩展点测试通过 `ctx.ui.registerExpressionPreset(...)` 注册、断言按钮出现与点击结果、注销后断言按钮消失。
+
+### 应用层测试
+
+`apps/vue/src` 的测试覆盖：
+
+- `App.test.ts`：应用外壳、可拖拽分栏、消息面板、多弹窗、URL 哈希、快捷键、打开弹窗 URL 保留；
+- `AppToolbar.test.ts`：品牌、视图切换、语言选择、跳过链接、溢出菜单；
+- `MapPreview.test.ts`：`ctx.map.attach/detach` 调用、样式同步、错误关闭、控件；
+- `useMapState.test.ts`、`useSidebarLayout.test.ts`、`toolbar-layout.test.ts`、`useMapState` 等组合式与纯函数测试。
+
+## 浏览器级回归
+
+由于 happy-dom 不提供真实布局与 WebGL，Vue 版在开发过程中使用无头 Chromium 对本地预览（`npm run vue:dev` 或构建后的 `vite preview`）做深度回归。覆盖场景包括：
+
+- 图层列表：分组折叠/展开、选中与 URL 深链、复制/删除/显隐、拖拽排序、重命名与重复 ID / 非法 paint 校验、图层类型切换与 paint 清理；
+- 快捷键与弹窗：单键快捷键、多弹窗、Escape 关闭、输入框聚焦抑制、打开弹窗空 URL 禁用与 Enter 提示、添加图层错误横幅与关闭；
+- 工具栏：溢出菜单、下载/导入 JSON、演示与空白样式；
+- 无障碍滤镜与侧栏拖拽（键盘/双击重置/窄视口约束）；
+- 地图交互：要素弹窗、检查器悬停/点击固定与关闭、搜索定位与空提交清理、使用当前地图视图；
+- 全部输入控件：数字草稿 `"0."` 与越界恢复、范围滑块吸附与键盘步进、颜色选择面板通道/遮罩/视口钳制/RTL、SpritePicker 键盘/翻转/DPR、自动补全组合框、URL 即时校验与 Enter 提交；
+- 图层编辑器：Layer options 菜单键盘与禁用项、字段文档按钮 aria、折叠状态在切换图层时重置/移动重命名保持；
+- 弹窗与数据源：设置弹窗字段、Vector source ID 映射、全局状态变量增删、数据源类型切换字段隔离/校验/添加图层组合框 source 与 source-layer；
+- 引擎切换：MapLibre / Mapbox GL JS v3 令牌缺失与填写 / 1.13 / 1.13-webgl2 / OpenLayers 的挂载、投影、调试弹窗与视图重置。
+
+这些脚本通常放在临时目录 `/tmp` 下作为本地验证工具，不进入仓库；仓库内长期保留的是上表的 Vitest 测试套件。每次改动编辑器后应至少运行 `npm run test-workspace`、`npm run typecheck-workspace`、`npm run vue:build`，涉及真实交互的改动再补充浏览器回归。
+
+## 如何对齐 React 新行为
+
+1. **先从 React 版找行为基准**：读 `src/` 中对应组件/库，记录 DOM 结构、`data-wd-key`、`aria-*`、默认值、错误提示与边界处理。
+2. **逻辑先下沉到 core**：若行为包含数据变换，先在 `@maputnik/core` 实现或复用已有函数，并补单测；不要只在 Vue 组件里写逻辑。
+3. **服务状态放 cordis**：需要跨组件共享或驱动地图的状态变更应成为 `StyleService` / `MapService` 的方法，并派发事件。
+4. **组件对齐交互细节**：包括草稿输入、键盘导航、焦点归还、禁用态、`aria-*`、`data-wd-key` 与错误元素 class。
+5. **补组件测试与浏览器回归**：组件测试覆盖渲染与事件闭环；浏览器脚本覆盖真实点击、下拉、弹层位置与滚动等 happy-dom 测不到的行为。
+6. **更新文档与变更日志**：更新 `CHANGELOG.md`、`packages/README.md` 与本网站对应页面（使用指南 / 设计文档 / 接口参考 / DOM 契约）。
+
+## 常见回归陷阱
+
+- **弹窗错误位置**：React 对照脚本常断言 `.maputnik-modal-error`；Vue 版错误元素需要同时带 `maputnik-modal-error` 类（例如 `modal-add-layer.error` 横幅），否则既有脚本失败。
+- **折叠状态**：图层编辑器只应在显式 `selectLayer` 时重置折叠；用 `selectedLayerIndex` 简单 watch 会在移动/重命名时误重置，必须依赖 `selectionRevision`。
+- **`shallowRef` 与原地修改**：`useStyleState` 使用 `shallowRef`，样式变化必须产生新对象引用；绝不能在服务或组件中原地 `push` / 修改 `style.layers`。
+- **异步目录请求竞态**：源目录与资源目录抓取必须保留请求序号检查与 key 比较，否则快速切换样式会出现旧结果覆盖新结果。
+- **地图实例泄漏**：`attach` 的异步创建若在完成前 `detach`，必须销毁迟到实例；否则测试/切换引擎后会出现多个地图或事件重复派发。
+- **Mapbox 令牌**：测试 Mapbox v3 分支时应注入 `loadMapboxGl` 或通过 metadata 提供令牌，避免触发真实网络请求；缺少令牌路径本身也应有测试覆盖。

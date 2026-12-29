@@ -1,0 +1,137 @@
+---
+title: "编辑器界面与操作"
+description: "Vue 版编辑器三栏布局、工具栏、图层列表、属性面板与地图预览操作说明。"
+---
+
+# 编辑器界面与操作
+
+Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性与 `data-wd-key` 尽量贴近 React 原版，便于现有用户与自动化脚本平滑迁移。
+
+## 整体布局
+
+```text
+┌──────────────────────────────── toolbar ───────────────────────────────┐
+│ 品牌 / 撤销重做 / 验证状态 / nav:* 入口 / 视图 / 语言 / 溢出菜单       │
+├──────────────┬──────────────────────────┬───────────────────────────────┤
+│ 左侧：图层   │ 中间：图层编辑器         │ 右侧：地图预览                │
+│ LayerList    │ LayerEditor              │ MapPreview                    │
+│              │                          │                               │
+├──────────────┴──────────────────────────┴───────────────────────────────┤
+│ 底部消息面板（有校验错误或撤销/重做 diff 信息时出现）                  │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+三个面板都通过 Cordis 插件注册到 `ctx.ui`：
+
+| 区域 | 面板插件 | 组件 | 默认宽度 / 排序 |
+| --- | --- | --- | --- |
+| `left` | `layerListPlugin` | `LayerList` | 200px / `order: 10` |
+| `center` | `layerEditorPlugin` | `LayerEditor` | 370px / `order: 20` |
+| `right` | `mapPreviewPlugin`（应用级插件） | `MapPreview` | 自适应剩余空间 / `order: 30` |
+
+`App.vue` 只负责用 `ctx.ui.panelsIn(area)` 取得面板列表并渲染，所以新增面板不需要修改应用外壳。
+
+## 可拖拽三栏布局
+
+- 左/中之间以及中/右之间各有一条拖拽手柄（`.mut-resize-handle`）。
+- 支持指针拖拽、方向键微调、`Shift + 方向键` 大步长、`Home` / `End` 跳到边界、双击手柄恢复默认宽度。
+- 最小宽度：图层面板 100px、编辑面板 150px、地图至少保留 200px；窄视口会自动按比例收缩（`normalizeSidebarWidths`）。
+- 宽度保存在 `localStorage` 的 `maputnik:vue:sidebar-layout` 中，刷新后恢复。
+
+## 顶部工具栏
+
+工具栏由 `AppToolbar.vue` 渲染，结构对应 React 版：
+
+1. **品牌区**：Maputnik 标志链回首页，并显示版本号。
+2. **撤销 / 重做**：`toolbar-undo`、`toolbar-redo`，状态由 `style/history` 驱动。
+3. **校验状态徽标**：`toolbar-validation`，点击可打开底部消息区/定位错误。
+4. **核心入口**（按 React 优先级排列，空间不足时收进 `nav:menu` 溢出菜单）：
+   - `nav:open` 打开样式
+   - `nav:export` 导出
+   - `nav:code-editor` 代码编辑器
+   - `nav:sources` 数据源
+   - `nav:settings` 样式设置
+   - `nav:global-state` 全局状态
+   - `nav:inspect` 检查器
+   - `nav:language` 语言选择（`maputnik-lang-select`）
+   - `nav:maplibre-settings` 渲染器/引擎设置入口
+   - `nav:help` 快捷键帮助
+5. **地图视图选择**：`maputnik-select`，包括普通地图、检查器，以及色觉无障碍滤镜（绿色弱、红色弱、蓝色弱、全色盲）。
+6. **Vue 版附加入口**：载入演示样式、新建空白样式、导入/导出 JSON 等，排在核心入口之后一起参与溢出计算。
+7. **Toast 提示**：`toolbar-toast`，用于导入/保存等操作反馈。
+
+响应式溢出由 `apps/vue/src/toolbar-layout.ts` 的 `calculateVisibleToolbarCount` 计算，始终为 `nav:menu` 预留位置。
+
+## 左侧：图层列表
+
+`LayerList.vue` 负责：
+
+- 顶部 **Add Layer** 按钮打开添加图层弹窗（`layer-list:add-layer`）。
+- 图层按前缀分组（例如 `road-*`、`water-*`），默认折叠；选中项保持可见，删除图层后仍按存活 id 保留展开状态。分组头带 `layer-list-group:<prefix>-<startIndex>` 与 `aria-controls`。
+- 列表倒序展示（与 Mapbox 样式绘制顺序一致，最上层在前）。
+- 每行支持：点击整行选中、点击名称选中（`layer-list-item:<id>:name`）、复制（`:copy`）、删除（`:delete`）、显隐切换（`:toggle-visibility`）、拖拽排序。
+- 行 id 为 `layers-list-<id>-<occurrence>`；重复 id 时用 occurrence 区分。
+- 有校验错误的图层显示错误数量徽标；选中项高亮并在切换后自动滚动到可见区域。
+- 图层列表区域本身是 `role="navigation"`，带本地化 `aria-label`。
+
+图层行还有行内快速操作区（快速类型选择 `layer-type-select` 与添加按钮 `layer-add`，属于 Vue 版便捷入口）。
+
+## 中间：图层编辑器
+
+选中图层后，`LayerEditor.vue` 显示：
+
+- 头部 **Layer options** 下拉菜单（`skip-target-layer-editor` 触发），菜单项包含删除图层、复制图层、隐藏/显示、上移、下移（键名 `menu-delete-layer`、`menu-duplicate-layer`、`menu-hide-layer`、`menu-move-layer-up`、`menu-move-layer-down`）。支持方向键、Home/End、Enter/Space、Escape、Tab 与外部点击关闭，禁用项自动跳过。
+- 折叠分组：
+  - 图层基础信息（ID、类型、数据源、source-layer、min/max zoom、备注）
+  - 过滤器
+  - 绘制属性（paint）
+  - 布局属性（layout）
+  - JSON 编辑器
+  - 插件扩展分组（来自 `ctx.ui.registerEditorGroup`）
+- 用户**显式切换选中图层**时全部分组重置为展开；移动或重命名当前选中图层不会重置折叠状态（由 `StyleService.selectionRevision` 控制）。
+- 各字段的输入方式根据样式规范类型自动分派，详见 [图层、属性与数据源](/usage/editing/)。
+- 字段文档按钮显示 `FieldBlock` 中的属性说明（`field-doc-button-<label>`，`aria-expanded` 表示展开状态）。
+
+选定图层的详细编辑操作见下一篇文档。
+
+## 右侧：地图预览
+
+`MapPreview.vue` 不直接接触任何地图引擎实例，全部通过 `ctx.map` 与 `useMapState` 驱动：
+
+- 左上角搜索框（`map-search-input` / `map-search-submit`）：输入地名后调用 `ctx.map.search()`，结果列表使用 `map-search-result:<index>`；点击结果飞行定位（`flyToSearchResult`）。
+- 自定义缩放读数与导航控件由 `MapService` 统一创建：MapLibre 为 `maplibre:ctrl-zoom`，Mapbox GL 引擎为 `mapboxgl:ctrl-zoom`。
+- 检查器徽标 `map-inspect-badge`：在检查器模式下显示。
+- 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看并复制要素属性。
+- 地图错误提示：例如 Mapbox v3 缺少访问令牌时，会显示本地化指引而不是创建空白地图。
+- 地图画布容器带 `maplibre:map` / `maplibre:container` 键名。
+
+## 视图模式
+
+工具栏的地图视图选择对应 `MapViewMode`：
+
+| 视图 | 行为 |
+| --- | --- |
+| 地图（`map`） | 普通预览，`ctx.map.setInspectMode(false)` |
+| 检查器（`inspect`） | 高亮可交互要素并显示检查器徽标，`setInspectMode(true)` |
+| 绿色弱 / 红色弱 / 蓝色弱 / 全色盲滤镜 | 给应用根节点加 `mut-app--view-filter-<name>` 类，用 CSS 滤镜模拟色觉差异 |
+
+切换渲染器时界面会自动回到普通地图视图（与 React 版一致）；OpenLayers 下检查器选项不可用。
+
+## 底部消息面板
+
+当样式校验有错误，或撤销/重做产生了 diff 说明时，底部会出现消息面板：
+
+- 校验错误格式为 `Layer '<id>': <message>`，点击可选中对应图层并定位问题。
+- 撤销/重做信息来自 `style/infos` 事件（`undoMessages` / `redoMessages`）。
+
+## 多弹窗与快捷键
+
+- 支持同时打开多个弹窗；弹窗栈会同步到 URL 查询参数 `modal=a,b,c`。
+- `Escape` 关闭全部弹窗；输入框或 CodeMirror 聚焦时不会触发单键快捷键。
+- 完整快捷键、打开/导出流程见 [打开、导出与快捷键](/usage/import-export-shortcuts/)。
+
+## 语言与无障碍
+
+- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（331 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
+- 工具栏提供键盘跳转链接：`root:skip:layer-list`、`root:skip:layer-editor`、`root:skip:map-view`，分别跳到图层列表、图层编辑器与地图预览。
+- 主要交互控件都有 `aria-label`、`aria-expanded`、`aria-current` 等属性；完整键名与语义见 [DOM 契约与 data-wd-key](/api/dom-contracts/)。
