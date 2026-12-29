@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { NON_SOURCE_LAYERS, getLayerTypes, getSourcesForLayerType } from "@maputnik/core";
+import { NON_SOURCE_LAYERS, getLayerTypes, getSourcesForLayerType, styleSpec } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
+import AutocompleteInput from "../AutocompleteInput.vue";
 import FieldBlock from "../FieldBlock.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
 
 /**
  * 添加图层弹窗（对应 React 版 ModalAdd.tsx）：
- * 选择图层类型、输入 ID、选择匹配的 source 与 source-layer，校验 ID 后添加到样式顶层。
+ * 输入 ID、选择图层类型、选择匹配的 source 与 source-layer（组合框），校验后添加到样式顶层。
  */
 const emit = defineEmits<{ (e: "close"): void }>();
 
@@ -16,11 +17,23 @@ const ctx = useCordis();
 const state = useStyleState(ctx);
 
 const layerTypes = getLayerTypes();
+const layerTypeOptions = layerTypes.map(type => ({
+  value: type,
+  label: type
+    .split("-")
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" "),
+}));
 const type = ref("fill");
 const id = ref("");
 const source = ref("");
 const sourceLayer = ref("");
 const error = ref("");
+
+const idSpec = styleSpec.layer?.id ?? {};
+const typeSpec = styleSpec.layer?.type ?? {};
+const sourceSpec = styleSpec.layer?.source ?? {};
+const sourceLayerSpec = styleSpec.layer?.["source-layer"] ?? {};
 
 const catalog = computed(() => state.sources.value);
 const availableSources = computed(() => getSourcesForLayerType(catalog.value, type.value));
@@ -57,6 +70,14 @@ watch(source, () => {
 source.value = availableSources.value[0] ?? "";
 sourceLayer.value = layersForSource.value[0] ?? "";
 
+function onSourceInput(value: string | undefined) {
+  source.value = value ?? "";
+}
+
+function onSourceLayerInput(value: string | undefined) {
+  sourceLayer.value = value ?? "";
+}
+
 function add() {
   const layerId = id.value.trim();
   if (layerId === "") {
@@ -64,7 +85,7 @@ function add() {
     return;
   }
   if (ctx.style.layers.some((layer: any) => layer.id === layerId)) {
-    error.value = t("A layer with this ID already exists");
+    error.value = t("Layer ID already exists");
     return;
   }
   if (requiresSource.value && !source.value) {
@@ -84,25 +105,47 @@ function add() {
 <template>
   <ModalShell title="Add Layer" data-wd-key="modal:add-layer" size="md" @close="emit('close')">
     <div class="mut-form-grid">
-      <FieldBlock :label="t('Type')">
-        <select v-model="type" class="mut-select" aria-label="Layer type" data-wd-key="modal:add-layer.type">
-          <option v-for="item in layerTypes" :key="item" :value="item">{{ item }}</option>
+      <FieldBlock :label="t('ID')" :field-spec="idSpec" :error="error" data-wd-key="add-layer.layer-id">
+        <input
+          v-model="id"
+          class="mut-input mut-input--mono"
+          type="text"
+          placeholder="layer-id"
+          aria-label="Layer ID"
+          data-wd-key="add-layer.layer-id.input"
+          @keydown.enter="add"
+        />
+      </FieldBlock>
+      <FieldBlock :label="t('Type')" :field-spec="typeSpec" data-wd-key="add-layer.layer-type">
+        <select v-model="type" class="mut-select" aria-label="Layer type" data-wd-key="add-layer.layer-type.select">
+          <option v-for="item in layerTypeOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
         </select>
       </FieldBlock>
-      <FieldBlock :label="t('ID')" :error="error">
-        <input v-model="id" class="mut-input mut-input--mono" type="text" placeholder="layer-id" aria-label="Layer ID" data-wd-key="modal:add-layer.id" @keydown.enter="add" />
+      <FieldBlock
+        v-if="requiresSource"
+        :label="t('Source')"
+        :field-spec="sourceSpec"
+        data-wd-key="add-layer.layer-source-block"
+      >
+        <AutocompleteInput
+          :model-value="source || undefined"
+          :options="availableSources"
+          :aria-label="t('Source')"
+          @update:model-value="onSourceInput"
+        />
       </FieldBlock>
-      <FieldBlock v-if="requiresSource" :label="t('Source')">
-        <select v-model="source" class="mut-select" aria-label="Source" data-wd-key="modal:add-layer.source">
-          <option value="">{{ t("No value") }}</option>
-          <option v-for="item in availableSources" :key="item" :value="item">{{ item }}</option>
-        </select>
-      </FieldBlock>
-      <FieldBlock v-if="requiresSource && !NON_SOURCE_LAYERS.includes(type)" :label="t('Source Layer')">
-        <select v-model="sourceLayer" class="mut-select" aria-label="Source Layer" data-wd-key="modal:add-layer.source-layer">
-          <option value="">{{ t("No value") }}</option>
-          <option v-for="item in layersForSource" :key="item" :value="item">{{ item }}</option>
-        </select>
+      <FieldBlock
+        v-if="requiresSource && !NON_SOURCE_LAYERS.includes(type)"
+        :label="t('Source Layer')"
+        :field-spec="sourceLayerSpec"
+        data-wd-key="layer-source-layer"
+      >
+        <AutocompleteInput
+          :model-value="sourceLayer || undefined"
+          :options="layersForSource"
+          :aria-label="t('Source Layer')"
+          @update:model-value="onSourceLayerInput"
+        />
       </FieldBlock>
     </div>
     <div class="mut-modal-actions">

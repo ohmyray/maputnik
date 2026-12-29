@@ -27,6 +27,7 @@ export type { SupportedLanguage } from "./i18n";
 
 // 组件
 export { default as FieldBlock } from "./components/FieldBlock.vue";
+export { default as SpecDoc } from "./components/SpecDoc.vue";
 export { default as JsonLiteralInput } from "./components/JsonLiteralInput.vue";
 export { default as SpecValueInput } from "./components/SpecValueInput.vue";
 export { default as FontListInput } from "./components/FontListInput.vue";

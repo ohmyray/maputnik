@@ -18,6 +18,7 @@ import FieldBlock from "./FieldBlock.vue";
 import JsonCodeEditor from "./JsonCodeEditor.vue";
 import PropertyGroup from "./PropertyGroup.vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
+import LayerEditorMenu, { type LayerEditorMenuItem } from "./LayerEditorMenu.vue";
 import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
 
@@ -126,6 +127,14 @@ function remove() {
   ctx.style.removeLayer(index.value);
 }
 
+const menuItems = computed<LayerEditorMenuItem[]>(() => [
+  { text: t("Delete"), handler: remove, wdKey: "menu-delete-layer" },
+  { text: t("Duplicate"), handler: duplicate, wdKey: "menu-duplicate-layer" },
+  { text: layerHidden.value ? t("Show") : t("Hide"), handler: toggleVisibility, wdKey: "menu-hide-layer" },
+  { text: t("Move layer up"), handler: moveUp, disabled: isTopLayer.value, wdKey: "menu-move-layer-up" },
+  { text: t("Move layer down"), handler: moveDown, disabled: isBottomLayer.value, wdKey: "menu-move-layer-down" },
+]);
+
 /* ------------------------------ 属性修改 ------------------------------ */
 
 function onIdChange(event: Event) {
@@ -178,49 +187,15 @@ function onLayerJsonChange(value: unknown) {
 
 <template>
   <section class="mut-layer-editor" data-wd-key="layer-editor">
-    <span
-      id="skip-target-layer-editor"
-      tabindex="-1"
-      class="mut-visually-hidden"
-      data-wd-key="skip-target-layer-editor"
-      :aria-label="t('Layer editor')"
-    ></span>
     <div v-if="!layer" class="mut-empty">
       {{ t("No layer selected") }}
     </div>
 
     <template v-else>
       <header class="mut-layer-editor__header" data-wd-key="layer-editor.header">
-        <h2 class="mut-layer-editor__title">{{ t("Layer") }}: {{ formatLayerId(layer.id) }}</h2>
-        <div class="mut-layer-editor__actions">
-          <button
-            type="button"
-            class="mut-btn"
-            :disabled="isTopLayer"
-            :title="t('Move layer up')"
-            data-wd-key="layer-move-up"
-            @click="moveUp"
-          >↑ {{ t("Move layer up") }}</button>
-          <button
-            type="button"
-            class="mut-btn"
-            :disabled="isBottomLayer"
-            :title="t('Move layer down')"
-            data-wd-key="layer-move-down"
-            @click="moveDown"
-          >↓ {{ t("Move layer down") }}</button>
-          <button type="button" class="mut-btn" data-wd-key="layer-duplicate" @click="duplicate">
-            {{ t("Duplicate layer") }}
-          </button>
-          <button type="button" class="mut-btn" data-wd-key="layer-visibility" @click="toggleVisibility">
-            {{ layerHidden ? t("Show layer") : t("Hide layer") }}
-          </button>
-          <button
-            type="button"
-            class="mut-btn mut-btn--danger"
-            data-wd-key="layer-delete"
-            @click="remove"
-          >{{ t("Delete layer") }}</button>
+        <div class="mut-layer-editor__header-row">
+          <h2 class="mut-layer-editor__title">{{ t("Layer") }}: {{ formatLayerId(layer.id) }}</h2>
+          <LayerEditorMenu :items="menuItems" />
         </div>
       </header>
 
@@ -228,6 +203,7 @@ function onLayerJsonChange(value: unknown) {
         <button
           type="button"
           class="mut-group__toggle"
+          :data-wd-key="`layer-editor-group:${group.title}`"
           :aria-expanded="isOpen(group.id)"
           @click="toggleGroup(group.id)"
         >

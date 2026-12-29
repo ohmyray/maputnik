@@ -40,14 +40,30 @@ describe("LayerEditor", () => {
     expect(wrapper.find(".mut-empty").text()).toContain("未选中图层");
   });
 
-  it("展示标题、操作按钮与按图层类型生成的折叠分组", () => {
+  it("展示标题、Layer options 菜单触发按钮与按图层类型生成的折叠分组", () => {
     const wrapper = mountEditor();
     expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings'");
+    const menuButton = wrapper.find("[data-wd-key='skip-target-layer-editor']");
+    expect(menuButton.element.tagName).toBe("BUTTON");
+    expect(menuButton.attributes()).toMatchObject({
+      id: "skip-target-layer-editor",
+      "aria-label": "Layer options",
+      "aria-haspopup": "listbox",
+      "aria-expanded": "false",
+    });
+    expect(wrapper.find("[data-wd-key='layer-move-up']").exists()).toBe(false);
     const titles = wrapper.findAll(".mut-group__title").map(node => node.text());
     expect(titles).toEqual(["图层", "过滤器", "绘制属性", "布局属性", "JSON编辑器"]);
     expect(wrapper.find(".json-editor-stub").exists()).toBe(true);
-    // 默认展开全部分组
+    // 默认展开全部分组，分组头带 React 对齐的 data-wd-key
     expect(wrapper.findAll(".mut-group").every(group => group.classes().includes("is-open"))).toBe(true);
+    expect(wrapper.findAll(".mut-group__toggle").map(node => node.attributes("data-wd-key"))).toEqual([
+      "layer-editor-group:图层",
+      "layer-editor-group:过滤器",
+      "layer-editor-group:绘制属性",
+      "layer-editor-group:布局属性",
+      "layer-editor-group:JSON编辑器",
+    ]);
   });
 
   it("点击分组标题可以折叠与展开", async () => {
@@ -132,41 +148,113 @@ describe("LayerEditor", () => {
     expect(titles).toContain("布局属性");
   });
 
-  it("头部操作：上移 / 下移 / 复制 / 隐藏 / 删除", async () => {
+  it("Layer options 菜单包含删除 / 复制 / 隐藏 / 上移 / 下移并生效", async () => {
     const ctx = createTestContext();
     const wrapper = mountEditor(ctx, 1);
+    const toggle = wrapper.find("[data-wd-key='skip-target-layer-editor']");
 
-    await wrapper.find("[data-wd-key='layer-move-up']").trigger("click");
+    async function openMenu() {
+      if (toggle.attributes("aria-expanded") !== "true") await toggle.trigger("click");
+      expect(toggle.attributes("aria-expanded")).toBe("true");
+      return wrapper.find(".mut-more-menu__menu");
+    }
+    async function clickItem(key: string) {
+      await openMenu();
+      await wrapper.find(`[data-wd-key='${key}']`).trigger("click");
+      expect(wrapper.find(".mut-more-menu__menu").exists()).toBe(false);
+    }
+
+    await openMenu();
+    expect(wrapper.findAll(".mut-more-menu__menu [role='option']").map(node => node.text())).toEqual([
+      "删除", "复制", "隐藏", "向上移动图层", "向下移动图层",
+    ]);
+
+    await clickItem("menu-move-layer-up");
     expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "pois", "buildings"]);
     expect(ctx.style.selectedLayerIndex).toBe(2);
 
-    await wrapper.find("[data-wd-key='layer-move-down']").trigger("click");
+    await clickItem("menu-move-layer-down");
     expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "buildings", "pois"]);
     expect(ctx.style.selectedLayerIndex).toBe(1);
 
-    await wrapper.find("[data-wd-key='layer-duplicate']").trigger("click");
+    await clickItem("menu-duplicate-layer");
     expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "buildings-copy", "buildings", "pois"]);
     expect(ctx.style.selectedLayerIndex).toBe(1);
     expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings-copy'");
 
-    const visButton = wrapper.find("[data-wd-key='layer-visibility']");
-    expect(visButton.text()).toBe("隐藏图层");
-    await visButton.trigger("click");
+    await openMenu();
+    expect(wrapper.find("[data-wd-key='menu-hide-layer']").text()).toBe("隐藏");
+    await wrapper.find("[data-wd-key='menu-hide-layer']").trigger("click");
     expect((ctx.style.layers[1] as any).layout.visibility).toBe("none");
-    expect(visButton.text()).toBe("显示图层");
 
-    await wrapper.find("[data-wd-key='layer-delete']").trigger("click");
+    await openMenu();
+    expect(wrapper.find("[data-wd-key='menu-hide-layer']").text()).toBe("显示");
+    await wrapper.find("[data-wd-key='menu-hide-layer']").trigger("click");
+    expect((ctx.style.layers[1] as any).layout.visibility).toBe("visible");
+
+    await clickItem("menu-delete-layer");
     expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "buildings", "pois"]);
   });
 
-  it("边界位置禁用上移 / 下移按钮", () => {
+  it("Layer options 支持键盘导航、跳过禁用项、Escape 与外部点击关闭", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountEditor(ctx, 0); // 底层 background：Move layer down 禁用
+    const toggle = wrapper.find("[data-wd-key='skip-target-layer-editor']");
+
+    await toggle.trigger("keydown", { key: "Enter" });
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    expect(toggle.attributes("aria-activedescendant")).toContain("option-0");
+    expect(wrapper.find("[data-wd-key='menu-delete-layer']").attributes("aria-selected")).toBe("true");
+
+    await toggle.trigger("keydown", { key: "ArrowDown" });
+    expect(wrapper.find("[data-wd-key='menu-duplicate-layer']").attributes("aria-selected")).toBe("true");
+    await toggle.trigger("keydown", { key: "End" });
+    // 菜单项顺序：delete(0) duplicate(1) hide(2) up(3) down(4 禁用)；End 高亮最后一个可用项
+    expect(wrapper.find("[data-wd-key='menu-move-layer-up']").attributes("aria-selected")).toBe("true");
+    expect(wrapper.find("[data-wd-key='menu-move-layer-down']").attributes("aria-disabled")).toBe("true");
+    expect(wrapper.find("[data-wd-key='menu-move-layer-down']").attributes("aria-selected")).toBe("false");
+
+    await toggle.trigger("keydown", { key: "Home" });
+    expect(wrapper.find("[data-wd-key='menu-delete-layer']").attributes("aria-selected")).toBe("true");
+    await toggle.trigger("keydown", { key: "ArrowUp" });
+    // 向上从首项循环到最后一个可用项，跳过禁用的 Move layer down
+    expect(wrapper.find("[data-wd-key='menu-move-layer-up']").attributes("aria-selected")).toBe("true");
+
+    await toggle.trigger("keydown", { key: "Escape" });
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("[role='listbox']").exists()).toBe(false);
+
+    // 禁用项点击不执行、不关闭菜单
+    await toggle.trigger("keydown", { key: "ArrowDown" });
+    await toggle.trigger("keydown", { key: "ArrowDown" });
+    await wrapper.find("[data-wd-key='menu-move-layer-down']").trigger("click");
+    expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "buildings", "pois"]);
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await wrapper.vm.$nextTick();
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+
+    // Enter 执行当前高亮项：隐藏图层
+    await toggle.trigger("keydown", { key: "ArrowDown" }); // 打开并高亮 delete
+    await toggle.trigger("keydown", { key: "ArrowDown" }); // duplicate
+    await toggle.trigger("keydown", { key: "ArrowDown" }); // hide
+    await toggle.trigger("keydown", { key: "Enter" });
+    expect((ctx.style.layers[0] as any).layout.visibility).toBe("none");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+  });
+
+  it("边界位置禁用上移 / 下移菜单项", async () => {
     const bottom = mountEditor(createTestContext(), 0);
-    expect((bottom.find("[data-wd-key='layer-move-down']").element as HTMLButtonElement).disabled).toBe(true);
-    expect((bottom.find("[data-wd-key='layer-move-up']").element as HTMLButtonElement).disabled).toBe(false);
+    await bottom.find("[data-wd-key='skip-target-layer-editor']").trigger("click");
+    expect(bottom.find("[data-wd-key='menu-move-down-layer']").exists()).toBe(false);
+    expect(bottom.find("[data-wd-key='menu-move-layer-down']").attributes("aria-disabled")).toBe("true");
+    expect(bottom.find("[data-wd-key='menu-move-layer-up']").attributes("aria-disabled")).toBeUndefined();
 
     const top = mountEditor(createTestContext(), 2);
-    expect((top.find("[data-wd-key='layer-move-up']").element as HTMLButtonElement).disabled).toBe(true);
-    expect((top.find("[data-wd-key='layer-move-down']").element as HTMLButtonElement).disabled).toBe(false);
+    await top.find("[data-wd-key='skip-target-layer-editor']").trigger("click");
+    expect(top.find("[data-wd-key='menu-move-layer-up']").attributes("aria-disabled")).toBe("true");
+    expect(top.find("[data-wd-key='menu-move-layer-down']").attributes("aria-disabled")).toBeUndefined();
   });
 
   it("属性分组修改写回 StyleService，过滤器修改写回图层 filter", async () => {

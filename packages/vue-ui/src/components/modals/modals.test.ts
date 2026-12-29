@@ -542,7 +542,15 @@ describe("ModalExport", () => {
 });
 
 describe("ModalAddLayer", () => {
-  it("校验空 ID / 重复 ID，按类型过滤 source 并添加图层", async () => {
+  function fieldBlock(wrapper: any, key: string) {
+    return wrapper.find(`[data-wd-key='${key}']`);
+  }
+
+  function optionsOf(wrapper: any, blockKey: string) {
+    return fieldBlock(wrapper, blockKey).findAll(".maputnik-autocomplete-menu-item").map((item: any) => item.text());
+  }
+
+  it("校验空 ID / 重复 ID，source 与 source-layer 使用组合框并添加图层", async () => {
     const ctx = createTestContext();
     ctx.style.addSource("roads", { type: "vector", url: "https://x/t.json" } as any);
     ctx.style.setSourceCatalog({
@@ -554,18 +562,37 @@ describe("ModalAddLayer", () => {
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(wrapper.text()).toContain("图层 ID 不能为空");
 
-    await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("buildings");
+    await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("buildings");
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
-    expect(wrapper.text()).toContain("已存在相同 ID 的图层");
+    expect(wrapper.text()).toContain("图层ID已存在");
 
-    await wrapper.find("[data-wd-key='modal:add-layer.type']").setValue("line");
-    const sourceOptions = wrapper.find("[data-wd-key='modal:add-layer.source']").findAll("option").map(o => o.text());
-    expect(sourceOptions).toEqual(["无值", "places", "roads"]);
-    await wrapper.find("[data-wd-key='modal:add-layer.source']").setValue("roads");
+    await wrapper.find("[data-wd-key='add-layer.layer-type.select']").setValue("line");
     await nextTick();
-    expect(wrapper.find("[data-wd-key='modal:add-layer.source-layer']").findAll("option").map(o => o.text())).toEqual(["无值", "road"]);
-    await wrapper.find("[data-wd-key='modal:add-layer.source-layer']").setValue("road");
-    await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("new-roads");
+    const sourceBlock = fieldBlock(wrapper, "add-layer.layer-source-block");
+    expect(sourceBlock.exists()).toBe(true);
+    const sourceInput = sourceBlock.find("input[role='combobox']");
+    expect((sourceInput.element as HTMLInputElement).value).toBe("places");
+    await sourceInput.trigger("focus");
+    // 与 React InputAutocomplete 一致：聚焦时按当前值过滤
+    expect(optionsOf(wrapper, "add-layer.layer-source-block")).toEqual(["places"]);
+    await sourceInput.setValue("");
+    expect(optionsOf(wrapper, "add-layer.layer-source-block")).toEqual(["places", "roads"]);
+
+    // 过滤后选择 roads，watcher 自动把 source-layer 同步到该源的首个图层
+    await sourceInput.setValue("roa");
+    expect(optionsOf(wrapper, "add-layer.layer-source-block")).toEqual(["roads"]);
+    await sourceBlock.find(".maputnik-autocomplete-menu-item").trigger("click");
+    await nextTick();
+    expect((sourceInput.element as HTMLInputElement).value).toBe("roads");
+
+    const sourceLayerBlock = fieldBlock(wrapper, "layer-source-layer");
+    expect(sourceLayerBlock.exists()).toBe(true);
+    const sourceLayerInput = sourceLayerBlock.find("input[role='combobox']");
+    expect((sourceLayerInput.element as HTMLInputElement).value).toBe("road");
+    await sourceLayerInput.trigger("focus");
+    expect(optionsOf(wrapper, "layer-source-layer")).toEqual(["road"]);
+
+    await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("new-roads");
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(wrapper.emitted("close")).toBeTruthy();
     const added = ctx.style.layers.at(-1) as any;
@@ -573,12 +600,31 @@ describe("ModalAddLayer", () => {
     expect(ctx.style.selectedLayerIndex).toBe(ctx.style.layers.length - 1);
   });
 
+  it("组合框支持自由输入 source 与 source-layer，且字段带文档按钮", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(ModalAddLayer, ctx);
+    const sourceInput = fieldBlock(wrapper, "add-layer.layer-source-block").find("input[role='combobox']");
+    await sourceInput.setValue("custom-source");
+    await nextTick();
+    const sourceLayerInput = fieldBlock(wrapper, "layer-source-layer").find("input[role='combobox']");
+    await sourceLayerInput.setValue("custom-layer");
+    await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("custom-layer-id");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
+    expect(ctx.style.layers.at(-1)).toMatchObject({
+      id: "custom-layer-id",
+      type: "fill",
+      source: "custom-source",
+      "source-layer": "custom-layer",
+    });
+    expect(fieldBlock(mountWithCordis(ModalAddLayer, ctx), "add-layer.layer-id").find(".mut-field__doc-btn").exists()).toBe(true);
+  });
+
   it("background 类型不需要 source", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
-    await wrapper.find("[data-wd-key='modal:add-layer.type']").setValue("background");
-    expect(wrapper.find("[data-wd-key='modal:add-layer.source']").exists()).toBe(false);
-    await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("bg2");
+    await wrapper.find("[data-wd-key='add-layer.layer-type.select']").setValue("background");
+    expect(wrapper.find("[data-wd-key='add-layer.layer-source-block']").exists()).toBe(false);
+    await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("bg2");
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(ctx.style.layers.at(-1)).toMatchObject({ id: "bg2", type: "background" });
   });
@@ -589,30 +635,39 @@ describe("ModalAddLayer", () => {
     ctx.style.addSource("dem-src", { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"] } as any);
     ctx.style.addSource("geo-src", { type: "geojson", data: { type: "FeatureCollection", features: [] } } as any);
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
-    const typeSelect = wrapper.find("[data-wd-key='modal:add-layer.type']");
+    const typeSelect = wrapper.find("[data-wd-key='add-layer.layer-type.select']");
 
     await typeSelect.setValue("raster");
     await nextTick();
-    expect(wrapper.find("[data-wd-key='modal:add-layer.source']").exists()).toBe(true);
-    expect(wrapper.find("[data-wd-key='modal:add-layer.source']").findAll("option").map(o => o.text())).toEqual(["无值", "raster-src"]);
-    expect(wrapper.find("[data-wd-key='modal:add-layer.source-layer']").exists()).toBe(false);
+    const sourceBlock = fieldBlock(wrapper, "add-layer.layer-source-block");
+    expect(sourceBlock.exists()).toBe(true);
+    await sourceBlock.find("input[role='combobox']").trigger("focus");
+    expect(optionsOf(wrapper, "add-layer.layer-source-block")).toEqual(["raster-src"]);
+    expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
 
-    for (const [type, expectedSource] of [["heatmap", "geo-src"], ["hillshade", "dem-src"], ["color-relief", "dem-src"]] as const) {
+    for (const [type, expectedSources] of [
+      ["heatmap", ["places", "geo-src"]],
+      ["hillshade", ["dem-src"]],
+      ["color-relief", ["dem-src"]],
+    ] as const) {
       await typeSelect.setValue(type);
       await nextTick();
-      const sourceSelect = wrapper.find("[data-wd-key='modal:add-layer.source']");
-      expect(sourceSelect.exists()).toBe(true);
-      expect(sourceSelect.findAll("option").map(o => o.text())).toEqual(expectedSource === "geo-src" ? ["无值", "places", "geo-src"] : ["无值", expectedSource]);
-      expect(wrapper.find("[data-wd-key='modal:add-layer.source-layer']").exists()).toBe(false);
+      const block = fieldBlock(wrapper, "add-layer.layer-source-block");
+      expect(block.exists()).toBe(true);
+      const input = block.find("input[role='combobox']");
+      await input.trigger("focus");
+      await input.setValue("");
+      expect(optionsOf(wrapper, "add-layer.layer-source-block")).toEqual(expectedSources);
+      expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
     }
   });
 
   it("缺少兼容 source 时拒绝创建非 background 图层", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
-    await wrapper.find("[data-wd-key='modal:add-layer.type']").setValue("raster");
+    await wrapper.find("[data-wd-key='add-layer.layer-type.select']").setValue("raster");
     await nextTick();
-    await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("raster-layer");
+    await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("raster-layer");
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(wrapper.text()).toContain("此图层类型没有可用的数据源");
     expect((ctx.style.layers as any[]).some(l => l.id === "raster-layer")).toBe(false);
@@ -621,9 +676,12 @@ describe("ModalAddLayer", () => {
   it("类型下拉只包含 style-spec 支持的类型，不提供 sky", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
-    const types = wrapper.find("[data-wd-key='modal:add-layer.type']").findAll("option").map(o => o.attributes("value"));
+    const options = wrapper.find("[data-wd-key='add-layer.layer-type.select']").findAll("option");
+    const types = options.map(o => o.attributes("value"));
     expect(types).toEqual(getLayerTypes());
     expect(types).not.toContain("sky");
+    // 对应 React FieldType 的 startCase 展示：fill-extrusion -> Fill Extrusion
+    expect(options.find(o => o.attributes("value") === "fill-extrusion")?.text()).toBe("Fill Extrusion");
   });
 });
 
@@ -632,6 +690,12 @@ describe("ModalGlobalState", () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalGlobalState, ctx);
     expect(wrapper.find(".mut-empty").text()).toContain("未定义全局状态变量");
+    // 空状态附带 React Doc 等价的 style-spec $root.state 说明、SDK 支持表
+    const inlineDoc = wrapper.find(".mut-doc-inline .mut-spec-doc");
+    expect(inlineDoc.exists()).toBe(true);
+    expect(inlineDoc.find(".mut-spec-doc__doc").text()).toContain("An object used to define default values");
+    expect(inlineDoc.find(".mut-spec-doc__doc a").attributes("href")).toBe("expressions/#global-state");
+    expect(inlineDoc.find(".mut-spec-doc__sdk-support__table tbody tr").text()).toContain("basic functionality");
     await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
     const rows = wrapper.findAll("[data-wd-key^='global-state-row:']");
     expect(rows).toHaveLength(1);

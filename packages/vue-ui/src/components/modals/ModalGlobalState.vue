@@ -4,9 +4,11 @@ import {
   formatGlobalStateValue,
   getGlobalStateVariables,
   parseGlobalStateValue,
+  styleSpec,
   type GlobalStateVariable,
 } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
+import SpecDoc from "../SpecDoc.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
 
@@ -19,6 +21,7 @@ const emit = defineEmits<{ (e: "close"): void }>();
 const ctx = useCordis();
 const state = useStyleState(ctx);
 const variables = computed<GlobalStateVariable[]>(() => getGlobalStateVariables(state.style.value));
+const stateSpec = styleSpec.$root?.state ?? {};
 
 function commit(next: GlobalStateVariable[]) {
   ctx.style.setGlobalStateVariables(next);
@@ -52,9 +55,14 @@ function remove(index: number) {
 
 <template>
   <ModalShell title="Global State Variables" data-wd-key="modal:global-state" size="md" @close="emit('close')">
-    <p v-if="variables.length === 0" class="mut-empty">
-      {{ t("No global state variables defined. Add variables to create reusable values in your style.") }}
-    </p>
+    <div v-if="variables.length === 0" class="mut-state-empty">
+      <p class="mut-empty">
+        {{ t("No global state variables defined. Add variables to create reusable values in your style.") }}
+      </p>
+      <div class="mut-doc-inline">
+        <SpecDoc :field-spec="stateSpec" />
+      </div>
+    </div>
     <div v-for="(variable, index) in variables" :key="index" class="mut-state-row" :data-wd-key="`global-state-row:${index}`">
       <input
         class="mut-input mut-input--mono"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import type { FieldSpec } from "@maputnik/core";
+import SpecDoc from "./SpecDoc.vue";
 import { t } from "../i18n";
 
 withDefaults(defineProps<{
@@ -39,6 +40,8 @@ const showDoc = ref(false);
       <slot />
     </div>
     <div v-if="error" class="mut-field__error" role="alert">{{ error }}</div>
-    <div v-if="showDoc && fieldSpec?.doc" class="mut-field__doc" data-wd-key="spec-field-doc">{{ fieldSpec.doc }}</div>
+    <div v-if="showDoc && fieldSpec?.doc" class="mut-field__doc">
+      <SpecDoc :field-spec="fieldSpec" />
+    </div>
   </div>
 </template>

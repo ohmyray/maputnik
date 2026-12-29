@@ -49,11 +49,13 @@ function buildGroups(layerList: StyleLayer[]): Array<{ key: string; prefix: stri
     if (last && last.prefix === prefix) {
       last.rows.push(row);
     } else {
-      const start = row.index;
-      result.push({ key: `${prefix}-${start}`, prefix, rows: [row] });
+      result.push({ key: prefix, prefix, rows: [row] });
     }
   }
-  return result;
+  return result.map(group => ({
+    ...group,
+    key: `${group.prefix}-${group.rows[group.rows.length - 1].index}`,
+  }));
 }
 
 const groups = computed(() => buildGroups(state.layers.value));
@@ -207,7 +209,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
             type="button"
             class="mut-layer-group__toggle"
             :aria-expanded="!isGroupCollapsed(group.key)"
-            :data-wd-key="`layer-group:${group.prefix}`"
+            :data-wd-key="`layer-list-group:${group.key}`"
             @click="toggleGroup(group.key)"
           >
             <span class="mut-layer-group__caret">{{ isGroupCollapsed(group.key) ? "▸" : "▾" }}</span>
@@ -242,6 +244,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 :title="isHidden(row.layer) ? t('Show') : t('Hide')"
                 :aria-label="`${isHidden(row.layer) ? t('Show') : t('Hide')} ${row.layer.id}`"
                 :aria-pressed="isHidden(row.layer)"
+                :data-wd-key="`layer-list-item:${row.layer.id}:toggle-visibility`"
                 @click="ctx.style.toggleLayerVisibility(row.index)"
               >{{ isHidden(row.layer) ? "◌" : "◉" }}</button>
 
@@ -249,6 +252,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 type="button"
                 class="mut-layer-item__main"
                 :aria-current="row.index === state.selectedLayerIndex.value"
+                :data-wd-key="`layer-list-item:${row.layer.id}:name`"
                 @click="ctx.style.selectLayer(row.index)"
               >
                 <span class="mut-layer-item__id">{{ row.layer.id || "[empty_string]" }}</span>
@@ -267,7 +271,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 class="mut-layer-item__action"
                 title="复制图层"
                 :aria-label="`复制图层 ${row.layer.id}`"
-                :data-wd-key="`layer-list-copy:${row.index}`"
+                :data-wd-key="`layer-list-item:${row.layer.id}:copy`"
                 @click="duplicateRow(row.index, $event)"
               >⧉</button>
               <button
@@ -275,7 +279,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 class="mut-layer-item__action mut-layer-item__action--danger"
                 title="删除图层"
                 :aria-label="`删除图层 ${row.layer.id}`"
-                :data-wd-key="`layer-list-delete:${row.index}`"
+                :data-wd-key="`layer-list-item:${row.layer.id}:delete`"
                 @click="removeRow(row.index, $event)"
               >✕</button>
             </li>

@@ -86,14 +86,19 @@ describe("LayerList", () => {
     expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("0");
   });
 
-  it("行内复制与删除按钮操作对应图层", async () => {
+  it("图层行与操作按钮带 React 对齐的 data-wd-key，复制与删除生效", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(LayerList, ctx);
-    await wrapper.find("[data-wd-key='layer-list-copy:1']").trigger("click");
+    const rowKey = "layer-list-item:buildings";
+    expect(wrapper.find(`[data-wd-key='${rowKey}']`).exists()).toBe(true);
+    expect(wrapper.find(`[data-wd-key='${rowKey}:name']`).exists()).toBe(true);
+    expect(wrapper.find(`[data-wd-key='${rowKey}:toggle-visibility']`).exists()).toBe(true);
+
+    await wrapper.find(`[data-wd-key='${rowKey}:copy']`).trigger("click");
     expect(ctx.style.layers.map(layer => layer.id)).toContain("buildings-copy");
     expect(ctx.style.layers).toHaveLength(4);
 
-    await wrapper.find("[data-wd-key='layer-list-delete:1']").trigger("click");
+    await wrapper.find("[data-wd-key='layer-list-item:buildings-copy:delete']").trigger("click");
     expect(ctx.style.layers).toHaveLength(3);
   });
 
@@ -113,7 +118,7 @@ describe("LayerList", () => {
     ctx.style.addLayer("fill", { id: "road-bg", source: "places" });
     ctx.style.addLayer("line", { id: "road-line", source: "places" });
     const wrapper = mountWithCordis(LayerList, ctx);
-    const groupToggle = wrapper.find("[data-wd-key='layer-group:road']");
+    const groupToggle = wrapper.find("[data-wd-key='layer-list-group:road-3']");
     expect(groupToggle.exists()).toBe(true);
     expect(groupToggle.text()).toContain("2");
     // 对应 React：分组默认折叠，但当前选中图层（road-line，索引 4）仍可见
@@ -126,7 +131,7 @@ describe("LayerList", () => {
     expect(wrapper.find("[data-layer-index='3']").exists()).toBe(true);
 
     await wrapper.find("[data-wd-key='skip-target-layer-list']").trigger("click");
-    expect(wrapper.find("[data-wd-key='layer-group:road']").attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("[data-wd-key='layer-list-group:road-3']").attributes("aria-expanded")).toBe("false");
   });
 
 
@@ -135,14 +140,14 @@ describe("LayerList", () => {
     ctx.style.addLayer("fill", { id: "road-bg", source: "places" });
     ctx.style.addLayer("line", { id: "road-line", source: "places" });
     const wrapper = mountWithCordis(LayerList, ctx);
-    await wrapper.find("[data-wd-key='layer-group:road']").trigger("click");
-    expect(wrapper.find("[data-wd-key='layer-group:road']").attributes("aria-expanded")).toBe("true");
+    await wrapper.find("[data-wd-key='layer-list-group:road-3']").trigger("click");
+    expect(wrapper.find("[data-wd-key='layer-list-group:road-3']").attributes("aria-expanded")).toBe("true");
 
     // 删除 road-bg（索引 3），剩下 road-line 单层；再补一层形成同前缀组仍保持展开
     ctx.style.removeLayer(3);
     ctx.style.addLayer("fill", { id: "road-bg2", source: "places" });
     await wrapper.vm.$nextTick();
-    const group = wrapper.find("[data-wd-key='layer-group:road']");
+    const group = wrapper.find("[data-wd-key='layer-list-group:road-3']");
     expect(group.exists()).toBe(true);
     expect(group.attributes("aria-expanded")).toBe("true");
   });
@@ -161,23 +166,20 @@ describe("LayerList", () => {
       ],
     } as any);
     const wrapper = mountWithCordis(LayerList, ctx);
-    const waterToggle = wrapper.find("[data-wd-key='layer-group:water']");
+    const waterToggle = wrapper.find("[data-wd-key='layer-list-group:water-0']");
     expect(waterToggle.attributes("aria-expanded")).toBe("false");
     await waterToggle.trigger("click");
-    expect(wrapper.find("[data-wd-key='layer-group:water']").attributes("aria-expanded")).toBe("true");
+    expect(wrapper.find("[data-wd-key='layer-list-group:water-0']").attributes("aria-expanded")).toBe("true");
 
-    // 复制组内图层：副本插入后组起始索引由 1 变为 2，分组键随之变化
+    // 复制组内图层：分组键按组内最底层原始索引计算，仍保持 water-0
     ctx.style.duplicateLayer(1);
     await wrapper.vm.$nextTick();
-    const group = wrapper.find("[data-wd-key='layer-group:water']");
+    const group = wrapper.find("[data-wd-key='layer-list-group:water-0']");
     expect(group.attributes("aria-expanded")).toBe("true");
-    expect(wrapper.findAll("[data-wd-key^='layer-list-item:']").map(n => n.attributes("data-wd-key"))).toEqual(
-      expect.arrayContaining([
-        "layer-list-item:water-fill",
-        "layer-list-item:water-dot",
-        "layer-list-item:water-dot-copy",
-      ]),
+    expect(wrapper.findAll(".mut-layer-item__id").map(n => n.text())).toEqual(
+      expect.arrayContaining(["water-fill", "water-dot", "water-dot-copy"]),
     );
+    expect(wrapper.find("[data-wd-key='layer-list-item:water-dot-copy:name']").exists()).toBe(true);
   });
 
   it("头部 Add Layer 按钮打开 ModalAddLayer 弹窗", async () => {

@@ -639,8 +639,16 @@
   border-bottom: 1px solid var(--mut-border);
 }
 
+.mut-layer-editor__header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .mut-layer-editor__title {
   margin: 0;
+  min-width: 0;
   color: var(--mut-text);
   font-family: var(--mut-font-mono);
   font-size: 13px;
@@ -648,10 +656,69 @@
   overflow-wrap: anywhere;
 }
 
-.mut-layer-editor__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.mut-more-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.mut-more-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--mut-radius-sm);
+  background: transparent;
+  color: var(--mut-text-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mut-more-menu__button:hover,
+.mut-more-menu__button[aria-expanded="true"] {
+  color: var(--mut-text);
+  background: var(--mut-bg-subtle);
+  border-color: var(--mut-border);
+}
+
+.mut-more-menu__menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  inset-inline-end: 0;
+  z-index: 9999;
+  min-width: 140px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+  list-style: none;
+}
+
+.mut-more-menu__menu__item {
+  padding: 5px 8px;
+  border-radius: 3px;
+  color: var(--mut-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mut-more-menu__menu__item:hover,
+.mut-more-menu__menu__item--highlighted {
+  background: var(--mut-accent-soft);
+  color: var(--mut-text);
+}
+
+.mut-more-menu__menu__item[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* ------------------------------ 过滤器 ------------------------------ */
@@ -1469,4 +1536,73 @@
 
 .mut-modal-error__close {
   margin-left: auto;
+}
+
+
+/* ------------------------------ 字段文档与全局状态说明 ------------------------------ */
+
+.mut-spec-doc {
+  display: grid;
+  gap: 8px;
+  color: var(--mut-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mut-spec-doc a {
+  color: var(--mut-accent);
+  text-decoration: underline;
+}
+
+.mut-spec-doc__doc {
+  white-space: pre-wrap;
+}
+
+.mut-spec-doc__doc code,
+.mut-spec-doc__values code {
+  padding: 0.1em 0.3em;
+  border-radius: 2px;
+  background: var(--mut-bg-muted);
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+}
+
+.mut-spec-doc__values {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.mut-spec-doc__values li + li {
+  margin-top: 6px;
+}
+
+.mut-spec-doc__sdk-support {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mut-spec-doc__sdk-support__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.mut-spec-doc__sdk-support__table th,
+.mut-spec-doc__sdk-support__table td {
+  padding: 3px 6px;
+  border: 1px solid var(--mut-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mut-doc-inline {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg-subtle);
+}
+
+.mut-state-empty .mut-empty {
+  margin-top: 0;
 }
