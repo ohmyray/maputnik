@@ -219,6 +219,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
             placeholder="https://example.com/style.json"
             aria-label="Style URL"
             data-wd-key="modal:open.url.input"
+            @input="url = $event ?? ''"
             @update:model-value="url = $event ?? ''"
             @keydown.enter="loadFromUrl()"
           />

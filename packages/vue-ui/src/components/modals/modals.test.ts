@@ -452,6 +452,20 @@ describe("ModalOpen", () => {
     expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("layers");
   });
 
+  it("输入 URL 后无需失焦，直接按 Enter 也能加载当前草稿", async () => {
+    const style = testStyle();
+    const fetchMock = vi.fn(async () => response(style));
+    vi.stubGlobal("fetch", fetchMock);
+    const wrapper = mount(ModalOpen);
+    const input = wrapper.find("[data-wd-key='modal:open.url.input']");
+    (input.element as HTMLInputElement).value = "https://example.com/enter.json";
+    await input.trigger("input");
+    expect(wrapper.emitted("update:url")!.at(-1)).toEqual(["https://example.com/enter.json"]);
+    await input.trigger("keydown", { key: "Enter" });
+    await vi.waitFor(() => expect(wrapper.emitted("open")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith("https://example.com/enter.json", { mode: "cors", credentials: "same-origin" });
+  });
+
   it("受控 URL 通过 update:url 同步，本地文件打开成功后清空 URL", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => response(testStyle())));
     const wrapper = mount(ModalOpen, { props: { url: "https://example.com/remember.json" } });

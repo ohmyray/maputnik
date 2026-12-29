@@ -4,6 +4,7 @@ import ArrayInput from "./ArrayInput.vue";
 import DynamicArrayInput from "./DynamicArrayInput.vue";
 import VariableAnchorOffsetCollectionInput from "./VariableAnchorOffsetCollectionInput.vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
+import UrlInput from "./UrlInput.vue";
 
 describe("对齐 React InputSpec 的输入控件", () => {
   it("ArrayInput：定长数组只有全部填写才提交完整数组，否则提交 undefined", async () => {
@@ -106,4 +107,35 @@ describe("对齐 React InputSpec 的输入控件", () => {
     await input.setValue("custom");
     expect(wrapper.emitted("update:modelValue")![3]).toEqual(["custom"]);
   });
+
+  it("UrlInput：输入时实时校验并派发 input，失焦或 Enter 才提交 update:modelValue", async () => {
+    const wrapper = mount(UrlInput, {
+      props: { modelValue: "", dataWdKey: "demo-url", ariaLabel: "Style URL", placeholder: "https://example.com/style.json" },
+    });
+    const input = wrapper.find("[data-wd-key='demo-url']");
+    expect(input.element.tagName).toBe("INPUT");
+    expect(input.attributes("aria-label")).toBe("Style URL");
+    expect(input.attributes("placeholder")).toBe("https://example.com/style.json");
+    expect(wrapper.find(".mut-url-input__error").exists()).toBe(false);
+
+    (input.element as HTMLInputElement).value = "example.com/style.json";
+    await input.trigger("input");
+    expect(wrapper.find(".mut-url-input__error").text()).toContain("必须提供协议");
+    expect(wrapper.emitted("input")!.at(-1)).toEqual(["example.com/style.json"]);
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+
+    await input.trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["example.com/style.json"]);
+
+    await input.setValue("https://example.com/style.json");
+    expect(wrapper.find(".mut-url-input__error").exists()).toBe(false);
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["https://example.com/style.json"]);
+
+    // 受控值变更（例如外部清空）同步输入框与校验状态
+    await wrapper.setProps({ modelValue: "https://example.com/style.json" });
+    await wrapper.setProps({ modelValue: "" });
+    expect((input.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.find(".mut-url-input__error").exists()).toBe(false);
+  });
+
 });

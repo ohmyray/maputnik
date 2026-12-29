@@ -44,7 +44,11 @@ function toggleMenu() {
 
 function moveHighlight(delta: 1 | -1) {
   if (!open.value) {
-    openMenu(delta > 0);
+    const enabled = enabledIndexes.value;
+    open.value = true;
+    highlighted.value = enabled.length === 0
+      ? -1
+      : delta > 0 ? enabled[0] : enabled[enabled.length - 1];
     return;
   }
   const enabled = enabledIndexes.value;
