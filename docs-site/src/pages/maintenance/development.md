@@ -54,6 +54,7 @@ maputnik/
 | `npm run docs:serve` | 预览已构建的文档站 |
 | `npm run docs:check` | 校验导航、Markdown front matter/H1、站内链接、搜索元数据、文档可移植性与公共导出覆盖 |
 | `npm run docs:typecheck` | 运行 `docs-site` 的 `tsc --noEmit` |
+| `npm run docs:smoke` | 针对已启动的 `docs:serve` 运行 Playwright 文档站浏览器回归 |
 
 针对单个包执行测试：
 

@@ -95,10 +95,14 @@ npm run search-index
 npm run check      # 或根目录 npm run docs:check（含本机路径、内部环境标识与公共导出覆盖检查）
 npm run typecheck
 npm run build
-npm run serve      # 端口 8895，手动或脚本检查页面后停止
+npm run serve      # 端口 8895，保持运行
+# 在另一终端、仓库根目录执行：
+npm run docs:smoke # Playwright 浏览器回归（约 117 项检查）
 ```
 
-浏览器检查至少覆盖：首页、任意使用/设计/接口/维护页面、搜索弹窗（`⌘K` / 点击搜索、输入关键词、方向键、Enter、Esc）、主题切换、移动端视口侧栏展开、代码块复制按钮、页内目录高亮、上一页/下一页、404 页面。生产构建用 `npm run serve` 验证控制台无错误；`npm run dev` 下 Batfish 内部会打印 React 18 `createRoot` / `childContextTypes` 弃用警告，属已知噪声，只需确认页面交互正常。
+`docs:smoke` 会针对运行中的站点检查：首页与主题切换持久化、搜索弹窗（`⌘K` / 点击搜索、输入关键词、方向键、Enter、Esc）、从 `navigation.ts` 读取的全部文档路由及侧栏高亮、页内目录与标题锚点、代码块复制按钮、上一页/下一页、站内/外链行为、404、移动端视口侧栏展开与横向溢出、桌面关键页横向溢出，以及控制台无错误。默认地址为 `http://localhost:8895`，可用 `DOCS_BASE_URL` 修改；默认浏览器不可用时可设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`。
+
+`npm run dev` 下 Batfish 内部会打印 React 18 `createRoot` / `childContextTypes` 弃用警告，属已知噪声，只需确认页面交互正常。
 
 ## 如何新增测试
 

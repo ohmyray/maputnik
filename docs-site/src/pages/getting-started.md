@@ -104,6 +104,7 @@ npm run docs:dev
 npm run docs:build
 npm run docs:serve
 npm run docs:check
+npm run docs:smoke   # 文档站已启动时运行浏览器回归
 ```
 
 ## 下一步

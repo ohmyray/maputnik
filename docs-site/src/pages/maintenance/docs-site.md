@@ -15,7 +15,7 @@ Batfish 2.4.10 的 `peerDependencies` 只声明 React 15–18，而 Maputnik 根
 - 拥有自己的 `package.json`、`package-lock.json` 与 `node_modules/`（React 18.3 + `@israyyo/batfish@2.4.10` + `react-helmet`）；
 - `package.json` **不能**设置 `"type": "module"`（Batfish 2.4.10 服务的 `static-render-pages.js` 是 CommonJS 包，会被 ESM 作用域解析失败）；配置文件因此使用 CommonJS 的 `batfish.config.cjs`（Batfish CLI 用 `require()` 读取配置并要求模块本身是函数）；
 - 显式固定 `cheerio@1.0.0-rc.12`：Batfish 2.4.10 的 `postcss-html-filter` 依赖 `cheerio` 的默认导出形态，cheerio 1.0+ 稳定版改为无默认导出的导出结构会导致 `Cannot read properties of undefined (reading 'load')`；
-- 根目录通过 `docs:dev` / `docs:build` / `docs:serve` / `docs:typecheck` / `docs:check` 转发脚本调用它；
+- 根目录通过 `docs:dev` / `docs:build` / `docs:serve` / `docs:typecheck` / `docs:check` / `docs:smoke` 转发脚本调用它；
 - `postinstall`（以及每次 `npm run dev` 前）会运行 `scripts/sync-batfish-dev-template.mjs`，把 `scripts/batfish-dev-template.ejs` 写入 `node_modules/@israyyo/batfish/dist/webpack/html-webpack-template.ejs`。原因见下方“Batfish 2.4.10 限制”。
 
 ## 命令
@@ -27,7 +27,8 @@ npm run docs:dev     # 生成搜索索引、运行一致性检查并启动 Batfi
 npm run docs:build   # 生成搜索索引并构建静态站点到 docs-site/dist（构建前自动执行 check）
 npm run docs:serve   # 预览已构建的 docs-site/dist，端口 8895
 npm run docs:typecheck # docs-site 的 tsconfig 检查
-npm run docs:check   # 仅运行文档一致性检查（导航/页面/链接/搜索元数据）
+npm run docs:check   # 仅运行文档一致性检查（导航/页面/链接/搜索元数据/公共导出覆盖）
+npm run docs:smoke   # 针对已启动的 docs:serve 运行 Playwright 浏览器回归
 ```
 
 或进入 `docs-site/` 直接执行：
@@ -40,6 +41,7 @@ npm run check          # 导航、front matter、H1、站内链接与搜索元�
 npm run dev            # search-index + check + batfish start --config batfish.config.cjs --port 8895
 npm run build          # search-index + check + batfish build --config batfish.config.cjs
 npm run serve          # batfish serve-static --config batfish.config.cjs --port 8895
+npm run smoke          # 针对已在 8895 启动的服务运行浏览器回归（需仓库根目录已安装 playwright）
 npm run typecheck      # tsc --noEmit
 ```
 
@@ -58,6 +60,26 @@ npm run typecheck      # tsc --noEmit
 
 新增或重构文档时应先跑 `npm run docs:check`，错误信息会直接指出文件与具体不一致项。
 
+## 浏览器回归
+
+`scripts/check-docs-browser.mjs`（对应 `npm run docs:smoke`）是一个可选的 Playwright 冒烟脚本，针对**运行中的静态站点**验证真实渲染与交互，顺序如下：
+
+```bash
+# 终端 1：构建并预览生产产物（监听 8895）
+npm run docs:build
+npm run docs:serve
+
+# 终端 2：在仓库根目录运行浏览器回归
+npm run docs:smoke
+```
+
+检查范围：首页与主题切换持久化、搜索弹窗（点击/`⌘K`/方向键/Enter/Esc）、从 `navigation.ts` 读取的全部文档路由与侧栏高亮、TOC/标题锚点/复制按钮/上一页下一页、站内链接、外链 `target`/`rel`、404、移动端侧栏与横向溢出、桌面关键页横向溢出以及控制台错误。
+
+- 默认访问 `http://localhost:8895`，可用 `DOCS_BASE_URL` 指向其他预览地址；
+- 优先使用 Playwright 默认浏览器；默认浏览器不可用时自动查找 Playwright 缓存中的 `chrome-headless-shell`，也可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 显式指定；
+- 失败时输出 `checks=<总数> issues=<失败数>` 与具体问题并以非零状态退出；
+- 路由列表实时读取 `src/navigation.ts`，新增页面后无需维护硬编码页数。
+
 ## 目录结构
 
 ```text
@@ -69,6 +91,7 @@ docs-site/
 ├── scripts/
 │   ├── generate-search-index.mjs  生成并校验搜索索引与导航覆盖
 │   ├── check-docs.mjs             导航、front matter、H1、链接、可移植性、公共导出覆盖与搜索元数据检查
+│   ├── check-docs-browser.mjs     Playwright 文档站浏览器回归脚本（docs:smoke）
 │   ├── batfish-dev-template.ejs   Rspack 兼容的 dev HTML 模板
 │   └── sync-batfish-dev-template.mjs  postinstall / dev 前同步模板到 Batfish
 └── src/
@@ -225,7 +248,7 @@ npm run build
 - [ ] `cd docs-site && npm run search-index` 无缺失页面错误
 - [ ] `npm run typecheck` 通过
 - [ ] `npm run build` 成功，检查 `dist/search-index.json` 存在
-- [ ] 浏览器检查首页、至少每个分区一篇文章、搜索、主题切换、窄视口侧栏、代码复制、404、上一页/下一页
+- [ ] `npm run docs:serve` 启动后，在另一终端运行 `npm run docs:smoke` 通过（自动覆盖首页、搜索、主题、全部文档路由、侧栏、TOC、复制按钮、404、移动端与横向溢出）
 - [ ] `npm run dev` 能打开首页与文档页（出现 Batfish 内部的 React 弃用警告属正常），`npm run build` + `serve` 下控制台无错误
 - [ ] 如改动导航/路由，确认旧链接影响并在提交说明中注明
 - [ ] 预览完成后停止 Batfish 服务，`git status` 无 `dist/` 与临时产物

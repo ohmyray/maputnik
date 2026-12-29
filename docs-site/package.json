@@ -10,7 +10,8 @@
     "serve": "batfish serve-static --config batfish.config.cjs --port 8895",
     "typecheck": "tsc --noEmit",
     "postinstall": "node scripts/sync-batfish-dev-template.mjs",
-    "check": "node scripts/check-docs.mjs"
+    "check": "node scripts/check-docs.mjs",
+    "smoke": "node scripts/check-docs-browser.mjs"
   },
   "dependencies": {
     "@israyyo/batfish": "2.4.10",
