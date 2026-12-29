@@ -6,8 +6,9 @@
  * 3. 可通过 DOCS_BASE_URL 指定站点地址（默认 http://localhost:8895）；
  * 4. 若 Playwright 自带浏览器不可用，可设置 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH。
  *
- * 检查项：首页与主题持久化、搜索弹窗键盘流程、导航覆盖的全部文档路由、
- * 标题锚点/TOC/复制按钮/上下页、404、移动端侧栏与横向溢出、控制台错误。
+ * 检查项：首页与主题持久化、搜索弹窗键盘流程、搜索结果章节锚点跳转、
+ * 导航覆盖的全部文档路由、搜索索引章节锚点与 DOM ID 对应、
+ * TOC/复制按钮/上下页、404、移动端侧栏与横向溢出、控制台错误。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -105,6 +106,20 @@ const ok = (condition, message) => {
   if (!condition) issues.push(message);
 };
 
+const searchIndexResponse = await fetch(`${base}/search-index.json`);
+ok(searchIndexResponse.ok, "search-index.json served");
+const searchIndex = searchIndexResponse.ok ? await searchIndexResponse.json() : { documents: [] };
+const expectedAnchorsByUrl = new Map(
+  (searchIndex.documents ?? []).map((document) => [
+    document.url,
+    (document.sections ?? []).map((section) => section.anchor).filter(Boolean),
+  ]),
+);
+ok(
+  expectedAnchorsByUrl.size === navHrefs.length,
+  `search-index covers all navigation pages (${expectedAnchorsByUrl.size} vs ${navHrefs.length})`,
+);
+
 const browser = await launchBrowser();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
@@ -170,6 +185,29 @@ await page.keyboard.press("Escape");
 await page.waitForTimeout(150);
 ok((await page.locator(".search-dialog").count()) === 0, "Escape closes search");
 
+// 搜索结果：带章节锚点的结果可定位到目标标题
+await page.goto(`${base}/`, { waitUntil: "networkidle" });
+await page.locator(".hero-search").click();
+await page.waitForSelector(".search-dialog");
+await page.keyboard.type("样式校验与 dirtyStyle");
+await page.waitForSelector(".search-result");
+const sectionResultHref = await page.locator(".search-result").first().getAttribute("href");
+ok(!!sectionResultHref && sectionResultHref.includes("#"), `section search result has anchor (${sectionResultHref})`);
+await page.locator(".search-result").first().click();
+await page.waitForTimeout(500);
+const landedUrl = new URL(page.url());
+const expectedSectionUrl = new URL(sectionResultHref, base);
+ok(
+  landedUrl.pathname === expectedSectionUrl.pathname
+    && decodeURIComponent(landedUrl.hash) === decodeURIComponent(expectedSectionUrl.hash),
+  `section search result navigates to anchor (${page.url()} vs ${sectionResultHref})`,
+);
+const sectionAnchorId = decodeURIComponent((sectionResultHref || "").split("#")[1] || "");
+ok(
+  sectionAnchorId.length > 0 && (await page.locator(`article.markdown-content [id="${sectionAnchorId}"]`).count()) === 1,
+  `search target anchor exists (#${sectionAnchorId})`,
+);
+
 // ---------- 全部文档路由（从导航解析） ----------
 await page.goto(`${base}/overview/`, { waitUntil: "networkidle" });
 const routeHrefs = await page
@@ -189,6 +227,19 @@ for (const href of routeHrefs) {
     .getAttribute("href")
     .catch(() => null);
   ok(activeHref === href, `${href} sidebar active`);
+
+  const expectedAnchors = expectedAnchorsByUrl.get(href);
+  if (expectedAnchors) {
+    const renderedIds = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("article.markdown-content [id]")).map((element) => element.id),
+    );
+    const renderedIdSet = new Set(renderedIds);
+    const missingAnchors = expectedAnchors.filter((anchor) => !renderedIdSet.has(anchor));
+    ok(
+      missingAnchors.length === 0,
+      `${href} search anchors resolve (${missingAnchors.slice(0, 3).join(", ")})`,
+    );
+  }
 }
 
 // ---------- 文档页细节：api/cordis ----------

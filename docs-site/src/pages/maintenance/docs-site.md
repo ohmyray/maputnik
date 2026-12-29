@@ -73,7 +73,7 @@ npm run docs:serve
 npm run docs:smoke
 ```
 
-检查范围：首页与主题切换持久化、搜索弹窗（点击/`⌘K`/方向键/Enter/Esc）、从 `navigation.ts` 读取的全部文档路由与侧栏高亮、TOC/标题锚点/复制按钮/上一页下一页、站内链接、外链 `target`/`rel`、404、移动端侧栏与横向溢出、桌面关键页横向溢出以及控制台错误。
+检查范围：首页与主题切换持久化、搜索弹窗（点击/`⌘K`/方向键/Enter/Esc）、搜索结果跳转到章节锚点、从 `navigation.ts` 读取的全部文档路由与侧栏高亮、搜索索引全部章节锚点与页面 DOM ID 的对应关系、TOC/标题锚点/复制按钮/上一页下一页、站内链接、外链 `target`/`rel`、404、移动端侧栏与横向溢出、桌面关键页横向溢出以及控制台错误。
 
 - 默认访问 `http://localhost:8895`，可用 `DOCS_BASE_URL` 指向其他预览地址；
 - 优先使用 Playwright 默认浏览器；默认浏览器不可用时自动查找 Playwright 缓存中的 `chrome-headless-shell`，也可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 显式指定；
