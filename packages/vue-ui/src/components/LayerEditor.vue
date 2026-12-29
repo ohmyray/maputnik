@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, markRaw, ref } from "vue";
+import { computed, markRaw, ref, watch } from "vue";
 import type { Component } from "vue";
 import {
   NON_SOURCE_LAYERS,
@@ -68,6 +68,12 @@ function isOpen(id: string): boolean {
 function toggleGroup(id: string) {
   collapsed.value = { ...collapsed.value, [id]: !collapsed.value[id] };
 }
+
+// 对齐 React App.tsx 以 selectedLayerOriginalId 作为 LayerEditor key：
+// 用户显式切换选中图层时重建编辑器折叠状态；移动/重命名/复制等索引偏移不重置。
+watch(() => state.selectionRevision.value, () => {
+  collapsed.value = {};
+});
 
 interface RenderedGroup {
   id: string;

@@ -170,20 +170,29 @@ describe("StyleService（Cordis 服务）", () => {
     const selectSpy = vi.fn();
     ctx.on("style/selection", selectSpy);
 
+    expect(ctx.style.selectionRevision).toBe(0);
     ctx.style.selectLayer(1);
     expect(ctx.style.selectedLayerIndex).toBe(1);
     expect(ctx.style.selectedLayer?.id).toBe("water");
+    expect(ctx.style.selectionRevision).toBe(1);
+
+    // 重复选中同一图层不增加 revision
+    ctx.style.selectLayer(1);
+    expect(ctx.style.selectionRevision).toBe(1);
 
     ctx.style.selectLayer(99);
     expect(ctx.style.selectedLayerIndex).toBe(1);
+    expect(ctx.style.selectionRevision).toBe(1);
 
     expect(ctx.style.selectLayerById("bg")).toBe(true);
     expect(ctx.style.selectedLayerIndex).toBe(0);
+    expect(ctx.style.selectionRevision).toBe(2);
     expect(ctx.style.selectLayerById("nope")).toBe(false);
     expect(selectSpy).toHaveBeenCalledTimes(2);
 
     ctx.style.selectLayer(null);
     expect(ctx.style.selectedLayerIndex).toBe(-1);
+    expect(ctx.style.selectionRevision).toBe(3);
   });
 
   it("changeLayerFilter 写入 / 删除 filter", () => {

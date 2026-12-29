@@ -64,6 +64,8 @@ export class StyleService extends Service<StyleServiceConfig> {
   errors: MappedError[] = [];
   infos: string[] = [];
   selectedLayerIndex = -1;
+  /** 显式调用 selectLayer 切换选中图层的次数；用于让编辑器在切换图层时重置本地视图状态。 */
+  selectionRevision = 0;
 
   private revisions: RevisionStore;
   private catalog: Record<string, SourceWithLayers> = {};
@@ -267,6 +269,7 @@ export class StyleService extends Service<StyleServiceConfig> {
     }
     if (next === this.selectedLayerIndex) return;
     this.selectedLayerIndex = next;
+    this.selectionRevision += 1;
     this.ctx.emit("style/selection", next);
   }
 

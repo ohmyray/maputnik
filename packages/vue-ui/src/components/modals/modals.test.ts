@@ -486,15 +486,21 @@ describe("ModalOpen", () => {
     expect((wrapper.find("[data-wd-key='modal:open.url.input']").element as HTMLInputElement).value).toBe("");
   });
 
-  it("空 URL 报错；加载中可取消；支持本地文件和公共画廊", async () => {
+  it("空 URL 禁用加载按钮但 Enter 仍提示；加载中可取消；支持本地文件和公共画廊", async () => {
     const wrapper = mount(ModalOpen);
-    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    const loadButton = wrapper.find("[data-wd-key='modal:open.url.button']");
+    expect(loadButton.attributes("disabled")).toBeDefined();
+    expect(wrapper.find("[data-wd-key='modal:open.error']").exists()).toBe(false);
+
+    // 对齐 React：空 URL 时按钮禁用；键盘 Enter 仍给出明确错误提示
+    await wrapper.find("[data-wd-key='modal:open.url.input']").trigger("keydown", { key: "Enter" });
     expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("请输入样式 URL");
 
     let resolveFetch: (value: Response) => void = () => {};
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { resolveFetch = resolve; })));
     await wrapper.find("[data-wd-key='modal:open.url.input']").setValue("https://example.com/slow.json");
-    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    expect(loadButton.attributes("disabled")).toBeUndefined();
+    await loadButton.trigger("click");
     expect(wrapper.find("[data-wd-key='modal:loading']").exists()).toBe(true);
     await wrapper.find("[data-wd-key='modal:loading'] button").trigger("click");
     expect(wrapper.find("[data-wd-key='modal:loading']").exists()).toBe(false);
@@ -582,11 +588,20 @@ describe("ModalAddLayer", () => {
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
 
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
-    expect(wrapper.text()).toContain("图层 ID 不能为空");
+    let banner = wrapper.find(".maputnik-modal-error");
+    expect(banner.exists()).toBe(true);
+    expect(banner.classes()).toContain("mut-modal-error");
+    expect(banner.text()).toContain("图层 ID 不能为空");
+    expect(fieldBlock(wrapper, "add-layer.layer-id").find(".mut-field__error").exists()).toBe(false);
 
+    // 修改 ID 时清除错误，再次提交重复 ID 时在顶部横幅展示，并可手动关闭
     await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("buildings");
+    expect(wrapper.find(".maputnik-modal-error").exists()).toBe(false);
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
-    expect(wrapper.text()).toContain("图层ID已存在");
+    banner = wrapper.find(".maputnik-modal-error");
+    expect(banner.text()).toContain("图层ID已存在");
+    await wrapper.find("[data-wd-key='modal:add-layer.error.close']").trigger("click");
+    expect(wrapper.find(".maputnik-modal-error").exists()).toBe(false);
 
     await wrapper.find("[data-wd-key='add-layer.layer-type.select']").setValue("line");
     await nextTick();
@@ -691,7 +706,7 @@ describe("ModalAddLayer", () => {
     await nextTick();
     await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("raster-layer");
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
-    expect(wrapper.text()).toContain("此图层类型没有可用的数据源");
+    expect(wrapper.find(".maputnik-modal-error").text()).toContain("此图层类型没有可用的数据源");
     expect((ctx.style.layers as any[]).some(l => l.id === "raster-layer")).toBe(false);
   });
 

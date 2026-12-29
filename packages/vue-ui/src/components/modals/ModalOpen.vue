@@ -223,14 +223,20 @@ function onDropzoneKeydown(event: KeyboardEvent) {
             @update:model-value="url = $event ?? ''"
             @keydown.enter="loadFromUrl()"
           />
-          <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:open.url.button" @click="loadFromUrl()">
+          <button
+            type="button"
+            class="mut-btn mut-btn--primary"
+            data-wd-key="modal:open.url.button"
+            :disabled="url.length < 1"
+            @click="loadFromUrl()"
+          >
             {{ t("Load") }}
           </button>
         </div>
       </section>
     </div>
 
-    <p v-if="error" class="mut-modal-error" role="alert" data-wd-key="modal:open.error">
+    <p v-if="error" class="mut-modal-error maputnik-modal-error" role="alert" data-wd-key="modal:open.error">
       {{ error }}
       <button type="button" class="mut-icon-btn mut-modal-error__close" aria-label="Close error" @click="error = ''">×</button>
     </p>

@@ -39,7 +39,7 @@ function onUpdate(value: unknown) {
 <template>
   <ModalShell title="Code Editor" data-wd-key="modal:code-editor" size="lg" @close="emit('close')">
     <p class="mut-modal-hint">{{ t("Edit the complete style JSON. Changes are applied as soon as the JSON is valid.") }}</p>
-    <p v-if="error" class="mut-modal-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="mut-modal-error maputnik-modal-error" role="alert">{{ error }}</p>
     <JsonCodeEditor :model-value="style" lint-type="json" aria-label="Style JSON" @update:model-value="onUpdate" />
   </ModalShell>
 </template>

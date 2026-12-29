@@ -43,6 +43,10 @@ const layersForSource = computed<string[]>(() => {
 });
 const requiresSource = computed(() => type.value !== "background");
 
+watch(id, () => {
+  error.value = "";
+});
+
 watch(type, () => {
   error.value = "";
   if (!availableSources.value.includes(source.value)) {
@@ -104,8 +108,18 @@ function add() {
 
 <template>
   <ModalShell title="Add Layer" data-wd-key="modal:add-layer" size="md" @close="emit('close')">
+    <p v-if="error" class="mut-modal-error maputnik-modal-error" role="alert" data-wd-key="modal:add-layer.error">
+      {{ error }}
+      <button
+        type="button"
+        class="mut-icon-btn mut-modal-error__close maputnik-modal-error-close"
+        aria-label="Close error"
+        data-wd-key="modal:add-layer.error.close"
+        @click="error = ''"
+      >×</button>
+    </p>
     <div class="mut-form-grid">
-      <FieldBlock :label="t('ID')" :field-spec="idSpec" :error="error" data-wd-key="add-layer.layer-id">
+      <FieldBlock :label="t('ID')" :field-spec="idSpec" data-wd-key="add-layer.layer-id">
         <input
           v-model="id"
           class="mut-input mut-input--mono"

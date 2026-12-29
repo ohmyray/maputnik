@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineComponent } from "vue";
+import { defineComponent, nextTick } from "vue";
 import LayerEditor from "./LayerEditor.vue";
 import { createTestContext, mountWithCordis } from "../test-utils";
 import { createEmptyStyle, ensureStyleValidity } from "@maputnik/core";
@@ -79,6 +79,33 @@ describe("LayerEditor", () => {
 
     await toggle.trigger("click");
     expect(toggle.attributes("aria-expanded")).toBe("true");
+  });
+
+  it("切换选中图层时重置折叠分组；移动或重命名选中图层保持折叠状态", async () => {
+    const ctx = createTestContext(groupedStyle());
+    const wrapper = mountEditor(ctx, 1);
+    const firstToggle = () => wrapper.findAll(".mut-group__toggle")[0];
+
+    await firstToggle().trigger("click");
+    expect(firstToggle().attributes("aria-expanded")).toBe("false");
+
+    // 移动图层只改变索引，不触发显式切换选中图层，对应 React 保持 key 稳定
+    ctx.style.moveLayer({ oldIndex: 1, newIndex: 2 });
+    await nextTick();
+    expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "pois", "buildings"]);
+    expect(firstToggle().attributes("aria-expanded")).toBe("false");
+
+    // 重命名选中图层同样保持折叠状态
+    ctx.style.renameLayer(2, "buildings-renamed");
+    await nextTick();
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings-renamed'");
+    expect(firstToggle().attributes("aria-expanded")).toBe("false");
+
+    // 显式切换到另一个图层时重建编辑器，所有分组恢复展开
+    ctx.style.selectLayer(0);
+    await nextTick();
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'background'");
+    expect(firstToggle().attributes("aria-expanded")).toBe("true");
   });
 
   it("修改图层基础字段：ID、source、minzoom、maxzoom、comment", async () => {

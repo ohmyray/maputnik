@@ -17,6 +17,7 @@ export interface StyleState {
   dirtyStyle: ShallowRef<StyleSpecificationWithId | undefined>;
   errors: ShallowRef<MappedError[]>;
   selectedLayerIndex: Ref<number>;
+  selectionRevision: Ref<number>;
   sources: ShallowRef<Record<string, SourceWithLayers>>;
   canUndo: Ref<boolean>;
   canRedo: Ref<boolean>;
@@ -31,6 +32,7 @@ export function useStyleState(ctx: Context): StyleState {
   const dirtyStyle = shallowRef(service.dirtyStyle);
   const errors = shallowRef(service.errors);
   const selectedLayerIndex = ref(service.selectedLayerIndex);
+  const selectionRevision = ref(service.selectionRevision);
   const sources = shallowRef(service.sourceCatalog);
   const canUndo = ref(service.canUndo);
   const canRedo = ref(service.canRedo);
@@ -40,12 +42,14 @@ export function useStyleState(ctx: Context): StyleState {
     dirtyStyle.value = service.dirtyStyle;
     errors.value = service.errors;
     selectedLayerIndex.value = service.selectedLayerIndex;
+    selectionRevision.value = service.selectionRevision;
     sources.value = service.sourceCatalog;
     canUndo.value = service.canUndo;
     canRedo.value = service.canRedo;
   };
   const syncSelection = (index: number) => {
     selectedLayerIndex.value = index;
+    selectionRevision.value = service.selectionRevision;
   };
   const syncSources = () => {
     sources.value = service.sourceCatalog;
@@ -73,6 +77,7 @@ export function useStyleState(ctx: Context): StyleState {
     dirtyStyle,
     errors,
     selectedLayerIndex,
+    selectionRevision,
     sources,
     canUndo,
     canRedo,
