@@ -84,7 +84,7 @@ describe("FieldFunction", () => {
     expect(wrapper.find("[data-wd-key='function-type']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='convert-to-data-function']").exists()).toBe(false);
 
-    await wrapper.find("[data-wd-key='function-type']").setValue("categorical");
+    await wrapper.find("[data-wd-key='function-type'] select").setValue("categorical");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{
       type: "exponential",
       property: "",
@@ -111,9 +111,9 @@ describe("FieldFunction", () => {
       ],
     };
     const wrapper = mountField(dataValue);
-    expect((wrapper.find("[data-wd-key='function-type']").element as HTMLSelectElement).value).toBe("categorical");
+    expect((wrapper.find("[data-wd-key='function-type'] select").element as HTMLSelectElement).value).toBe("categorical");
 
-    await wrapper.find("[data-wd-key='function-property']").setValue("level");
+    await wrapper.find("[data-wd-key='function-property'] input").setValue("level");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ ...dataValue, property: "level" }]);
 
     await wrapper.find("[data-wd-key='convert-to-expression']").trigger("click");

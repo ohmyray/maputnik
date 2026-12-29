@@ -28,9 +28,15 @@ describe("ZoomFunctionPanel", () => {
   it("渲染函数类型下拉、base 与停靠点行", () => {
     const wrapper = mountPanel();
     expect(wrapper.find("legend").text()).toBe("不透明度");
-    const typeOptions = wrapper.find("[data-wd-key='function-type']").findAll("option").map(o => o.element.value);
+    const typeBlock = wrapper.find("[data-wd-key='function-type']");
+    expect(typeBlock.element.tagName).toBe("DIV");
+    expect(typeBlock.find("select").attributes("data-wd-key")).toBeUndefined();
+    expect(typeBlock.find("select").attributes("title")).toBe("选择数据尺度的类型（默认为“分类”）。");
+    const typeOptions = typeBlock.find("select").findAll("option").map(o => o.element.value);
     expect(typeOptions).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
 
+    expect(wrapper.find("[data-wd-key='function-base'] [data-wd-key='spec-field:base']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='function-base'] input").attributes("data-wd-key")).toBe("spec-field-input:base");
     const baseInput = wrapper.find("[data-wd-key='function-base'] input");
     expect((baseInput.element as HTMLInputElement).value).toBe("1.5");
 
@@ -78,7 +84,7 @@ describe("ZoomFunctionPanel", () => {
 
   it("切换为非 interpolate 函数类型时派发 convert-to-data", async () => {
     const wrapper = mountPanel();
-    await wrapper.find("[data-wd-key='function-type']").setValue("categorical");
+    await wrapper.find("[data-wd-key='function-type'] select").setValue("categorical");
     expect(wrapper.emitted("convert-to-data")).toEqual([["categorical"]]);
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   });

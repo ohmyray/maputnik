@@ -111,33 +111,31 @@ function onAddStop() {
   <fieldset class="mut-function">
     <legend>{{ label }}</legend>
 
-    <div class="mut-function__row">
+    <div class="mut-function__row" data-wd-key="function-type">
       <label class="mut-function__label">{{ t("Function") }}</label>
       <select
         class="mut-select"
         :value="currentType"
         :title="t('Select a type of data scale (default is \'categorical\').')"
         :aria-label="t('Function')"
-        data-wd-key="function-type"
         @change="onTypeChange"
       >
         <option v-for="type in functionTypes" :key="type" :value="type">{{ type }}</option>
       </select>
     </div>
 
-    <div v-if="currentType !== 'identity'" class="mut-function__row">
+    <div v-if="currentType !== 'identity'" class="mut-function__row" data-wd-key="function-base">
       <label class="mut-function__label">{{ t("Base") }}</label>
       <SpecValueInput
         :model-value="modelValue.base"
         :field-spec="baseSpec"
         field-name="base"
         :aria-label="t('Base')"
-        data-wd-key="function-base"
         @update:model-value="onBaseChange"
       />
     </div>
 
-    <div class="mut-function__row">
+    <div class="mut-function__row" data-wd-key="function-property">
       <label class="mut-function__label">{{ t("Property") }}</label>
       <input
         class="mut-input"
@@ -145,19 +143,17 @@ function onAddStop() {
         :value="modelValue.property ?? ''"
         :title="t('Input a data property to base styles off of.')"
         :aria-label="t('Property')"
-        data-wd-key="function-property"
         @change="onPropertyChange"
       />
     </div>
 
-    <div v-if="stops" class="mut-function__row">
+    <div v-if="stops" class="mut-function__row" data-wd-key="function-default">
       <label class="mut-function__label">{{ t("Default") }}</label>
       <SpecValueInput
         :model-value="modelValue.default"
         :field-spec="fieldSpec"
         :field-name="fieldName"
         :aria-label="t('Default')"
-        data-wd-key="function-default"
         @update:model-value="onDefaultChange"
       />
     </div>
