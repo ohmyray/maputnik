@@ -71,9 +71,13 @@ describe("ModalSettings", () => {
       props: { currentView: { center: [113.264385, 23.129112], zoom: 12.345, bearing: 30.55, pitch: 45.66 } },
     });
 
+    expect(wrapper.find("[data-wd-key='modal:settings.sprite']").element.tagName).toBe("DIV");
+    expect(wrapper.find("[data-wd-key='modal:settings.sprite'] input").attributes("data-wd-key")).toBeUndefined();
+    expect(wrapper.find("[data-wd-key='modal:settings.font-faces']").element.tagName).toBe("DIV");
+    expect(wrapper.find("[data-wd-key='modal:settings.font-faces'] input").attributes("data-wd-key")).toBeUndefined();
     await wrapper.find("[data-wd-key='modal:settings.name']").setValue("我的样式");
     await wrapper.find("[data-wd-key='modal:settings.owner']").setValue("owner-id");
-    await wrapper.find("[data-wd-key='modal:settings.sprite']").setValue("https://cdn.example.com/sprite");
+    await wrapper.find("[data-wd-key='modal:settings.sprite'] input").setValue("https://cdn.example.com/sprite");
     await wrapper.find("[data-wd-key='modal:settings.glyphs']").setValue("https://fonts.example.com/{fontstack}/{range}.pbf");
     await wrapper.find("[data-wd-key='modal:settings.maputnik:openmaptiles_access_token']").setValue("tok-123");
     expect(ctx.style.style.name).toBe("我的样式");
@@ -112,9 +116,9 @@ describe("ModalSettings", () => {
     expect((ctx.style.style as any).transition).toEqual({ duration: 300 });
 
     // sprite 输入 JSON 数组
-    await wrapper.find("[data-wd-key='modal:settings.sprite']").setValue('[{"id":"default","url":"https://x/s"}]');
+    await wrapper.find("[data-wd-key='modal:settings.sprite'] input").setValue('[{"id":"default","url":"https://x/s"}]');
     expect(ctx.style.style.sprite).toEqual([{ id: "default", url: "https://x/s" }]);
-    await wrapper.find("[data-wd-key='modal:settings.sprite']").setValue("");
+    await wrapper.find("[data-wd-key='modal:settings.sprite'] input").setValue("");
     expect(ctx.style.style.sprite).toBeUndefined();
   });
 
@@ -268,6 +272,10 @@ describe("SourceTypeEditor", () => {
     const vector = mount(SourceTypeEditor, {
       props: { mode: "tilejson_vector" as const, source: { type: "vector", url: "https://x/t.json" } },
     });
+    const mappingBlock = vector.find("[data-wd-key='source-promote-id-mapping']");
+    expect(mappingBlock.element.tagName).toBe("DIV");
+    expect(mappingBlock.classes()).toContain("mut-field");
+    expect(mappingBlock.find("[data-wd-key='json-editor']").exists()).toBe(true);
     const editor = vector.findComponent({ name: "JsonCodeEditor" });
     editor.vm.$emit("update:modelValue", { water: "id" });
     await nextTick();

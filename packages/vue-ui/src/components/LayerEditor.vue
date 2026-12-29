@@ -186,7 +186,7 @@ function onLayerJsonChange(value: unknown) {
 </script>
 
 <template>
-  <section class="mut-layer-editor" data-wd-key="layer-editor">
+  <section class="mut-layer-editor" role="main" :aria-label="t('Layer editor')" data-wd-key="layer-editor">
     <div v-if="!layer" class="mut-empty">
       {{ t("No layer selected") }}
     </div>
@@ -214,23 +214,23 @@ function onLayerJsonChange(value: unknown) {
         <div v-show="isOpen(group.id)" class="mut-group__body">
           <!-- 图层基础信息 -->
           <template v-if="group.type === 'layer'">
-            <FieldBlock :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message">
+            <FieldBlock :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message" data-wd-key="layer-editor.layer-id">
               <input
                 class="mut-input mut-input--mono"
                 type="text"
                 :value="layer.id"
                 :aria-label="t('ID')"
-                data-wd-key="layer-id"
+                data-wd-key="layer-editor.layer-id.input"
                 @change="onIdChange"
               />
             </FieldBlock>
 
-            <FieldBlock :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message">
+            <FieldBlock :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message" data-wd-key="layer-editor.layer-type">
               <select
                 class="mut-select"
                 :value="layer.type"
                 :aria-label="t('Type')"
-                data-wd-key="layer-type"
+                data-wd-key="layer-editor.layer-type.select"
                 @change="onTypeChange"
               >
                 <option v-for="type in layerTypes" :key="type" :value="type">{{ formatLayerType(type) }}</option>
@@ -242,12 +242,12 @@ function onLayerJsonChange(value: unknown) {
               :label="t('Source')"
               :field-spec="styleSpec.layer?.source ?? {}"
               :error="layerErrors['source']?.message"
+              data-wd-key="layer-editor.layer-source"
             >
               <AutocompleteInput
                 :model-value="(layer as any).source"
                 :options="sourceIds"
                 :aria-label="t('Source')"
-                data-wd-key="layer-source"
                 @update:model-value="onSourceChange"
               />
             </FieldBlock>
@@ -257,12 +257,12 @@ function onLayerJsonChange(value: unknown) {
               :label="t('Source Layer')"
               :field-spec="styleSpec.layer?.['source-layer'] ?? {}"
               :error="layerErrors['source-layer']?.message"
+              data-wd-key="layer-source-layer"
             >
               <AutocompleteInput
                 :model-value="(layer as any)['source-layer']"
                 :options="sourceLayerIds"
                 :aria-label="t('Source Layer')"
-                data-wd-key="layer-source-layer"
                 @update:model-value="onSourceLayerChange"
               />
             </FieldBlock>

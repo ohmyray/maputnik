@@ -171,14 +171,14 @@ function useCurrentView() {
       <FieldBlock :label="t('Owner')" :field-spec="{ doc: t('Owner ID of the style. Used by Mapbox or future style APIs.') }">
         <input class="mut-input" type="text" :value="style.owner ?? ''" data-wd-key="modal:settings.owner" @change="onText('owner', $event)" />
       </FieldBlock>
-      <FieldBlock :label="t('Sprite URL')" :field-spec="spec.$root?.sprite ?? {}" wide>
-        <input class="mut-input mut-input--mono" type="text" :value="spriteText" data-wd-key="modal:settings.sprite" @change="onSpriteChange" />
+      <FieldBlock :label="t('Sprite URL')" :field-spec="spec.$root?.sprite ?? {}" wide data-wd-key="modal:settings.sprite">
+        <input class="mut-input mut-input--mono" type="text" :value="spriteText" @change="onSpriteChange" />
       </FieldBlock>
       <FieldBlock :label="t('Glyphs URL')" :field-spec="spec.$root?.glyphs ?? {}" wide>
         <UrlInput :model-value="style.glyphs ?? ''" data-wd-key="modal:settings.glyphs" @update:model-value="setRoot('glyphs', $event)" />
       </FieldBlock>
-      <FieldBlock :label="t('Font faces')" :field-spec="spec.$root?.['font-faces'] ?? {}" wide>
-        <JsonLiteralInput :model-value="style['font-faces']" data-wd-key="modal:settings.font-faces" @update:model-value="setRoot('font-faces', $event)" />
+      <FieldBlock :label="t('Font faces')" :field-spec="spec.$root?.['font-faces'] ?? {}" wide data-wd-key="modal:settings.font-faces">
+        <JsonLiteralInput :model-value="style['font-faces']" @update:model-value="setRoot('font-faces', $event)" />
       </FieldBlock>
 
       <FieldBlock

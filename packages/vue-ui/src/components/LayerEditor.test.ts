@@ -85,10 +85,10 @@ describe("LayerEditor", () => {
     const ctx = createTestContext(groupedStyle());
     const wrapper = mountEditor(ctx, 1);
 
-    await wrapper.find("[data-wd-key='layer-id']").setValue("buildings-renamed");
+    await wrapper.find("[data-wd-key='layer-editor.layer-id.input']").setValue("buildings-renamed");
     expect(ctx.style.layers[1].id).toBe("buildings-renamed");
 
-    await wrapper.find("[data-wd-key='layer-source']").setValue("roads");
+    await wrapper.find("[data-wd-key='layer-editor.layer-source'] input").setValue("roads");
     expect((ctx.style.layers[1] as any).source).toBe("roads");
 
     const minZoomRange = wrapper.find("[data-wd-key='min-zoom.input-range']");
@@ -120,8 +120,8 @@ describe("LayerEditor", () => {
     });
     const wrapper = mountEditor(ctx, 1);
 
-    await wrapper.find("[data-wd-key='layer-source']").setValue("roads");
-    const sourceLayer = wrapper.find("[data-wd-key='layer-source-layer']");
+    await wrapper.find("[data-wd-key='layer-editor.layer-source'] input").setValue("roads");
+    const sourceLayer = wrapper.find("[data-wd-key='layer-source-layer'] input");
     expect(sourceLayer.element.tagName).toBe("INPUT");
     await sourceLayer.trigger("focus");
     const items = Array.from(sourceLayer.element.parentElement!.querySelectorAll(".maputnik-autocomplete-menu-item"))
@@ -132,16 +132,40 @@ describe("LayerEditor", () => {
     expect((ctx.style.layers[1] as any)["source-layer"]).toBe("road");
   });
 
+  it("图层基础字段使用与 React 一致的 block/input data-wd-key 和语义角色", async () => {
+    const wrapper = mountEditor(createTestContext(groupedStyle()), 1);
+    const root = wrapper.find("[data-wd-key='layer-editor']");
+    expect(root.attributes("role")).toBe("main");
+    expect(root.attributes("aria-label")).toBe("图层编辑器");
+
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-id']").element.tagName).toBe("DIV");
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-id'] [data-wd-key='layer-editor.layer-id.input']").element.tagName).toBe("INPUT");
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-type']").element.tagName).toBe("DIV");
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-type'] [data-wd-key='layer-editor.layer-type.select']").element.tagName).toBe("SELECT");
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-source']").element.tagName).toBe("DIV");
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-source'] input").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-source'] input").attributes("data-wd-key")).toBeUndefined();
+    expect(wrapper.find("[data-wd-key='layer-source-layer']").element.tagName).toBe("DIV");
+    expect(wrapper.find("[data-wd-key='layer-source-layer'] input").attributes("data-wd-key")).toBeUndefined();
+    expect(wrapper.find("[data-wd-key='min-zoom']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='max-zoom']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='layer-comment']").exists()).toBe(true);
+
+    expect(wrapper.find("[data-wd-key='layer-id']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-type']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-source']").exists()).toBe(false);
+  });
+
   it("background 图层不显示 source / source-layer 字段", () => {
     const wrapper = mountEditor(createTestContext(groupedStyle()), 0);
-    expect(wrapper.find("[data-wd-key='layer-source']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-source']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
   });
 
   it("修改图层类型时调用 StyleService.changeLayerType 并重新生成分组", async () => {
     const ctx = createTestContext();
     const wrapper = mountEditor(ctx, 1);
-    await wrapper.find("[data-wd-key='layer-type']").setValue("circle");
+    await wrapper.find("[data-wd-key='layer-editor.layer-type.select']").setValue("circle");
     expect(ctx.style.layers[1].type).toBe("circle");
     const titles = wrapper.findAll(".mut-group__title").map(node => node.text());
     expect(titles).toContain("绘制属性");

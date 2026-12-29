@@ -287,13 +287,13 @@ function onPromoteIdMapping(value: unknown) {
         :label="t('Feature ID properties by source layer')"
         :error="promoteIdError"
         wide
+        data-wd-key="source-promote-id-mapping"
       >
         <JsonCodeEditor
           :model-value="promoteIdMapping"
           lint-type="json"
           optional
           :aria-label="t('Feature ID properties by source layer')"
-          data-wd-key="source-promote-id-mapping"
           @update:model-value="onPromoteIdMapping"
         />
       </FieldBlock>
