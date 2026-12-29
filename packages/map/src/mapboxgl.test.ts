@@ -228,15 +228,31 @@ function setup(options: SetupOptions = {}) {
   });
   const maps: FakeMapboxMap[] = [];
   const libremaps: any[] = [];
-  const createRuntime = async () => ({
-    Map: class extends FakeMapboxMap {
-      constructor(mapOptions: any) {
-        super(mapOptions);
-        maps.push(this);
+  const runtimes: MapboxGlRuntime[] = [];
+  const createRuntime = async () => {
+    const BaseVectorTileSource = class {};
+    const Style = class {
+      static types = new Map<string, any>([["vector", BaseVectorTileSource]]);
+      static getSourceType(name: string) {
+        return this.types.get(name);
       }
-    },
-    NavigationControl: FakeMapboxNavigationControl,
-  } as unknown as MapboxGlRuntime);
+      static setSourceType(name: string, sourceType: any) {
+        this.types.set(name, sourceType);
+      }
+    };
+    const runtime = {
+      Map: class extends FakeMapboxMap {
+        constructor(mapOptions: any) {
+          super(mapOptions);
+          maps.push(this);
+        }
+      },
+      NavigationControl: FakeMapboxNavigationControl,
+      Style,
+    } as unknown as MapboxGlRuntime;
+    runtimes.push(runtime);
+    return runtime;
+  };
   const loader = vi.fn(async () => options.loader ? options.loader() : createRuntime());
   const loader113 = vi.fn(async () => options.loader113 ? options.loader113() : createRuntime());
   const loaderWebgl2 = vi.fn(async () => options.loaderWebgl2 ? options.loaderWebgl2() : createRuntime());
@@ -291,7 +307,7 @@ function setup(options: SetupOptions = {}) {
       },
     },
   });
-  return { ctx, maps, libremaps, loader, loader113, loaderWebgl2 };
+  return { ctx, maps, libremaps, loader, loader113, loaderWebgl2, runtimes };
 }
 
 const sleep = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
@@ -839,5 +855,77 @@ describe("MapService Mapbox GL 后端", () => {
     await attachStale;
     expect(stale.maps).toHaveLength(0);
     expect(stale.ctx.map.attached).toBe(false);
+  });
+});
+describe("Mapbox GL PMTiles 源适配", () => {
+  function pmtilesStyle(metadata: Record<string, any>): StyleSpecificationWithId {
+    return ensureStyleValidity({
+      version: 8,
+      id: "mapbox-pmtiles-style",
+      center: [11.25, 43.77],
+      zoom: 1,
+      metadata: { ...metadata },
+      sources: {
+        firenze: {
+          type: "vector",
+          url: "pmtiles://https://pmtiles.io/protomaps(vector)ODbL_firenze.pmtiles",
+        },
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#fff" } },
+        { id: "earth", type: "fill", source: "firenze", "source-layer": "earth", paint: { "fill-color": "#ccc" } },
+      ],
+    } as any);
+  }
+
+  it("Mapbox v3 挂载时把 pmtiles:// 源改写为原始 .pmtiles 地址，不安装 1.13 源包装", async () => {
+    const { ctx, maps, runtimes } = setup({
+      initialStyle: pmtilesStyle({
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:mapbox_access_token": "pk.test",
+      }),
+    });
+    await ctx.map.attach(document.createElement("div"));
+    expect(maps).toHaveLength(1);
+    expect((maps[0].options.style as any).sources.firenze.url).toBe(
+      "https://pmtiles.io/protomaps(vector)ODbL_firenze.pmtiles",
+    );
+    const baseVectorSource = (runtimes[0].Style as any).getSourceType("vector");
+    expect(baseVectorSource.name).toBe("BaseVectorTileSource");
+    ctx.map.detach();
+  });
+
+  it("Mapbox 1.13 fork 挂载时改写源并注册 PMTiles vector 源封装", async () => {
+    const { ctx, maps, runtimes } = setup({
+      initialStyle: pmtilesStyle({
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:renderer_version": "1.13",
+      }),
+    });
+    await ctx.map.attach(document.createElement("div"));
+    expect(maps).toHaveLength(1);
+    expect((maps[0].options.style as any).sources.firenze.url).toBe(
+      "https://pmtiles.io/protomaps(vector)ODbL_firenze.pmtiles",
+    );
+    const wrappedVectorSource = (runtimes[0].Style as any).getSourceType("vector");
+    expect(wrappedVectorSource.name).toBe("PmtilesVectorTileSource");
+    ctx.map.detach();
+  });
+
+  it("Mapbox 1.13-webgl2 fork 同样改写源并注册 PMTiles vector 源封装", async () => {
+    const { ctx, maps, runtimes } = setup({
+      initialStyle: pmtilesStyle({
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:renderer_version": "1.13-webgl2",
+      }),
+    });
+    await ctx.map.attach(document.createElement("div"));
+    expect(maps).toHaveLength(1);
+    expect((maps[0].options.style as any).sources.firenze.url).toBe(
+      "https://pmtiles.io/protomaps(vector)ODbL_firenze.pmtiles",
+    );
+    const wrappedVectorSource = (runtimes[0].Style as any).getSourceType("vector");
+    expect(wrappedVectorSource.name).toBe("PmtilesVectorTileSource");
+    ctx.map.detach();
   });
 });

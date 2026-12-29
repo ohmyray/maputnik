@@ -85,6 +85,7 @@ describe("数据源管理与编辑模式", () => {
     expect(sourceEditorMode({ type: "vector", url: "https://x/t.json" } as any)).toBe("tilejson_vector");
     expect(sourceEditorMode({ type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"] } as any)).toBe("tile_vector");
     expect(sourceEditorMode({ type: "vector", url: "pmtiles://https://x/a.pmtiles" } as any)).toBe("pmtiles_vector");
+    expect(sourceEditorMode({ type: "vector", url: "https://x/a.pmtiles" } as any)).toBe("pmtiles_vector");
     expect(sourceEditorMode({ type: "raster", tiles: ["a"] } as any)).toBe("tile_raster");
     expect(sourceEditorMode({ type: "raster", url: "a" } as any)).toBe("tilejson_raster");
     expect(sourceEditorMode({ type: "raster-dem", tiles: ["a"] } as any)).toBe("tilexyz_raster-dem");

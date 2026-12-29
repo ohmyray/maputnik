@@ -37,6 +37,8 @@ import { buildPreviewStyle, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "./previ
 import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
 import { ZoomControl } from "./zoom-control";
 import { OpenLayersBackend } from "./openlayers-backend";
+import { rewritePmtilesSources } from "./pmtiles";
+import { installMapbox113PmtilesSource } from "./mapbox113-pmtiles";
 import type { OpenLayersBackendLike, OpenLayersCallbacks } from "./openlayers-backend";
 import type {
   MapBounds,
@@ -67,6 +69,11 @@ export type GlMap = MaplibreMap | MapboxMap;
 export interface MapboxGlRuntime {
   Map: new (options: MapboxMapOptions) => MapboxMap;
   NavigationControl: new (options?: MapboxNavigationControlOptions) => unknown;
+  /** Mapbox GL JS 1.13 运行时导出的 Style 类（用于注册 PMTiles vector 源封装） */
+  Style?: {
+    getSourceType?(name: string): any;
+    setSourceType?(name: string, sourceType: any): void;
+  };
   version?: string;
 }
 
@@ -222,6 +229,7 @@ function mapboxRuntimeFromGlobal(value: any, versionPrefix: string): MapboxGlRun
   return {
     Map: value.Map as MapboxGlRuntime["Map"],
     NavigationControl: value.NavigationControl as MapboxGlRuntime["NavigationControl"],
+    Style: value.Style as MapboxGlRuntime["Style"],
     version: typeof value.version === "string" ? value.version : undefined,
   };
 }
@@ -521,7 +529,11 @@ export class MapService extends Service<MapServiceConfig> {
     }
     if (!this.map) return;
     try {
-      (this.map as any).setStyle(style as any);
+      const rewritten = rewritePmtilesSources(
+        style,
+        targetRenderer === "mapboxgl" ? "raw" : "native",
+      );
+      (this.map as any).setStyle(rewritten.style as any);
       this.clearError();
     } catch (error) {
       this.setError(errorMessage(error));
@@ -712,6 +724,7 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
       const scriptEngine = this.resolveMapboxScriptEngine(targetEngine.id);
+      const rewritten = rewritePmtilesSources(style, "raw");
       const mapOptions = {
         ...(scriptEngine?.mapOptions ?? {}),
         ...(this.config.mapboxMapOptions ?? {}),
@@ -719,7 +732,7 @@ export class MapService extends Service<MapServiceConfig> {
       const options = {
         ...mapOptions,
         container,
-        style: style as unknown as MapboxMapOptions["style"],
+        style: rewritten.style as unknown as MapboxMapOptions["style"],
         center: center as unknown as MapboxMapOptions["center"],
         zoom,
         hash: (mapOptions as any).hash ?? true,
@@ -741,6 +754,9 @@ export class MapService extends Service<MapServiceConfig> {
           runtime = await loader();
         }
         if (token !== this.attachToken) return;
+        if (scriptEngine) {
+          installMapbox113PmtilesSource(runtime.Style);
+        }
         map = new runtime.Map(options) as unknown as GlMap;
         this.mapboxRuntime = runtime;
         this.mapboxToken = nextMapboxToken;
@@ -755,11 +771,12 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
     } else {
+      const rewritten = rewritePmtilesSources(style, "native");
       const mapOptions = this.config.mapOptions ?? {};
       const options: MapOptions = {
         ...mapOptions,
         container,
-        style: style as unknown as MapOptions["style"],
+        style: rewritten.style as unknown as MapOptions["style"],
         center: center as unknown as LngLatLike,
         zoom,
         hash: mapOptions.hash ?? true,

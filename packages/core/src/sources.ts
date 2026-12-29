@@ -1,4 +1,5 @@
 import { setFetchAccessToken } from "./style";
+import { isPmtilesSourceUrl } from "./source";
 import type { SourceWithLayers, StyleSpecificationWithId } from "./types";
 
 export type VectorLayerCatalog = {
@@ -71,11 +72,12 @@ export async function fetchSourceCatalog(
       console.warn("Failed to setFetchAccessToken: ", err);
     }
 
-    if (url.startsWith("pmtiles://")) {
-      // 与 React 版一致：通过 PMTiles 协议读取 TileJSON（vector_layers）用于 source-layer / 字段补全
+    if (isPmtilesSourceUrl(url)) {
+      // 与 React 版一致：通过 PMTiles 读取 TileJSON（vector_layers）用于 source-layer / 字段补全
       try {
         const { PMTiles } = await import("pmtiles");
-        const json = await new PMTiles(url.substring("pmtiles://".length)).getTileJson("");
+        const archiveUrl = url.startsWith("pmtiles://") ? url.substring("pmtiles://".length) : url;
+        const json = await new PMTiles(archiveUrl).getTileJson("");
         const catalog = normalizeVectorLayers(json);
         layers = catalog.layers;
         fields = catalog.fields;

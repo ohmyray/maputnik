@@ -28,6 +28,21 @@ export const SOURCE_EDITOR_MODES: { mode: SourceEditorMode; label: string }[] = 
   { mode: "video", label: "Video" },
 ];
 
+/** 判断源 URL 是否为 PMTiles（pmtiles:// 协议或路径以 .pmtiles 结尾的原始地址）。 */
+export function isPmtilesSourceUrl(url: unknown): boolean {
+  if (typeof url !== "string" || !url) return false;
+  if (url.startsWith("pmtiles://")) return true;
+  const base = (globalThis as any).window?.location?.href ?? "http://localhost/";
+  try {
+    const parsed = new URL(url, base);
+    if (parsed.pathname.toLowerCase().endsWith(".pmtiles")) return true;
+  } catch {
+    // 非标准 URL 时继续按字符串判断
+  }
+  const clean = url.split(/[?#]/)[0]?.toLowerCase() ?? "";
+  return clean.endsWith(".pmtiles");
+}
+
 export function deleteSource(mapStyle: StyleSpecificationWithId, sourceId: string): StyleSpecificationWithId {
   const remainingSources = { ...mapStyle.sources };
   delete remainingSources[sourceId];
@@ -69,7 +84,7 @@ export function sourceEditorMode(source: SourceSpecification): SourceEditorMode 
       return src.tiles ? "tilexyz_raster-dem" : "tilejson_raster-dem";
     case "vector":
       if (src.tiles) return "tile_vector";
-      if (typeof src.url === "string" && src.url.startsWith("pmtiles://")) return "pmtiles_vector";
+      if (isPmtilesSourceUrl(src.url)) return "pmtiles_vector";
       return "tilejson_vector";
     case "geojson":
       return typeof src.data === "string" ? "geojson_url" : "geojson_json";

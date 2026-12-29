@@ -1,4 +1,5 @@
 import type { StyleSpecificationWithId } from "@maputnik/core";
+import { pmtilesResponseForUrl, rewritePmtilesSources } from "./pmtiles";
 import type {
   MapBounds,
   MapFeatureInfo,
@@ -189,6 +190,7 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
   private geoJson: any;
   private container: HTMLElement | undefined;
   private layersById = new Map<string, any>();
+  private pmtilesUrls: string[] = [];
   private pendingStyle: StyleSpecificationWithId | undefined;
   private applyTimer: ReturnType<typeof setTimeout> | undefined;
   private applying = false;
@@ -276,6 +278,7 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     }
     this.pendingStyle = undefined;
     this.applyAgain = false;
+    this.pmtilesUrls = [];
     const map = this.map;
     const viewport = map?.getViewport?.();
     if (viewport) {
@@ -331,6 +334,14 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     }, 200);
   }
 
+  private readonly transformPmtilesRequest = (
+    url: string,
+    resourceType: string,
+  ): Promise<Response> | undefined => {
+    if (resourceType !== "Source" && resourceType !== "Tiles") return undefined;
+    return pmtilesResponseForUrl(url, this.pmtilesUrls);
+  };
+
   private async runApplyLoop(): Promise<void> {
     if (this.applying) {
       this.applyAgain = true;
@@ -345,8 +356,16 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
         if (!style) break;
         const map = this.map;
         try {
+          const rewritten = rewritePmtilesSources(style, "raw");
+          this.pmtilesUrls = rewritten.urls;
           map.getLayers().clear();
-          await this.modules!.apply(map, style);
+          if (rewritten.urls.length > 0) {
+            await this.modules!.apply(map, rewritten.style, {
+              transformRequest: this.transformPmtilesRequest,
+            });
+          } else {
+            await this.modules!.apply(map, rewritten.style);
+          }
         } catch (error) {
           this.callbacks.onError(error);
         }

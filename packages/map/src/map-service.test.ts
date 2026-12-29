@@ -666,3 +666,46 @@ describe("MapService（ctx.map）", () => {
     expect(hover).not.toHaveBeenCalled();
   });
 });
+describe("MapService PMTiles 源适配", () => {
+  function pmtilesStyle(url: string): StyleSpecificationWithId {
+    return makeStyle([
+      { id: "bg", type: "background", paint: { "background-color": "#fff" } },
+      { id: "earth", type: "fill", source: "firenze", "source-layer": "earth", paint: { "fill-color": "#ccc" } },
+    ], {
+      sources: {
+        firenze: { type: "vector", url },
+      },
+    });
+  }
+
+  it("MapLibre 挂载时把原始 .pmtiles URL 归一化为 pmtiles:// 协议地址", async () => {
+    const { ctx, receivedOptions } = makeCtx({
+      initialStyle: pmtilesStyle("https://example.com/firenze.pmtiles"),
+    });
+    await ctx.map.attach(container());
+    expect((receivedOptions[0].style as any).sources.firenze.url).toBe(
+      "pmtiles://https://example.com/firenze.pmtiles",
+    );
+    ctx.map.detach();
+  });
+
+  it("MapLibre 已有 pmtiles:// 地址保持协议并可随 refreshStyle 更新", async () => {
+    const { ctx, maps, receivedOptions } = makeCtx({
+      initialStyle: pmtilesStyle("pmtiles://https://example.com/firenze.pmtiles"),
+    });
+    await ctx.map.attach(container());
+    expect((receivedOptions[0].style as any).sources.firenze.url).toBe(
+      "pmtiles://https://example.com/firenze.pmtiles",
+    );
+    ctx.style.changeSource("firenze", {
+      type: "vector",
+      url: "pmtiles://https://example.com/other.pmtiles",
+    } as any);
+    ctx.map.refreshStyle();
+    const lastStyle = maps[0].styleCalls.at(-1);
+    expect(lastStyle.sources.firenze.url).toBe(
+      "pmtiles://https://example.com/other.pmtiles",
+    );
+    ctx.map.detach();
+  });
+});

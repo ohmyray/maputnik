@@ -35,4 +35,20 @@ describe("PMTiles source 目录", () => {
     expect(catalog.pm.fields?.roads).toEqual(["class", "lanes"]);
     expect(catalog.pm.catalogLoaded).toBe(true);
   });
+
+  it("原始 .pmtiles URL 也按 PMTiles 源读取目录，不走 TileJSON fetch", async () => {
+    const style: any = {
+      version: 8,
+      sources: {
+        pm: { type: "vector", url: "https://example.com/raw.pmtiles?token=1" },
+      },
+      layers: [],
+    };
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    const catalog = await fetchSourceCatalog(style, fetchImpl);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(getTileJson).toHaveBeenCalledWith("");
+    expect(catalog.pm.layers).toEqual(["roads", "water"]);
+    expect(catalog.pm.catalogLoaded).toBe(true);
+  });
 });
