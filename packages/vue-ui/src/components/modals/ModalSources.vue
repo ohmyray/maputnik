@@ -36,14 +36,9 @@ const newSource = ref<Record<string, any>>(createDefaultSource(newSourceMode.val
 const addError = ref("");
 
 function onNewModeChange() {
-  const prev = newSource.value as Record<string, any>;
-  const base = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
-  // 对应 React defaultSource：切换编辑模式时沿用已有的 url/tiles/zoom/scheme/tileSize 等字段
-  for (const key of ["url", "tiles", "minzoom", "maxzoom", "scheme", "tileSize"]) {
-    if (prev[key]) base[key] = prev[key];
-  }
-  if (newSourceMode.value === "geojson_json") base.cluster = Boolean(prev.cluster);
-  newSource.value = base;
+  // 对应 React defaultSource：切换编辑模式时只在同类字段间沿用上一份草稿的值，
+  // 不把 url/tiles 等无关字段带入新模式，避免生成的 source 同时包含 url 与 tiles。
+  newSource.value = createDefaultSource(newSourceMode.value, protocol, newSource.value as Record<string, any>) as Record<string, any>;
   addError.value = "";
 }
 

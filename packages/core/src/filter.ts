@@ -67,12 +67,32 @@ export function migrateFilter(filter: StyleFilter): StyleFilter {
   return (migrate(createStyleFromFilter(filter) as any).layers[0] as any).filter;
 }
 
+function isLegacyFilterPart(part: any): boolean {
+  if (!Array.isArray(part) || typeof part[0] !== "string") return false;
+  if (combiningFilterOps.includes(part[0])) {
+    return part.slice(1).every(isLegacyFilterPart);
+  }
+  if (!otherFilterOps.includes(part[0])) return false;
+  // 旧式过滤器的属性名必须是字符串，参数必须是字面量（不接受表达式数组）。
+  if (typeof part[1] !== "string") return false;
+  return part.slice(2).every((arg: unknown) => arg === null || ["string", "number", "boolean"].includes(typeof arg));
+}
+
 /**
  * 判断过滤器是否为「旧式（simple）过滤器」：转换结果为表达式（与原值不同）即为旧式过滤器。
+ * `has` / `!has` 在旧式与表达式语法中完全相同，转换结果不会变化，因此额外按操作符结构识别。
  * 注意：函数名与 React 版 `checkIfSimpleFilter` 保持一致，返回值 true 表示用可视化过滤器面板编辑。
  */
 export function checkIfSimpleFilter(filter: StyleFilter): boolean {
   if (filter.length === 1 && combiningFilterOps.includes(filter[0] as string)) {
+    return true;
+  }
+  if (hasCombiningFilter(filter)) {
+    // 至少包含一个子项时，若每个子项都是旧式过滤器（含嵌套组合），继续用可视化面板编辑。
+    if (filter.length > 1 && filter.slice(1).every(isLegacyFilterPart)) {
+      return true;
+    }
+  } else if (isLegacyFilterPart(filter)) {
     return true;
   }
   const expression = convertFilter(filter);

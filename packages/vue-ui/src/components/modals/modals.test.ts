@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { createEmptyStyle, getGlobalStateVariables, type StyleSpecificationWithId } from "@maputnik/core";
+import { createEmptyStyle, getGlobalStateVariables, getLayerTypes, type StyleSpecificationWithId } from "@maputnik/core";
 import ModalShell from "./ModalShell.vue";
 import ModalSettings from "./ModalSettings.vue";
 import ModalSources from "./ModalSources.vue";
@@ -314,6 +314,75 @@ describe("ModalSources", () => {
     expect((wrapper.find("[data-wd-key='modal:sources.add.source_id']").element as HTMLInputElement).value).toMatch(/^source-/);
   });
 
+  it("切换源类型只复用同类字段，不把 url/tiles 等带入无关 source", async () => {
+    const ctx = createTestContext(createEmptyStyle());
+    const wrapper = mountWithCordis(ModalSources, ctx, {
+      stubs: { JsonCodeEditor: { template: "<div class='json-editor-stub' />" } },
+    });
+    const typeSelect = wrapper.find("[data-wd-key='modal:sources.add.source_type']");
+    const idInput = wrapper.find("[data-wd-key='modal:sources.add.source_id']");
+    const addButton = wrapper.find("[data-wd-key='modal:sources.add.add_source']");
+    const draft = () => wrapper.find(".mut-source-card--draft");
+
+    // 默认 tilejson_vector 带有 url；切到 geojson_json 后不应把 url 带过去
+    expect(draft().find("[data-wd-key='source-url']").exists()).toBe(true);
+    await typeSelect.setValue("geojson_json");
+    expect(draft().find("[data-wd-key='source-url']").exists()).toBe(false);
+    await idInput.setValue("gj");
+    await addButton.trigger("click");
+    expect((ctx.style.style.sources as any).gj).toEqual({
+      type: "geojson",
+      data: "",
+      cluster: false,
+    });
+
+    // 切到 tile_vector 不应带入 url，也不应带入上一步的 cluster
+    await typeSelect.setValue("tile_vector");
+    expect(draft().find("[data-wd-key='source-url']").exists()).toBe(false);
+    expect((draft().find("[data-wd-key='modal:sources.add.scheme_type']").element as HTMLSelectElement).value).toBe("xyz");
+    await idInput.setValue("tv");
+    await addButton.trigger("click");
+    const vector = (ctx.style.style.sources as any).tv;
+    expect(vector).toMatchObject({
+      type: "vector",
+      minzoom: 0,
+      maxzoom: 14,
+      scheme: "xyz",
+    });
+    expect(vector).not.toHaveProperty("url");
+    expect(Array.isArray(vector.tiles)).toBe(true);
+
+    // tile_raster 上编辑的 tiles/zoom/scheme/tileSize 切到 tile_vector 时按 React 规则沿用同类字段，但不带 tileSize
+    await typeSelect.setValue("tile_raster");
+    await draft().find("[data-wd-key='source-tile-url']").setValue("https://example.com/{z}/{x}/{y}.png");
+    const rasterMinZoom = draft().find("[data-wd-key='modal:sources.add.minzoom']");
+    await rasterMinZoom.setValue("3");
+    await rasterMinZoom.trigger("change");
+    const rasterMaxZoom = draft().find("[data-wd-key='modal:sources.add.maxzoom']");
+    await rasterMaxZoom.setValue("11");
+    await rasterMaxZoom.trigger("change");
+    await draft().find("[data-wd-key='modal:sources.add.scheme_type']").setValue("tms");
+    await draft().find("[data-wd-key='modal:sources.add.tile_size']").setValue("256");
+    await draft().find("[data-wd-key='modal:sources.add.tile_size']").trigger("change");
+    await typeSelect.setValue("tile_vector");
+    expect(draft().find("[data-wd-key='modal:sources.add.tile_size']").exists()).toBe(false);
+    await idInput.setValue("tv2");
+    await addButton.trigger("click");
+    expect((ctx.style.style.sources as any).tv2).toEqual({
+      type: "vector",
+      tiles: ["https://example.com/{z}/{x}/{y}.png"],
+      minzoom: 3,
+      maxzoom: 11,
+      scheme: "tms",
+    });
+
+    // 从 tile_vector 切到 tilejson_* 时使用新的默认 url，不残留 tiles
+    await typeSelect.setValue("tilejson_raster");
+    const rasterUrl = draft().find("[data-wd-key='source-url']");
+    expect((rasterUrl.element as HTMLInputElement).value).toContain("tilejson.json");
+    expect(draft().find("[data-wd-key='source-tile-url']").exists()).toBe(false);
+  });
+
   it("重复或空 source id 会报错；无 source 时显示空状态", async () => {
     const ctx = createTestContext(createEmptyStyle());
     const wrapper = mountWithCordis(ModalSources, ctx, {
@@ -492,6 +561,49 @@ describe("ModalAddLayer", () => {
     await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("bg2");
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     expect(ctx.style.layers.at(-1)).toMatchObject({ id: "bg2", type: "background" });
+  });
+
+  it("raster / hillshade / heatmap / color-relief 仍要求选择 source，但不显示 source-layer", async () => {
+    const ctx = createTestContext();
+    ctx.style.addSource("raster-src", { type: "raster", tiles: ["https://x/{z}/{x}/{y}.png"] } as any);
+    ctx.style.addSource("dem-src", { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"] } as any);
+    ctx.style.addSource("geo-src", { type: "geojson", data: { type: "FeatureCollection", features: [] } } as any);
+    const wrapper = mountWithCordis(ModalAddLayer, ctx);
+    const typeSelect = wrapper.find("[data-wd-key='modal:add-layer.type']");
+
+    await typeSelect.setValue("raster");
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='modal:add-layer.source']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='modal:add-layer.source']").findAll("option").map(o => o.text())).toEqual(["无值", "raster-src"]);
+    expect(wrapper.find("[data-wd-key='modal:add-layer.source-layer']").exists()).toBe(false);
+
+    for (const [type, expectedSource] of [["heatmap", "geo-src"], ["hillshade", "dem-src"], ["color-relief", "dem-src"]] as const) {
+      await typeSelect.setValue(type);
+      await nextTick();
+      const sourceSelect = wrapper.find("[data-wd-key='modal:add-layer.source']");
+      expect(sourceSelect.exists()).toBe(true);
+      expect(sourceSelect.findAll("option").map(o => o.text())).toEqual(expectedSource === "geo-src" ? ["无值", "places", "geo-src"] : ["无值", expectedSource]);
+      expect(wrapper.find("[data-wd-key='modal:add-layer.source-layer']").exists()).toBe(false);
+    }
+  });
+
+  it("缺少兼容 source 时拒绝创建非 background 图层", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(ModalAddLayer, ctx);
+    await wrapper.find("[data-wd-key='modal:add-layer.type']").setValue("raster");
+    await nextTick();
+    await wrapper.find("[data-wd-key='modal:add-layer.id']").setValue("raster-layer");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
+    expect(wrapper.text()).toContain("此图层类型没有可用的数据源");
+    expect((ctx.style.layers as any[]).some(l => l.id === "raster-layer")).toBe(false);
+  });
+
+  it("类型下拉只包含 style-spec 支持的类型，不提供 sky", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(ModalAddLayer, ctx);
+    const types = wrapper.find("[data-wd-key='modal:add-layer.type']").findAll("option").map(o => o.attributes("value"));
+    expect(types).toEqual(getLayerTypes());
+    expect(types).not.toContain("sky");
   });
 });
 

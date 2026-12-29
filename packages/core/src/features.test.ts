@@ -107,6 +107,95 @@ describe("数据源管理与编辑模式", () => {
     expect((createDefaultSource("tile_vector") as any).type).toBe("vector");
     expect((createDefaultSource("tile_raster") as any).tileSize).toBe(512);
   });
+
+  it("createDefaultSource 切换模式只继承同类字段，不泄漏 url/tiles 等无关字段", () => {
+    const prev = {
+      type: "vector",
+      url: "https://example.com/tiles.json",
+      tiles: ["https://example.com/{z}/{x}/{y}.pbf"],
+      minzoom: 3,
+      maxzoom: 11,
+      scheme: "tms",
+      tileSize: 256,
+      cluster: true,
+    };
+    expect(createDefaultSource("geojson_json", "https:", prev)).toEqual({
+      type: "geojson",
+      data: "",
+      cluster: true,
+    });
+    expect(createDefaultSource("geojson_url", "https:", prev)).toEqual({
+      type: "geojson",
+      data: "https://localhost:3000/geojson.json",
+    });
+    expect(createDefaultSource("pmtiles_vector", "https:", prev)).toEqual({
+      type: "vector",
+      url: "https://localhost:3000/file.pmtiles",
+    });
+    expect(createDefaultSource("tilejson_vector", "https:", prev)).toEqual({
+      type: "vector",
+      url: "https://example.com/tiles.json",
+    });
+    expect(createDefaultSource("tilejson_vector", "https:", { type: "raster", tiles: ["a"] } as any)).toEqual({
+      type: "vector",
+      url: "https://localhost:3000/tilejson.json",
+    });
+    expect(createDefaultSource("tile_vector", "https:", prev)).toEqual({
+      type: "vector",
+      tiles: ["https://example.com/{z}/{x}/{y}.pbf"],
+      minzoom: 3,
+      maxzoom: 11,
+      scheme: "tms",
+    });
+    expect(createDefaultSource("tile_vector", "https:", { type: "vector", url: "https://example.com/x.json" } as any)).toEqual({
+      type: "vector",
+      tiles: ["https://localhost:3000/{x}/{y}/{z}.pbf"],
+      minzoom: 0,
+      maxzoom: 14,
+      scheme: "xyz",
+    });
+    expect(createDefaultSource("tile_raster", "https:", { type: "vector", url: "https://example.com/x.json" } as any)).toEqual({
+      type: "raster",
+      tiles: ["https://localhost:3000/{x}/{y}/{z}.png"],
+      minzoom: 0,
+      maxzoom: 14,
+      scheme: "xyz",
+      tileSize: 512,
+    });
+    expect(createDefaultSource("tile_raster", "https:", { ...prev, scheme: "tms" } as any)).toMatchObject({
+      tiles: prev.tiles,
+      minzoom: 3,
+      maxzoom: 11,
+      scheme: "tms",
+      tileSize: 256,
+    });
+    expect(createDefaultSource("tilejson_raster", "https:", prev)).toEqual({
+      type: "raster",
+      url: "https://example.com/tiles.json",
+    });
+    expect(createDefaultSource("tilejson_raster-dem", "https:", prev)).toEqual({
+      type: "raster-dem",
+      url: "https://example.com/tiles.json",
+    });
+    expect(createDefaultSource("tilexyz_raster-dem", "https:", prev)).toEqual({
+      type: "raster-dem",
+      tiles: prev.tiles,
+      minzoom: 3,
+      maxzoom: 11,
+      scheme: "xyz",
+      tileSize: 256,
+    });
+    expect(createDefaultSource("image", "https:", prev)).toEqual({
+      type: "image",
+      url: "https://localhost:3000/image.png",
+      coordinates: [[0, 0], [0, 0], [0, 0], [0, 0]],
+    });
+    expect(createDefaultSource("video", "https:", prev)).toEqual({
+      type: "video",
+      urls: ["https://localhost:3000/movie.mp4"],
+      coordinates: [[0, 0], [0, 0], [0, 0], [0, 0]],
+    });
+  });
 });
 
 describe("源目录字段与过滤器补全", () => {

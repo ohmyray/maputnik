@@ -97,46 +97,64 @@ export function sourceEditorMode(source: SourceSpecification): SourceEditorMode 
   }
 }
 
-export function createDefaultSource(mode: SourceEditorMode, protocol = "https:"): SourceSpecification {
+/**
+ * 生成指定编辑模式的默认 source。
+ *
+ * 与 React 版 ModalSources.defaultSource 一致：切换模式时只在同类字段间复用上一份草稿中
+ * 有效的值（例如 tilejson_* 复用 url、tile_* 复用 tiles/缩放/scheme、geojson_json 复用
+ * cluster），不把无关模式的字段（如 url 与 tiles 混用）带进新 source。
+ */
+export function createDefaultSource(
+  mode: SourceEditorMode,
+  protocol = "https:",
+  previous: Record<string, any> = {},
+): SourceSpecification {
   const base = `${protocol}//localhost:3000`;
+  const prev = previous ?? {};
+  const prevUrl = typeof prev.url === "string" && prev.url ? prev.url : undefined;
+  const prevTiles = Array.isArray(prev.tiles) && prev.tiles.length > 0 ? [...prev.tiles] : undefined;
+  const prevMinzoom = typeof prev.minzoom === "number" ? prev.minzoom : undefined;
+  const prevMaxzoom = typeof prev.maxzoom === "number" ? prev.maxzoom : undefined;
+  const prevScheme = typeof prev.scheme === "string" && prev.scheme ? prev.scheme : undefined;
+  const prevTileSize = typeof prev.tileSize === "number" ? prev.tileSize : undefined;
   switch (mode) {
     case "pmtiles_vector":
       return { type: "vector", url: `${base}/file.pmtiles` } as SourceSpecification;
     case "geojson_url":
       return { type: "geojson", data: `${base}/geojson.json` } as SourceSpecification;
     case "geojson_json":
-      return { type: "geojson", data: "", cluster: false } as SourceSpecification;
+      return { type: "geojson", data: "", cluster: Boolean(prev.cluster) } as SourceSpecification;
     case "tilejson_vector":
-      return { type: "vector", url: `${base}/tilejson.json` } as SourceSpecification;
+      return { type: "vector", url: prevUrl || `${base}/tilejson.json` } as SourceSpecification;
     case "tile_vector":
       return {
         type: "vector",
-        tiles: [`${base}/{x}/{y}/{z}.pbf`],
-        minzoom: 0,
-        maxzoom: 14,
-        scheme: "xyz",
+        tiles: prevTiles || [`${base}/{x}/{y}/{z}.pbf`],
+        minzoom: prevMinzoom ?? 0,
+        maxzoom: prevMaxzoom ?? 14,
+        scheme: prevScheme || "xyz",
       } as SourceSpecification;
     case "tilejson_raster":
-      return { type: "raster", url: `${base}/tilejson.json` } as SourceSpecification;
+      return { type: "raster", url: prevUrl || `${base}/tilejson.json` } as SourceSpecification;
     case "tile_raster":
       return {
         type: "raster",
-        tiles: [`${base}/{x}/{y}/{z}.png`],
-        minzoom: 0,
-        maxzoom: 14,
-        scheme: "xyz",
-        tileSize: 512,
+        tiles: prevTiles || [`${base}/{x}/{y}/{z}.png`],
+        minzoom: prevMinzoom ?? 0,
+        maxzoom: prevMaxzoom ?? 14,
+        scheme: prevScheme || "xyz",
+        tileSize: prevTileSize ?? 512,
       } as SourceSpecification;
     case "tilejson_raster-dem":
-      return { type: "raster-dem", url: `${base}/tilejson.json` } as SourceSpecification;
+      return { type: "raster-dem", url: prevUrl || `${base}/tilejson.json` } as SourceSpecification;
     case "tilexyz_raster-dem":
       return {
         type: "raster-dem",
-        tiles: [`${base}/{x}/{y}/{z}.png`],
-        minzoom: 0,
-        maxzoom: 14,
+        tiles: prevTiles || [`${base}/{x}/{y}/{z}.png`],
+        minzoom: prevMinzoom ?? 0,
+        maxzoom: prevMaxzoom ?? 14,
         scheme: "xyz",
-        tileSize: 512,
+        tileSize: prevTileSize ?? 512,
       } as SourceSpecification;
     case "image":
       return {

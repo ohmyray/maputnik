@@ -24,6 +24,12 @@ describe("filter 纯逻辑", () => {
     expect(checkIfSimpleFilter(["all", ["==", "class", "water"]])).toBe(true);
     expect(checkIfSimpleFilter(["==", "class", "water"] as any)).toBe(true);
     expect(checkIfSimpleFilter(["match", ["get", "class"], ["water"], true, false] as any)).toBe(false);
+    // has / !has 转换成表达式后与旧式写法一致，仍应留在可视化面板编辑
+    expect(checkIfSimpleFilter(["all", ["has", "kind"]])).toBe(true);
+    expect(checkIfSimpleFilter(["all", ["!has", "kind"]])).toBe(true);
+    expect(checkIfSimpleFilter(["all", ["has", "kind"], ["==", "class", "water"]])).toBe(true);
+    expect(checkIfSimpleFilter(["all", ["has", ["get", "kind"]]] as any)).toBe(false);
+    expect(checkIfSimpleFilter(["all", ["==", ["get", "kind"], "water"]] as any)).toBe(false);
   });
 
   it("hasNestedCombiningFilter 检测嵌套组合过滤器", () => {

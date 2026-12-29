@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { NON_SOURCE_LAYERS, getSourcesForLayerType } from "@maputnik/core";
+import { NON_SOURCE_LAYERS, getLayerTypes, getSourcesForLayerType } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
 import FieldBlock from "../FieldBlock.vue";
 import ModalShell from "./ModalShell.vue";
@@ -15,7 +15,7 @@ const emit = defineEmits<{ (e: "close"): void }>();
 const ctx = useCordis();
 const state = useStyleState(ctx);
 
-const layerTypes = ["background", "fill", "line", "symbol", "circle", "heatmap", "fill-extrusion", "raster", "hillshade", "color-relief", "sky"];
+const layerTypes = getLayerTypes();
 const type = ref("fill");
 const id = ref("");
 const source = ref("");
@@ -28,7 +28,7 @@ const layersForSource = computed<string[]>(() => {
   if (!source.value) return [];
   return catalog.value[source.value]?.layers ?? [];
 });
-const requiresSource = computed(() => type.value !== "background" && type.value !== "sky");
+const requiresSource = computed(() => type.value !== "background");
 
 watch(type, () => {
   error.value = "";

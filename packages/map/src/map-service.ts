@@ -38,6 +38,7 @@ import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
 import { ZoomControl } from "./zoom-control";
 import { OpenLayersBackend } from "./openlayers-backend";
 import { rewritePmtilesSources } from "./pmtiles";
+import type { RewrittenPmtilesStyle } from "./pmtiles";
 import { installMapbox113PmtilesSource } from "./mapbox113-pmtiles";
 import type { OpenLayersBackendLike, OpenLayersCallbacks } from "./openlayers-backend";
 import type {
@@ -188,6 +189,46 @@ async function defaultLoadMapboxGl(): Promise<MapboxGlRuntime> {
   return {
     Map: mod.Map as unknown as MapboxGlRuntime["Map"],
     NavigationControl: mod.NavigationControl as unknown as MapboxGlRuntime["NavigationControl"],
+  };
+}
+
+/**
+ * Mapbox GL JS 3.x 的样式规范使用 `projection: { name }`（且不支持 MapLibre 的
+ * `vertical-perspective`），而 MapLibre 样式使用 `projection: { type }`。直接传入
+ * `{ type }` 会让 Mapbox 内部样式校验在读取 `valueSpec.expression` 时抛出未捕获的
+ * TypeError；这里在挂载 / setStyle 前做兼容转换，1.13 fork 不认识 projection 根属性时直接省略。
+ */
+const MAPBOXGL_PROJECTION_NAMES = new Set([
+  "albers",
+  "equalEarth",
+  "equirectangular",
+  "lambertConformalConic",
+  "mercator",
+  "naturalEarth",
+  "winkelTripel",
+  "globe",
+]);
+
+function rewriteProjectionForMapbox(style: StyleSpecificationWithId, legacyScriptEngine: boolean): StyleSpecificationWithId {
+  const projection = (style as any).projection;
+  if (!projection || typeof projection !== "object" || Array.isArray(projection)) return style;
+  const { type, name, ...rest } = projection as Record<string, unknown>;
+  const resolvedName = typeof name === "string" && name
+    ? name
+    : (typeof type === "string" && type ? type : undefined);
+  if (legacyScriptEngine || !resolvedName || !MAPBOXGL_PROJECTION_NAMES.has(resolvedName)) {
+    const { projection: _omitted, ...withoutProjection } = style as any;
+    return withoutProjection as StyleSpecificationWithId;
+  }
+  return { ...(style as any), projection: { ...rest, name: resolvedName } } as StyleSpecificationWithId;
+}
+
+function adaptStyleForMapbox(style: StyleSpecificationWithId, engineId: string): RewrittenPmtilesStyle {
+  const rewritten = rewritePmtilesSources(style, "raw");
+  const legacyScriptEngine = engineId === MAPBOXGL_1_13_ENGINE_ID || engineId === MAPBOXGL_1_13_WEBGL2_ENGINE_ID;
+  return {
+    ...rewritten,
+    style: rewriteProjectionForMapbox(rewritten.style, legacyScriptEngine),
   };
 }
 
@@ -529,10 +570,9 @@ export class MapService extends Service<MapServiceConfig> {
     }
     if (!this.map) return;
     try {
-      const rewritten = rewritePmtilesSources(
-        style,
-        targetRenderer === "mapboxgl" ? "raw" : "native",
-      );
+      const rewritten = targetRenderer === "mapboxgl"
+        ? adaptStyleForMapbox(style, targetEngine.id)
+        : rewritePmtilesSources(style, "native");
       (this.map as any).setStyle(rewritten.style as any);
       this.clearError();
       this.syncMapViewFromEmptyStyle();
@@ -744,7 +784,7 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
       const scriptEngine = this.resolveMapboxScriptEngine(targetEngine.id);
-      const rewritten = rewritePmtilesSources(style, "raw");
+      const rewritten = adaptStyleForMapbox(style, targetEngine.id);
       const mapOptions = {
         ...(scriptEngine?.mapOptions ?? {}),
         ...(this.config.mapboxMapOptions ?? {}),

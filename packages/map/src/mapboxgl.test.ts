@@ -929,3 +929,64 @@ describe("Mapbox GL PMTiles 源适配", () => {
     ctx.map.detach();
   });
 });
+
+describe("Mapbox GL projection 样式兼容", () => {
+  function projectionStyle(projection: Record<string, unknown>, metadata: Record<string, any>): StyleSpecificationWithId {
+    return ensureStyleValidity({
+      ...makeStyle(metadata),
+      projection,
+    } as any);
+  }
+
+  it("v3 挂载时把 MapLibre { type } 转为 Mapbox { name }，不修改原样式", async () => {
+    const original = {
+      "maputnik:renderer": "mapboxgl",
+      "maputnik:mapbox_access_token": "pk.test",
+    };
+    const { ctx, maps } = setup({
+      initialStyle: projectionStyle({ type: "globe" }, original),
+    });
+    await ctx.map.attach(document.createElement("div"));
+    expect(maps).toHaveLength(1);
+    expect((maps[0].options.style as any).projection).toEqual({ name: "globe" });
+    expect((ctx.style.style as any).projection).toEqual({ type: "globe" });
+    ctx.map.detach();
+  });
+
+  it("v3 刷新样式时同样转换 projection，不支持的类型会省略 projection 而不是传给 Mapbox", async () => {
+    const { ctx, maps } = setup();
+    await ctx.map.attach(document.createElement("div"));
+    expect(maps).toHaveLength(1);
+    ctx.style.setStyleSectionProperty("projection", "type", "mercator");
+    await sleep();
+    expect((maps[0].styleCalls.at(-1) as any).projection).toEqual({ name: "mercator" });
+    ctx.style.setStyleSectionProperty("projection", "type", "vertical-perspective");
+    await sleep();
+    expect((maps[0].styleCalls.at(-1) as any).projection).toBeUndefined();
+    expect((maps[0].styleCalls.at(-1) as any).layers).toHaveLength(2);
+    ctx.map.detach();
+  });
+
+  it("vertical-perspective 与 1.13 fork 不会收到 projection 根属性", async () => {
+    const v3 = setup({
+      initialStyle: projectionStyle({ type: "vertical-perspective" }, {
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:mapbox_access_token": "pk.test",
+      }),
+    });
+    await v3.ctx.map.attach(document.createElement("div"));
+    expect((v3.maps[0].options.style as any).projection).toBeUndefined();
+    v3.ctx.map.detach();
+
+    const legacy = setup({
+      initialStyle: projectionStyle({ type: "globe" }, {
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:renderer_version": "1.13",
+      }),
+    });
+    await legacy.ctx.map.attach(document.createElement("div"));
+    expect((legacy.maps[0].options.style as any).projection).toBeUndefined();
+    expect((legacy.maps[0].options.style as any).layers).toHaveLength(2);
+    legacy.ctx.map.detach();
+  });
+});
