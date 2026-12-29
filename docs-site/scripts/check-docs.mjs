@@ -4,7 +4,8 @@
  * 2. 每篇 Markdown 都有 front matter（title/description）、H1 与成对代码围栏；
  * 3. 站内 Markdown 链接都能解析到现有页面；
  * 4. 文档不包含本机绝对路径或内部环境标识（保证跨机器/跨平台可读）；
- * 5. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步。
+ * 5. 各 workspace 包的公共导出都在对应 API 文档中被提及；
+ * 6. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -18,6 +19,7 @@ const searchIndexScript = path.join(siteRoot, "scripts", "generate-search-index.
 
 const errors = [];
 let internalLinkCount = 0;
+let documentedExportCount = 0;
 
 /**
  * 文档可移植性规则：命中说明文档写死了某台机器/某个私有环境的路径或标识。
@@ -221,7 +223,97 @@ for (const relative of pageSet) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 搜索索引元数据与导航/页面同步
+// 4. 公共导出覆盖 API 文档
+// ---------------------------------------------------------------------------
+const apiPackages = [
+  { name: "@maputnik/core", entry: "packages/core/src/index.ts", doc: "api/core.md" },
+  { name: "@maputnik/cordis", entry: "packages/cordis/src/index.ts", doc: "api/cordis.md" },
+  { name: "@maputnik/map", entry: "packages/map/src/index.ts", doc: "api/map.md" },
+  { name: "@maputnik/vue-ui", entry: "packages/vue-ui/src/index.ts", doc: "api/vue-ui.md" },
+];
+
+function resolveRelativeModule(fromFile, spec) {
+  if (!spec.startsWith(".")) return null;
+  const base = path.resolve(path.dirname(fromFile), spec);
+  const candidates = [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    `${base}.mts`,
+    path.join(base, "index.ts"),
+    path.join(base, "index.tsx"),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile()) ?? null;
+}
+
+function parseExportList(list) {
+  const names = [];
+  for (const rawItem of list.split(",")) {
+    let item = rawItem.trim().replace(/^type\s+/, "");
+    if (!item) continue;
+    const aliasParts = item.split(/\s+as\s+/);
+    item = aliasParts[aliasParts.length - 1].trim();
+    if (item && item !== "default") names.push(item);
+  }
+  return names;
+}
+
+/** 收集入口文件（含 `export *` 与 `export { ... } from`）的公共导出名。 */
+function collectPublicExports(filePath, seen = new Set()) {
+  const resolved = path.resolve(filePath);
+  if (seen.has(resolved)) return new Set();
+  seen.add(resolved);
+  if (!/\.(?:ts|tsx|mts)$/.test(resolved)) return new Set();
+
+  const source = fs.readFileSync(resolved, "utf8");
+  const names = new Set();
+
+  const declarationRe = /\bexport\s+(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function|class|const|let|var|interface|type|enum)\s+([A-Za-z0-9_]+)/g;
+  for (const match of source.matchAll(declarationRe)) names.add(match[1]);
+
+  for (const match of source.matchAll(/\bexport\s+\*\s+as\s+([A-Za-z0-9_]+)\s+from\s+["']([^"']+)["']/g)) {
+    names.add(match[1]);
+  }
+
+  for (const match of source.matchAll(/\bexport\s+\*\s+from\s+["']([^"']+)["']/g)) {
+    const target = resolveRelativeModule(resolved, match[1]);
+    if (!target) continue;
+    for (const exported of collectPublicExports(target, seen)) names.add(exported);
+  }
+
+  for (const match of source.matchAll(/\bexport\s+(?:type\s+)?\{([\s\S]*?)\}\s*(?:from\s+["']([^"']+)["'])?\s*;?/g)) {
+    for (const name of parseExportList(match[1])) names.add(name);
+  }
+
+  return names;
+}
+
+for (const apiPackage of apiPackages) {
+  const entryFile = path.join(repoRoot, apiPackage.entry);
+  const docRelative = apiPackage.doc;
+  const docFile = pageByRelative.get(docRelative);
+  if (!fs.existsSync(entryFile)) {
+    errors.push(`${apiPackage.name}: 找不到包入口 ${apiPackage.entry}`);
+    continue;
+  }
+  if (!docFile) {
+    errors.push(`${apiPackage.name}: 找不到 API 文档 ${docRelative}`);
+    continue;
+  }
+  const docText = fs.readFileSync(docFile, "utf8");
+  const exports = [...collectPublicExports(entryFile)].sort();
+  for (const name of exports) {
+    const mentionRe = new RegExp(`(?<![A-Za-z0-9_])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_])`);
+    if (!mentionRe.test(docText)) {
+      errors.push(`${apiPackage.name}: 公共导出 "${name}" 未在 ${apiPackage.doc} 中说明`);
+    } else {
+      documentedExportCount += 1;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. 搜索索引元数据与导航/页面同步
 // ---------------------------------------------------------------------------
 const searchSource = fs.readFileSync(searchIndexScript, "utf8");
 const searchPages = [];
@@ -267,5 +359,6 @@ if (errors.length > 0) {
 
 console.log(
   `文档检查通过：${pageSet.size} 篇 Markdown、${navItems.length} 条导航、`
-  + `${searchPages.length} 条搜索元数据、${internalLinkCount} 个站内链接、可移植性检查通过。`,
+  + `${searchPages.length} 条搜索元数据、${internalLinkCount} 个站内链接、`
+  + `${documentedExportCount} 个公共导出均有文档、可移植性检查通过。`,
 );

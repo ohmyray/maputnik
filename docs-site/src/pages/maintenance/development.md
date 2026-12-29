@@ -52,7 +52,7 @@ maputnik/
 | `npm run docs:dev` | 进入 `docs-site` 生成搜索索引、运行检查并启动 Batfish 开发服务器（端口 8895） |
 | `npm run docs:build` | 构建文档站静态产物到 `docs-site/dist`（构建前自动执行 check） |
 | `npm run docs:serve` | 预览已构建的文档站 |
-| `npm run docs:check` | 校验导航、Markdown front matter/H1、站内链接、搜索元数据与文档可移植性 |
+| `npm run docs:check` | 校验导航、Markdown front matter/H1、站内链接、搜索元数据、文档可移植性与公共导出覆盖 |
 | `npm run docs:typecheck` | 运行 `docs-site` 的 `tsc --noEmit` |
 
 针对单个包执行测试：
