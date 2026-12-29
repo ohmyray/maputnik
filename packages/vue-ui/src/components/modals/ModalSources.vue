@@ -23,7 +23,6 @@ const emit = defineEmits<{ (e: "close"): void }>();
 
 const ctx = useCordis();
 const state = useStyleState(ctx);
-const catalog = computed(() => state.sources.value);
 
 const sourceIds = computed(() => Object.keys(state.style.value.sources ?? {}));
 
@@ -46,6 +45,14 @@ function onNewModeChange() {
   if (newSourceMode.value === "geojson_json") base.cluster = Boolean(prev.cluster);
   newSource.value = base;
   addError.value = "";
+}
+
+function activeSource(id: string): Record<string, any> {
+  return (state.style.value.sources?.[id] as Record<string, any>) ?? {};
+}
+
+function activeSourceMode(id: string): SourceEditorMode | null {
+  return sourceEditorMode(activeSource(id) as SourceSpecification);
 }
 
 function updateSource(id: string, source: Record<string, any>) {
@@ -107,9 +114,9 @@ function removeSourceLabel(id: string): string {
           </button>
         </header>
         <SourceTypeEditor
-          v-if="sourceEditorMode(catalog[id] as any) ?? sourceEditorMode(state.style.value.sources[id] as any)"
-          :source="catalog[id] ?? state.style.value.sources[id]"
-          :mode="(sourceEditorMode(catalog[id] as any) ?? sourceEditorMode(state.style.value.sources[id] as any)) as SourceEditorMode"
+          v-if="activeSourceMode(id)"
+          :source="activeSource(id)"
+          :mode="activeSourceMode(id) as SourceEditorMode"
           @update:source="updateSource(id, $event)"
         />
         <p v-else class="mut-empty">{{ t("Unsupported source type") }}</p>

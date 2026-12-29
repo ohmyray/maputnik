@@ -535,9 +535,29 @@ export class MapService extends Service<MapServiceConfig> {
       );
       (this.map as any).setStyle(rewritten.style as any);
       this.clearError();
+      this.syncMapViewFromEmptyStyle();
     } catch (error) {
       this.setError(errorMessage(error));
     }
+  }
+
+  /**
+   * 对齐 React 版 App 行为：当样式尚无数据源与图层（新建/空白配置阶段）时，
+   * 在样式设置里修改 center/zoom 会立即把当前地图视口跳转到该位置；
+   * 非空样式或检查器/OL 渲染器不在此处移动视口。
+   */
+  private syncMapViewFromEmptyStyle(): void {
+    if (!this.map || this.mode === "inspect") return;
+    const raw = this.ctx.style?.dirtyStyle ?? this.ctx.style?.style;
+    if (!raw) return;
+    if ((raw.layers?.length ?? 0) > 0 || Object.keys(raw.sources ?? {}).length > 0) return;
+    const center = Array.isArray(raw.center) && raw.center.length >= 2
+      ? [Number(raw.center[0]), Number(raw.center[1])] as [number, number]
+      : undefined;
+    const zoom = typeof raw.zoom === "number" ? raw.zoom : undefined;
+    if (!center || !Number.isFinite(center[0]) || !Number.isFinite(center[1]) || zoom === undefined || !Number.isFinite(zoom)) return;
+    const map = this.map as any;
+    if (typeof map.jumpTo === "function") map.jumpTo({ center, zoom });
   }
 
   private isAttached(): boolean {

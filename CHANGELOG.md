@@ -1,5 +1,9 @@
 ## main
 
+### 🐞 Bug fixes
+- Keep source catalog metadata (`layers` / `fields` / `catalogLoaded`) out of the saved style when editing an existing vector or PMTiles source in the Vue editor: `ModalSources` now passes the raw style source to `SourceTypeEditor` instead of the merged source catalog entry, so changing min/max zoom no longer pollutes the exported style
+- Jump the mounted map viewport when `center`/`zoom` are changed in Style Settings for a still-empty style (no sources or layers) in the Vue editor, matching the React editor's `mapView._from = "app"` behavior so the URL hash and reloaded map stay at the configured location; non-empty styles and the inspect mode keep their viewport unchanged
+
 ### ✨ Features and improvements
 - Fix layer paint properties (such as `fill-color` and `background-color`) being written into `layout` when editing a newly added layer that has no `paint` block in the Vue + Cordis editor: `getPropertyValue` now determines paint/layout from the style spec by layer type, so UI-authored styles pass validation and render with the selected colors
 - Add PMTiles source support across every renderer and engine version in the Vue + Cordis editor: `@maputnik/core` recognizes both `pmtiles://` URLs and raw `.pmtiles` URLs in source editing and source catalog loading; `ctx.map` normalizes PMTiles sources per engine (MapLibre native `addProtocol("pmtiles")`, Mapbox GL JS v3 raw `.pmtiles` URLs through its built-in tile provider, OpenLayers via `ol-mapbox-style` `transformRequest` synthetic responses), and adds a Mapbox GL JS 1.13 / 1.13-webgl2 sourceType wrapper that reads PMTiles archives on the main thread and feeds MVT bytes to the worker via preloaded `params.data` plus a Blob URL fallback; unit/component/browser coverage on MapLibre, Mapbox GL JS v3, Mapbox GL JS 1.13, Mapbox GL JS 1.13 WebGL2 and OpenLayers

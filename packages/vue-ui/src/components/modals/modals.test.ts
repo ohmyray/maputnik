@@ -330,6 +330,33 @@ describe("ModalSources", () => {
     await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
     expect(wrapper.text()).toContain("已存在相同 ID 的数据源");
   });
+
+  it("编辑已有矢量源时只提交样式源字段，不把源目录 layers/fields 写回 style", async () => {
+    const ctx = createTestContext();
+    const source = { type: "vector", url: "pmtiles://https://example.com/x.pmtiles" };
+    ctx.style.addSource("tiles", source as any);
+    ctx.style.setSourceCatalog({
+      tiles: {
+        ...source,
+        layers: ["earth"],
+        fields: { earth: ["kind"] },
+        catalogLoaded: true,
+      } as any,
+    });
+    const wrapper = mountWithCordis(ModalSources, ctx, {
+      stubs: { JsonCodeEditor: { template: "<div class='json-editor-stub' />" } },
+    });
+    const card = wrapper.find("[data-wd-key='source-item:tiles']");
+    const minZoom = card.find("input[data-wd-key='modal:sources.add.minzoom']");
+    expect(minZoom.exists()).toBe(true);
+    await minZoom.setValue("10");
+    await minZoom.trigger("change");
+    const edited = (ctx.style.style.sources as any).tiles;
+    expect(edited).toMatchObject({ type: "vector", url: source.url, minzoom: 10 });
+    expect(edited).not.toHaveProperty("layers");
+    expect(edited).not.toHaveProperty("fields");
+    expect(edited).not.toHaveProperty("catalogLoaded");
+  });
 });
 
 describe("ModalOpen", () => {

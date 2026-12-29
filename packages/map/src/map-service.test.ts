@@ -3,7 +3,7 @@ import { Context } from "cordis";
 import type { MapOptions, MapGeoJSONFeature } from "maplibre-gl";
 import { SpecService, StyleService } from "@maputnik/cordis";
 import type { StyleSpecificationWithId } from "@maputnik/core";
-import { ensureStyleValidity } from "@maputnik/core";
+import { createEmptyStyle, ensureStyleValidity } from "@maputnik/core";
 import { MapService, PREVIEW_BACKGROUND_LAYER_ID, layerWatcherPlugin } from "./index";
 import type { MapServiceConfig, MapViewState } from "./index";
 
@@ -282,6 +282,33 @@ describe("MapService（ctx.map）", () => {
     const applied = map.styleCalls.at(-1) as any;
     expect(applied.layers[1].paint).not.toHaveProperty("fill-color");
     expect((ctx.style.style.layers[1] as any).paint["fill-color"]).toBe(123);
+  });
+
+  it("空样式在样式设置中修改 center/zoom 时立即 jumpTo；非空样式不移动视口", async () => {
+    const { ctx, maps } = makeCtx({ initialStyle: createEmptyStyle() });
+    await ctx.map.attach(container());
+    const map = maps[0];
+    map.cameraCalls.length = 0;
+
+    ctx.style.setStyleProperty("center", [11.2543, 43.7672]);
+    expect(map.cameraCalls).toEqual([]);
+    ctx.style.setStyleProperty("zoom", 12);
+    expect(map.cameraCalls.at(-1)).toEqual(["jumpTo", { center: [11.2543, 43.7672], zoom: 12 }]);
+
+    // 非空样式（含数据源/图层）设置同样根属性时不再自动移动地图视口
+    ctx.style.updateStyle(demoStyle());
+    map.cameraCalls.length = 0;
+    ctx.style.setStyleProperty("center", [10, 20]);
+    ctx.style.setStyleProperty("zoom", 8);
+    expect(map.cameraCalls).toEqual([]);
+
+    // 检查器模式下不触发视口跳转
+    ctx.style.updateStyle(createEmptyStyle());
+    ctx.map.setInspectMode(true);
+    map.cameraCalls.length = 0;
+    ctx.style.setStyleProperty("center", [11.2543, 43.7672]);
+    ctx.style.setStyleProperty("zoom", 12);
+    expect(map.cameraCalls).toEqual([]);
   });
 
   it("refreshStyle 抛错时记录错误并派发 map/error + map/view，成功或 clearError 后清空", async () => {
