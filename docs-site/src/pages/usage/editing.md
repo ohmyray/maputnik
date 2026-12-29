@@ -28,7 +28,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 备注（comment） | 写入图层 metadata `maputnik:comment`，键名 `layer-comment` |
 | 过滤器 | 见下文「过滤器」 |
 | 绘制属性 / 布局属性 | 按 `ctx.spec` 的定义分组渲染，见下文「属性输入」 |
-| JSON 编辑器 | 直接编辑整个样式 JSON，带 `lintByType` 语义诊断 |
+| JSON 编辑器 | 直接编辑当前图层 JSON，带 `lintByType` 语义诊断 |
 
 ### 图层扩展分组
 
@@ -62,32 +62,32 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 ## 函数与表达式
 
-字段值可以是字面量、zoom 函数、数据函数、表达式（以及高程 elevation 函数）。`FieldFunction.vue` 根据当前值形态分派，并在字面量右侧通过 `FunctionButtons.vue` 提供转换按钮：
+字段值可以是字面量、zoom 函数、数据函数、表达式（以及高程 elevation 函数）。`FieldFunction.vue` 根据当前值形态分派，并在字面量右侧通过 `FunctionButtons.vue` 按字段规范提供转换按钮：
 
-- 转为表达式（`convert-to-expression`）
-- 转为数据函数（`convert-to-data-function`）
+- 转为表达式（`convert-to-expression`，表达式参数包含 `zoom` 时显示）
+- 转为数据函数（`convert-to-data-function`，字段为 `data-driven` 时显示）
 - 转为 zoom 函数（`convert-to-zoom-function`）
-- 转为高程函数（`make-elevation-function`）
+- 转为高程函数（`make-elevation-function`，表达式参数包含 `elevation` 且不含 `zoom` 时显示）
 
 ### Zoom 函数面板
 
 `ZoomFunctionPanel.vue` 支持：
 
-- 函数类型（linear / exponential / interval / categorical）
-- `base` 参数
+- 函数类型：默认 `interpolate`；对可数据驱动的字段，下拉列出 `interpolate` / `categorical` / `interval` / `exponential` / `identity`（由 `getZoomFunctionTypes` 决定），选择非 `interpolate` 类型会触发 `convert-to-data` 转为数据函数
+- `base` 参数（`function-base` 与嵌套 `spec-field:base` / `spec-field-input:base`）
 - zoom 停靠点表：增、删、改（缩放级别与输出值）
-- 转数据函数 / 转表达式 / 删除函数
+- 转为数据函数（`convert-to-data`）/ 转为表达式（`convert-to-expression`）按钮
 
-行包装块使用 `function-type` / `function-base` 键名，内部字段保留 `spec-field:base` / `spec-field-input:base` 嵌套键，与 React 版结构一致。
+行包装块使用 `function-type` / `function-base` 键名，与 React 版结构一致。
 
 ### 数据函数面板
 
 `DataFunctionPanel.vue` 支持：
 
-- 函数类型：`categorical`、`interval`、`exponential`、`identity`、`interpolate`
-- `base`、`property`（要素属性名）、`default`（默认值）
+- 函数类型：`getDataFunctionTypes` 返回 `categorical` / `interval` / `identity`；若字段支持插值则额外提供 `interpolate` 与 `exponential`，选择 `interpolate` 会触发 `convert-to-zoom` 转为 zoom 函数
+- `base`（`identity` 类型隐藏）、`property`（要素属性名，`function-property`）、`default`（默认值，`function-default`）
 - 停靠点表：属性值 → 输出值，可增删改
-- 转 zoom 函数 / 转表达式 / 删除函数
+- 转为表达式（`convert-to-expression`）按钮
 
 `property` 输入带自动补全，候选项来自当前图层的 source 字段目录（TileJSON + 运行时探测字段）。
 
@@ -153,7 +153,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 工具栏 `nav:global-state` 或 `g` 打开 `ModalGlobalState.vue`：
 
-- 编辑 `metadata["maputnik:global_state"]` 中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value）。
+- 编辑样式根级 `state` 字段中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value，存储结构为 `{ [key]: { default: value } }`；变量为空时移除 `state`）。
 - 支持新增/删除变量行（`global-state-add-variable`、`global-state-remove-variable`），行内字段带 `global-state-row:<index>` 等键名。
 - 全局状态变量可在表达式中通过 `["global-state", "key"]` 引用；同时对应样式规范中的 `$root` 扩展。
 - 空状态时展示 `SpecDoc` 说明文档。
@@ -162,9 +162,9 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 工具栏 `nav:code-editor` 打开 `ModalCodeEditor.vue`：
 
-- 使用 CodeMirror 6 编辑整个样式 JSON。
+- 使用 CodeMirror 6 编辑整个样式 JSON，内容合法时实时提交（无需额外点击应用）。
 - 实时 JSON 语法与 style-spec 语义诊断（`lintByType` / `lintStyle`）。
-- 「应用更改」会解析并调用 `ctx.style.load` / `updateStyle` 替换整个样式。
+- 提交前要求是对象且包含 `layers` 数组与 `sources` 对象，否则在弹窗内显示错误；合法对象会补齐 `version: 8`（缺少 `id` 时沿用当前样式 id）后调用 `ctx.style.updateStyle`。
 
 ## 校验错误与提示
 

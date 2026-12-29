@@ -119,7 +119,7 @@ ctx.map.flyTo({ center: [113.3, 23.127], zoom: 14 });
 
 ### i18n 与语言选择
 
-- `supportedLanguages = { zh: "简体中文" }`、响应式 `locale` ref、`getLanguage()` / `setLanguage()` 与 `t(key)`：语言列表与 React 版 `src/i18n.ts` 保持一致；`packages/vue-ui/src/locales/zh.json` 共 331 个 key，收录 React `src/locales/zh/translation.json` 的全部 224 个 key 并补齐 Vue 版源码中全部 `t()` 文案（扫描缺失为 0），缺省回退 key 本身。
+- `supportedLanguages = { zh: "简体中文" }`、响应式 `locale` ref、`getLanguage()` / `setLanguage()` 与 `t(key)`：语言列表与 React 版 `src/i18n.ts` 保持一致；`packages/vue-ui/src/locales/zh.json` 共 341 个 key，收录 React `src/locales/zh/translation.json` 的全部 224 个 key 并补齐 Vue 版源码中全部 `t()` 文案（扫描缺失为 0），缺省回退 key 本身。
 - 工具栏提供 `nav:language` 容器与 `maputnik-lang-select` 语言选择器（切换后依赖 `t()` 的界面自动更新），并补齐 `root:skip:layer-list` / `root:skip:layer-editor` / `root:skip:map-view` 键盘跳转链接。
 
 ### 组合式桥接

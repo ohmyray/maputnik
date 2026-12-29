@@ -36,6 +36,8 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `app-toolbar` | `AppToolbar.vue` 根 `<nav>` |
 | `root:skip:layer-list` / `root:skip:layer-editor` / `root:skip:map-view` | 键盘跳转链接 |
 | `skip-target-layer-list` / `skip-target-layer-editor` / `skip-target-map` | 跳转目标元素 |
+| `sidebar-panel` | 左侧整体容器（图层列表 + 编辑器） |
+| `inner-resize-handle` / `sidebar-resize-handle` | 列表与编辑器之间、侧栏与地图之间的分隔手柄 |
 | `toolbar-undo` / `toolbar-redo` | 撤销 / 重做按钮 |
 | `toolbar-validation` / `validation-status` | 校验状态徽标 |
 | `toolbar-file-input` | 工具栏隐藏文件输入 |
@@ -51,7 +53,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | --- | --- |
 | `modal:settings` | 样式设置弹窗 |
 | `modal:settings.name` / `.owner` / `.glyphs` / `.sprite` / `.font-faces` | 设置字段 |
-| `modal:settings.center` / `.center-altitude` / `.zoom` / `.bearing` / `.pitch` / `.roll` | 视图字段 |
+| `modal:settings.center-altitude` / `.zoom` / `.bearing` / `.pitch` / `.roll` | 视图字段（`center` 坐标数组使用无外层键的 `ArrayInput`，内部槽位为 `array-input:0/1`） |
 | `modal:settings.view-from-map` | 从当前地图视图同步 |
 | `modal:settings.projection` / `.terrain-exaggeration` / `.maputnik:terrain_source` | 投影与地形 |
 | `modal:settings.maputnik:renderer` / `.maputnik:renderer_version` / `.maputnik:mapbox_access_token` | 渲染器与令牌 |
@@ -63,9 +65,10 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `source-promote-id` / `source-promote-id-mapping` / `source-line-metrics` / `source-generate-id` / `source-cluster` / `source-encoding` | 源高级字段 |
 | `modal:open` | 打开弹窗 |
 | `modal:open.dropzone` / `.file` / `.file.input` / `.url.input` / `.url.button` / `.error` | 打开弹窗子元素（错误元素同时带 `maputnik-modal-error` 类） |
-| `open:gallery:<id>` / `public-source:<key>` | 公共样式与数据源目录项 |
+| `open:gallery:<id>` | 打开弹窗中公共样式目录项（点击按条目 URL 加载样式） |
+| `public-source:<key>` | 数据源弹窗中的公共数据源按钮 |
 | `modal:export` | 导出弹窗 |
-| `modal:export.save` / `.save-as` / `.html` / `.status` / `.email`（若存在）及 `modal:export.<token.key>` | 导出操作与选项 |
+| `modal:export.save` / `.save-as` / `.html` / `.status` 及 `modal:export.<token.key>` | 导出操作、状态与四项 token 输入 |
 | `modal:add-layer` | 添加图层弹窗 |
 | `modal:add-layer.error` / `modal:add-layer.error.close` | 顶部错误横幅与关闭按钮（横幅带 `maputnik-modal-error`） |
 | `add-layer.layer-id` / `.layer-id.input` / `.layer-type` / `.layer-type.select` / `.layer-source-block` | 添加图层字段 |
@@ -124,7 +127,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | 键名 | 说明 |
 | --- | --- |
 | `function-type` / `function-base` / `function-property` / `function-default` | zoom / 数据函数行包装块（内部保留 `spec-field:*`） |
-| `zoom-stop-add`、`data-stop-add` 及停靠点行字段 | 停靠点表操作（以组件源码为准） |
+| 停靠点表 | 增、删、改控件没有 `data-wd-key`，通过本地化 `aria-label` 与组件结构定位（无 `zoom-stop-add` / `data-stop-add` 键） |
 | `convert-to-expression` / `convert-to-data-function` / `convert-to-zoom-function` / `make-elevation-function` | 函数转换按钮 |
 | `undo-expression` / `delete-expression` | 表达式撤销/删除按钮 |
 | `json-editor` | JSON / 表达式 CodeMirror 编辑器容器 |
@@ -140,7 +143,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | 键名 / 类 | 说明 |
 | --- | --- |
 | `map-preview-panel` | 地图预览面板根元素 |
-| `map-panel` | 地图面板（若存在） |
+| `map-panel` | 右侧地图面板 `<main>`（`App.vue` 提供） |
 | `maplibre:map` / `maplibre:container` | 地图容器（Vue 版保持 React 键名） |
 | `map-inspect-badge` | 检查器徽标 |
 | `map-search-input` / `map-search-submit` / `map-search-results` / `map-search-result:<index>` | 搜索表单与结果 |

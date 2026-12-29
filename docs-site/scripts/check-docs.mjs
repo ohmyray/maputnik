@@ -1,0 +1,238 @@
+/**
+ * 文档站一致性检查（零依赖，可在任意 Node 18+ 环境运行）：
+ * 1. navigation.ts 的每个条目都指向存在的 Markdown 页面，且覆盖全部页面；
+ * 2. 每篇 Markdown 都有 front matter（title/description）、H1 与成对代码围栏；
+ * 3. 站内 Markdown 链接都能解析到现有页面；
+ * 4. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = path.dirname(siteRoot);
+const pagesRoot = path.join(siteRoot, "src", "pages");
+const navigationFile = path.join(siteRoot, "src", "navigation.ts");
+const searchIndexScript = path.join(siteRoot, "scripts", "generate-search-index.mjs");
+
+const errors = [];
+let internalLinkCount = 0;
+
+function relativePosix(from, to) {
+  return path.relative(from, to).split(path.sep).join("/");
+}
+
+function walk(dir, predicate, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, predicate, acc);
+    else if (predicate(full)) acc.push(full);
+  }
+  return acc;
+}
+
+const pageFiles = walk(pagesRoot, (file) => file.endsWith(".md")).sort();
+const pageByRelative = new Map(
+  pageFiles.map((file) => [relativePosix(pagesRoot, file), file]),
+);
+const pageSet = new Set(pageByRelative.keys());
+
+/** 把站内路由（如 /api/core/）映射到相对 pages 目录的 Markdown 文件。 */
+function routeToPageRelative(route) {
+  const clean = decodeURIComponent(route.split(/[?#]/, 1)[0]);
+  if (clean === "" || clean === "/") return null; // 首页由 src/pages/index.js 提供
+  if (!clean.startsWith("/")) return undefined;
+  const withoutSlash = clean.replace(/^\/+|\/+$/g, "");
+  const withExt = withoutSlash.endsWith(".md") ? withoutSlash : `${withoutSlash}.md`;
+  return withExt;
+}
+
+function parseFrontMatter(text) {
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (!match) return null;
+  const data = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const field = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (field) {
+      let value = field[2].trim();
+      if (/^".*"$/.test(value) || /^'.*'$/.test(value)) value = value.slice(1, -1);
+      data[field[1]] = value;
+    }
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// 1. 导航条目解析与校验
+// ---------------------------------------------------------------------------
+const navigationSource = fs.readFileSync(navigationFile, "utf8");
+const navItems = [];
+const navItemRe = /title:\s*"([^"]+)",\s*href:\s*"([^"]+)",\s*sourcePath:\s*"([^"]+)"/g;
+for (const match of navigationSource.matchAll(navItemRe)) {
+  navItems.push({ title: match[1], href: match[2], sourcePath: match[3] });
+}
+
+const navByHref = new Map();
+const navBySourcePath = new Map();
+for (const item of navItems) {
+  if (navByHref.has(item.href)) errors.push(`navigation.ts 重复 href: ${item.href}`);
+  if (navBySourcePath.has(item.sourcePath)) errors.push(`navigation.ts 重复 sourcePath: ${item.sourcePath}`);
+  navByHref.set(item.href, item);
+  navBySourcePath.set(item.sourcePath, item);
+
+  const expectedRelative = routeToPageRelative(item.href);
+  if (!expectedRelative) {
+    errors.push(`导航条目 ${item.title} 的 href 不是文档路由: ${item.href}`);
+    continue;
+  }
+  if (!pageSet.has(expectedRelative)) {
+    errors.push(`导航条目 ${item.title} 指向不存在的页面: ${item.href} → src/pages/${expectedRelative}`);
+  }
+  const actualSourcePath = relativePosix(repoRoot, path.join(pagesRoot, expectedRelative));
+  if (item.sourcePath !== actualSourcePath) {
+    errors.push(
+      `导航条目 ${item.title} sourcePath 不一致: 写了 ${item.sourcePath}，应为 ${actualSourcePath}`,
+    );
+  }
+}
+
+for (const relative of pageSet) {
+  if (!navBySourcePath.has(`docs-site/src/pages/${relative}`)) {
+    errors.push(`Markdown 页面未登记到 navigation.ts: src/pages/${relative}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Markdown 页面检查（front matter / H1 / 代码围栏 / 站内链接）
+// ---------------------------------------------------------------------------
+for (const relative of pageSet) {
+  const file = pageByRelative.get(relative);
+  const text = fs.readFileSync(file, "utf8");
+  const frontMatter = parseFrontMatter(text);
+  if (!frontMatter) {
+    errors.push(`${relative}: 缺少 front matter`);
+  } else {
+    for (const key of ["title", "description"]) {
+      if (!frontMatter[key]) errors.push(`${relative}: front matter 缺少 ${key}`);
+    }
+    const nav = navBySourcePath.get(`docs-site/src/pages/${relative}`);
+    if (nav && frontMatter.title && frontMatter.title !== nav.title) {
+      errors.push(`${relative}: front matter title "${frontMatter.title}" 与导航标题 "${nav.title}" 不一致`);
+    }
+  }
+
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let inFence = false;
+  let fenceLine = 0;
+  let fenceChar = "";
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trimStart();
+    const fence = trimmed.match(/^(`{3,}|~{3,})/);
+    if (fence) {
+      if (!inFence) {
+        inFence = true;
+        fenceLine = i + 1;
+        fenceChar = fence[1][0];
+      } else if (fence[1][0] === fenceChar) {
+        inFence = false;
+      }
+    }
+  }
+  if (inFence) errors.push(`${relative}: 第 ${fenceLine} 行的代码围栏未闭合`);
+
+  let inBodyFence = false;
+  lines.forEach((line, index) => {
+    const trimmed = line.trimStart();
+    if (/^(`{3,}|~{3,})/.test(trimmed)) {
+      inBodyFence = !inBodyFence;
+      return;
+    }
+    if (inBodyFence) return;
+    if (index === 0 && trimmed === "---") return;
+
+    // 去掉行内代码，避免把代码示例中的括号误判为链接
+    const withoutCode = line.replace(/`+[^`]*`+/g, "");
+    const linkRe = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+    for (const match of withoutCode.matchAll(linkRe)) {
+      const target = match[1].replace(/^<|>$/g, "");
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(target)) continue;
+      const [pathPart] = target.split(/[?#]/, 1);
+      if (!pathPart) continue;
+      internalLinkCount += 1;
+      if (pathPart.startsWith("/")) {
+        const pageRelative = routeToPageRelative(pathPart);
+        if (pageRelative && !pageSet.has(pageRelative)) {
+          errors.push(`${relative}: 站内链接指向不存在的页面: ${target}`);
+        }
+        continue;
+      }
+      const resolved = path.resolve(path.dirname(file), pathPart);
+      if (!fs.existsSync(resolved)) {
+        errors.push(`${relative}: 相对链接指向不存在的文件: ${target}`);
+      }
+    }
+  });
+
+  // H1 与 front matter title 对齐
+  if (frontMatter?.title) {
+    const h1Match = text.match(/^#\s+(.+?)\s*$/m);
+    if (!h1Match) {
+      errors.push(`${relative}: 缺少 H1 标题`);
+    } else {
+      const h1 = h1Match[1].replace(/`/g, "");
+      if (h1 !== frontMatter.title) {
+        errors.push(`${relative}: H1 "${h1}" 与 front matter title "${frontMatter.title}" 不一致`);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. 搜索索引元数据与导航/页面同步
+// ---------------------------------------------------------------------------
+const searchSource = fs.readFileSync(searchIndexScript, "utf8");
+const searchPages = [];
+const searchPageRe = /^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\],\s*$/gm;
+for (const match of searchSource.matchAll(searchPageRe)) {
+  searchPages.push({ group: match[1], title: match[2], file: match[3], description: match[4] });
+}
+
+const searchByFile = new Map();
+for (const entry of searchPages) {
+  if (searchByFile.has(entry.file)) {
+    errors.push(`generate-search-index.mjs 重复页面: ${entry.file}`);
+  }
+  searchByFile.set(entry.file, entry);
+  if (!pageSet.has(entry.file)) {
+    errors.push(`generate-search-index.mjs 指向不存在的页面: ${entry.file}`);
+    continue;
+  }
+  if (!entry.description) {
+    errors.push(`generate-search-index.mjs 页面缺少 description: ${entry.file}`);
+  }
+  const nav = navBySourcePath.get(`docs-site/src/pages/${entry.file}`);
+  if (!nav) {
+    errors.push(`generate-search-index.mjs 页面不在 navigation.ts 中: ${entry.file}`);
+  } else if (nav.title !== entry.title) {
+    errors.push(`generate-search-index.mjs 标题与导航不一致: ${entry.file} ("${entry.title}" vs "${nav.title}")`);
+  }
+}
+for (const relative of pageSet) {
+  if (!searchByFile.has(relative)) {
+    errors.push(`generate-search-index.mjs 缺少页面元数据: ${relative}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 输出结果
+// ---------------------------------------------------------------------------
+if (errors.length > 0) {
+  console.error(`文档检查失败（${errors.length} 个问题）：`);
+  for (const error of errors) console.error(`- ${error}`);
+  process.exit(1);
+}
+
+console.log(
+  `文档检查通过：${pageSet.size} 篇 Markdown、${navItems.length} 条导航、`
+  + `${searchPages.length} 条搜索元数据、${internalLinkCount} 个站内链接。`,
+);

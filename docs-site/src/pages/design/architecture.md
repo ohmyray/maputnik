@@ -85,7 +85,7 @@ this.applyStyle(nextStyle, { addRevision, save, selectedLayerIndex });
 `apps/vue/src/main.ts` 的启动顺序：
 
 1. 注入浏览器 `Buffer`（style-spec 的部分浏览器内校验依赖 Node 风格 Buffer）。
-2. 创建 `LocalStorageStyleStore`；如地址栏有 `?style=` 且用户确认，则加载远端样式，否则尝试恢复本地最新样式，失败回退演示样式。
+2. 创建 `LocalStorageStyleStore`；地址栏 `?style=` 会被读取并立即从查询参数移除：用户确认时加载远端样式（加载失败返回安全空样式），取消或无 URL 时尝试恢复本地最新样式，本地无有效图层则保留演示样式。
 3. 创建 Cordis `Context`，依次注册：
    - `SpecService`
    - `StyleService`（传入 `initialStyle` 与 `store`）

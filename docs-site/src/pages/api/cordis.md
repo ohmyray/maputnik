@@ -84,7 +84,7 @@ getLayerErrors(index?: number): MappedLayerErrors;
 getFieldSpec(layerType: string, fieldName: string): FieldSpec;
 ```
 
-默认 `index` 为 `selectedLayerIndex`。`getFilterProperties` 返回当前图层可用属性名（来自 source 目录与规范），用于过滤器与数据函数属性的自动补全；`getFieldSpec` 委托给 `@maputnik/core` 的规范查询。
+默认 `index` 为 `selectedLayerIndex`。`getFilterProperties` 返回当前图层 source 目录中可用的属性名（来自 `sourceCatalog` 的 `fields`，按 `source-layer` 优先，否则合并整个 source），用于过滤器与数据函数属性的自动补全；`getFieldSpec` 委托给 `@maputnik/core` 的规范查询。
 
 ### 加载、提交与历史
 
@@ -92,20 +92,20 @@ getFieldSpec(layerType: string, fieldName: string): FieldSpec;
 load(
   style: StyleSpecificationWithId,
   options?: { resetHistory?: boolean; save?: boolean }
-): void; // 默认 resetHistory: true, save: true
+): StyleSpecificationWithId; // 默认 resetHistory: true, save: true
 
 updateStyle(
   newStyle: StyleSpecificationWithId,
   options?: { addRevision?: boolean; save?: boolean; selectedLayerIndex?: number }
-): void; // 默认 addRevision: true, save: true
+): StyleSpecificationWithId; // 默认 addRevision: true, save: true
 
 undo(): boolean;
 redo(): boolean;
 ```
 
-- `load` 替换整份样式、重置历史并默认选中第 0 层。
-- `updateStyle` 是统一提交入口：校验 → 计算 `dirtyStyle` → 写入历史 → 持久化 → 更新选中索引 → 派发事件。
-- `undo` / `redo` 返回是否成功切换，并写入 `infos`、派发 `style/infos`。
+- `load` 先经 `ensureStyleValidity` + `setDefaultValues` 规整样式（补 id、展开 ref、默认渲染器并克隆输入），默认把历史重置为单个版本，然后交给 `applyStyle`（不额外写入历史、按 `options.save` 持久化，索引落在首层或 `-1`），返回规整后的样式。
+- `updateStyle` 是统一提交入口：先调用 `applyFetchAccessTokens` 并把选中索引钳制到合法范围，再写入样式、校验生成 `errors` / `dirtyStyle`，按选项写入撤销历史与存储，最后派发 `style/changed` / `style/history`；若选中索引与提交前不同，再派发 `style/selection`。返回实际保存的样式对象。
+- `undo` / `redo` 返回是否成功切换；成功时应用目标快照、写入 `infos` 并派发 `style/infos`（同时正常触发 `style/changed` 与 `style/history`）。
 
 ### 选中
 
@@ -114,7 +114,7 @@ selectLayer(index: number | null): void;
 selectLayerById(id: string): boolean;
 ```
 
-`selectLayer` 仅在索引确实变化时更新 `selectedLayerIndex`、递增 `selectionRevision` 并派发 `style/selection`。`selectLayerById` 查找不到返回 `false`。
+`selectLayer` 接受 `null`（等价 `-1`）或合法索引，越界索引会被忽略；仅在索引确实变化时更新 `selectedLayerIndex`、递增 `selectionRevision` 并派发 `style/selection`。`selectLayerById` 查找不到返回 `false`。
 
 ### 图层命令
 
@@ -131,7 +131,7 @@ changeLayerProperty(index: number, group: string | null, property: string, value
 changeLayerFilter(index: number, filter: any): void;
 ```
 
-默认 `index` 为 `selectedLayerIndex`。`addLayer` 返回新图层索引，`duplicateLayer` 返回复制后的图层索引。
+默认 `index` 为 `selectedLayerIndex`。`addLayer` 追加新图层并选中它，返回新图层索引；`removeLayer` / `moveLayer` 会修正选中索引；`duplicateLayer` 把副本 id 追加 `-copy` 并插入到原图层之前，选中副本并返回其索引（索引非法时返回 `-1`）。
 
 ### 样式属性 / 元数据 / 全局状态
 
@@ -147,21 +147,21 @@ getGlobalStateVariables(): GlobalStateVariable[];
 setGlobalStateVariables(variables: GlobalStateVariable[]): void;
 ```
 
-`setStyleProperty` 用于根属性（如 `name`、`glyphs`、`sprite`、`center`、`zoom`）；metadata 相关键使用 `setStyleMetadataProperty`（如 `maputnik:renderer`、`maputnik:renderer_version`、`maputnik:mapbox_access_token`）。
+`setStyleProperty` 用于根属性（如 `name`、`glyphs`、`sprite`、`center`、`zoom`），传 `undefined` 会删除该属性；metadata 相关键使用 `setStyleMetadataProperty`（如 `maputnik:renderer`、`maputnik:renderer_version`、`maputnik:mapbox_access_token`），删空后移除根级 `metadata`。全局状态变量保存在样式根级 `state` 字段（`{ [key]: { default: value } }`）。
 
 ### 数据源与目录
 
 ```ts
-addSource(sourceId: string, source: SourceSpecification): void; // 已存在时 throw
-changeSource(sourceId: string, source: SourceSpecification): void; // 不存在时 throw
-deleteSource(sourceId: string): void; // 不存在时 throw
+addSource(sourceId: string, source: SourceSpecification): void; // 同 id 时覆盖
+changeSource(sourceId: string, source: SourceSpecification): void; // 同 id 时覆盖
+deleteSource(sourceId: string): void; // 移除 source（不存在时无操作）
 setSourceCatalog(catalog: Record<string, SourceWithLayers>): void;
 setMapSourceCatalog(
   catalog: Record<string, { layers?: string[]; fields?: Record<string, string[]> }>
 ): void;
 ```
 
-`setSourceCatalog` 写入 TileJSON/PMTiles 抓取结果并派发 `style/sources`；`setMapSourceCatalog` 写入地图运行时探测结果并派发 `style/sources`。两者在 `sourceCatalog` getter 中合并。
+`addSource` / `changeSource` / `deleteSource` 只做样式变换与提交，不抛异常；source ID 唯一性由 `ModalSources` 在调用前校验。`setSourceCatalog` 写入 TileJSON/PMTiles 抓取结果并派发 `style/sources`；`setMapSourceCatalog` 写入地图运行时探测结果，内容未变化时不重复派发 `style/sources`。两者在 `sourceCatalog` getter 中合并：`layers` 取并集，`fields` 按图层合并去重，`catalogLoaded` 取抓取结果。
 
 ### 事件
 
@@ -235,11 +235,12 @@ setSpriteCatalog(catalog: SpriteInfo[]): void;
 ### sourceCatalogPlugin
 
 ```ts
-export const sourceCatalogPlugin: Plugin.Object; // inject = ["style"]
+export function sourceCatalogPlugin(ctx: Context): void;
+sourceCatalogPlugin.inject = ["style"];
 ctx.plugin(sourceCatalogPlugin);
 ```
 
-行为：监听 `style/changed`，按 `[id, type, url]` 生成的 key 判断 sources 是否变化；变化时调用 `fetchSourceCatalog(ctx.style.style)`，用请求序号丢弃过期响应，然后 `ctx.style.setSourceCatalog(catalog)`。
+行为：注册时立即抓取一次，并监听 `style/changed`；按 `[id, type, url]` 生成的 key 判断 sources 是否变化，变化时调用 `fetchSourceCatalog(ctx.style.style)`，用请求序号丢弃过期响应，然后 `ctx.style.setSourceCatalog(catalog)`。只改变内联 GeoJSON 的 `data` 等不在这三个字段内的变更不会触发重新抓取。
 
 ### assetCatalogPlugin
 
@@ -252,7 +253,12 @@ export interface AssetCatalogConfig {
 ctx.plugin(assetCatalogPlugin, { fetchImpl, baseUri });
 ```
 
-行为：监听 `style/changed`，分别在 `glyphs` / `sprite` 变化时抓取字体列表与精灵 metadata 并写入 `ctx.spec`；glyphs 为空时清空字体列表；sprite 变化时先清空目录再加载，避免旧图标残留。
+行为：注册时立即刷新一次，并监听 `style/changed`。glyphs 按解析访问令牌后的 URL 去重，变化时抓取字体列表（空值清空字体列表）；sprite 按 `JSON.stringify(sprite)` 去重，变化时先清空目录再加载元数据，避免旧图标残留。两个请求各自用自增序号丢弃过期响应。
+
+```ts
+export function assetCatalogPlugin(ctx: Context, config?: AssetCatalogConfig): void;
+assetCatalogPlugin.inject = ["style", "spec"];
+```
 
 ## 完整装配示例
 

@@ -28,7 +28,8 @@
     "docs:dev": "npm run dev --prefix docs-site",
     "docs:build": "npm run build --prefix docs-site",
     "docs:serve": "npm run serve --prefix docs-site",
-    "docs:typecheck": "npm run typecheck --prefix docs-site"
+    "docs:typecheck": "npm run typecheck --prefix docs-site",
+    "docs:check": "npm run check --prefix docs-site"
   },
   "repository": {
     "type": "git",

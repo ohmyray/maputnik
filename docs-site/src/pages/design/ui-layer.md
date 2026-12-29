@@ -238,7 +238,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 331 个 key）。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 341 个 key）。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。
 

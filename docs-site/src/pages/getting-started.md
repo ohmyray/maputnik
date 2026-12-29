@@ -102,6 +102,7 @@ npm run serve   # 预览 dist 产物，端口 8895
 npm run docs:dev
 npm run docs:build
 npm run docs:serve
+npm run docs:check
 ```
 
 ## 下一步

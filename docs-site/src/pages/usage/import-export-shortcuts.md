@@ -11,14 +11,14 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 
 1. **本地文件**：点击文件选择区或把 `.json` 文件拖到拖放区（`modal:open.dropzone`、`modal:open.file`、`modal:open.file.input`）。
 2. **URL**：在输入框粘贴样式 JSON 地址（`modal:open.url.input`），输入时实时校验协议与 CORS；校验通过后可直接按 `Enter` 加载，无需先失焦。输入框为空时「加载 URL」按钮（`modal:open.url.button`）处于禁用状态；按 `Enter` 仍会提示错误。加载期间显示进度状态，错误显示在 `modal:open.error`。
-3. **公共图库**：从样式目录（`open:gallery:<item.id>`）选择内置或公共样式源；条目使用 `public-source:<key>` 键名。
+3. **公共图库**：从样式目录（`open:gallery:<item.id>`）选择一个公共样式，点击后按其 URL 加载并替换当前样式；数据源弹窗中的公共数据源按钮另有 `public-source:<key>` 键名。
 4. **最近样式**：应用启动时会从 `LocalStorageStyleStore` 恢复最近样式；存储不可用时回退到演示样式。
 
 另外，应用启动时支持地址栏 `?style=<URL>`：
 
-- `main.ts` 调用 `getStyleUrlFromAddressbarAndRemoveItIfNeeded()` 读取 URL 并移除参数；
-- 弹出确认框后通过 `loadStyleUrl` 加载；
-- 取消确认则忽略该参数，继续恢复本地最新样式。
+- `main.ts` 调用 `getStyleUrlFromAddressbarAndRemoveItIfNeeded()` 读取 URL 并**立即移除查询参数**；
+- 弹出确认框后通过 `loadStyleUrl` 加载（请求/解析失败会返回安全空样式）；
+- 取消确认则忽略该 URL，继续恢复本地最新样式。
 
 打开成功后调用 `ctx.style.load(style)`：替换当前样式、重置撤销历史、默认选中第 0 层，并保存到本地存储。
 
@@ -43,7 +43,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 
 - 语法高亮 JSON、实时语法校验与 style-spec 语义诊断（`lintByType` / `lintStyle`）。
 - 可展开/收起诊断面板查看每条诊断的路径与说明。
-- 点击应用后把文本解析为样式对象并提交到 `ctx.style`；解析失败会在弹窗内显示错误。
+- 内容是对象且包含 `layers` 数组与 `sources` 对象时实时调用 `ctx.style.updateStyle` 提交（自动补齐 `version: 8`，缺少 `id` 时沿用当前样式 id）；结构不合法时在弹窗内显示错误。
 - 弹窗错误元素带 `maputnik-modal-error` 类。
 
 ## 数据源、设置与全局状态
@@ -52,7 +52,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 | --- | --- | --- | --- |
 | 数据源 | `d` | `nav:sources` / `modal:sources` | 管理样式 sources，见 [图层、属性与数据源](/usage/editing/) |
 | 样式设置 | `s` | `nav:settings` / `modal:settings` | 样式元信息、视图、光照、投影、渲染器与引擎版本、Mapbox 令牌 |
-| 全局状态 | `g` | `nav:global-state` / `modal:global-state` | 管理 `maputnik:global_state` 变量 |
+| 全局状态 | `g` | `nav:global-state` / `modal:global-state` | 管理样式根级 `state` 全局状态变量 |
 | 调试 | `!` | `modal:debug` | 瓦片边界、碰撞框、overdraw、maxZoom / OpenLayers debugToolbox |
 | 快捷键帮助 | `?` | `nav:help` / `modal:shortcuts` | 快捷键列表 |
 
@@ -97,7 +97,7 @@ Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
 | `m` | 聚焦地图画布（`.maplibregl-canvas` 或 `.mapboxgl-canvas`） |
 | `!` | 打开/关闭调试弹窗 |
 
-单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略（`?` 打开帮助弹窗期间除外）。`Cmd/Ctrl + Z` 系列则仅在编辑控件聚焦时交给浏览器/控件自身处理。
+单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略；快捷键帮助弹窗（`modal:shortcuts`）打开期间不做该编辑态抑制。`Cmd/Ctrl + Z` 系列在编辑控件聚焦时交给浏览器/控件自身处理，单键快捷键与 `Escape` 在 `keyup` 触发。
 
 ### 图层编辑器菜单
 

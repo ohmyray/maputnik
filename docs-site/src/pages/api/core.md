@@ -32,7 +32,7 @@ import {
 | 规范辅助 | `spec-helper.ts` | `VariableAnchorOffsetCollection`、`isVariableAnchorOffsetCollection`、`findDefaultFromSpec` |
 | 属性函数 | `field-function.ts` | `isLiteralExpression`、`isGetExpression`、`isZoomField`、`isIdentityProperty`、`isDataStopProperty`、`isDataField`、`getDataType`、`getFieldFunctionType`、`getDataFunctionTypes`、`getZoomFunctionTypes`、`canUndoExpression`、`undoExpression`、`deleteExpression`、`makeExpression`、`makeElevationFunction`、`addStop`、`deleteStop`、`makeZoomFunction`、`makeDataFunction`、`normalizeDataFunction`、`changeDataFunctionType`、`changeFunctionBase`、`changeDataProperty`、`sortDataStops`、`sortZoomStops`、`setDataStop`、`setZoomStop` |
 | 过滤器 | `filter.ts` | `StyleFilter`、`combiningFilterOps`、`setFilterOps`、`otherFilterOps`、`defaultFilter`、`combiningFilter`、`migrateFilter`、`checkIfSimpleFilter`、`hasCombiningFilter`、`hasNestedCombiningFilter`、`setFilterPart`、`deleteFilterItem`、`addFilterItem`、`parseFilterValue`、`buildSingleFilter` |
-| 校验 | `validate.ts` | `mapValidationErrors`、`validateStyle`、`unsetPath`、`buildDirtyStyle`、`collectLayerErrors` |
+| 校验 | `validate.ts` | `ValidationErrorLike`、`mapValidationErrors`、`validateStyle`、`unsetPath`、`buildDirtyStyle`、`collectLayerErrors` |
 | 表达式 lint | `expression-lint.ts` | `jsonPathToPosition`、`getDiagnosticsFromExpressionErrors`、`lintLayer`、`lintStyle`、`lintExpression`、`lintByType`、`formatJsonForEditor` |
 | 历史 | `revisions.ts` | `RevisionStore` |
 | 源目录 | `sources.ts` | `VectorLayerCatalog`、`fetchVectorLayerCatalog`、`fetchVectorLayerIds`、`fetchSourceCatalog`、`getLayerPropertyNames` |
@@ -108,144 +108,213 @@ engineFromMetadata(metadata: unknown, fallbackVersion?: string): MapEngineOption
 ## 样式校验与 dirtyStyle
 
 ```ts
-validateStyle(style: StyleSpecificationWithId): MappedError[];
-buildDirtyStyle(style: StyleSpecificationWithId, errors?: MappedError[]): StyleSpecificationWithId | undefined;
-mapValidationErrors(errors: ValidationErrorLike[], style: StyleSpecificationWithId): MappedError[];
+type ValidationErrorLike = { message: string };
+
+validateStyle(style: StyleSpecification): {
+  errors: MappedError[];
+  validationErrors: ValidationErrorLike[];
+};
+mapValidationErrors(
+  style: Pick<StyleSpecification, "layers"> | undefined,
+  errors: ValidationErrorLike[],
+): MappedError[];
+buildDirtyStyle(
+  style: StyleSpecificationWithId,
+  validationErrors: ValidationErrorLike[],
+): StyleSpecificationWithId | undefined;
 collectLayerErrors(errors: MappedError[], layerIndex: number): MappedLayerErrors;
 ```
 
-`buildDirtyStyle` 会剔除导致校验错误的非法属性，输出可直接交给地图渲染的样式；无错误时返回 `undefined`。`StyleService` 用这些函数生成 `dirtyStyle`。
+`validateStyle` 返回两层结果：`validationErrors` 是 style-spec 的原始错误消息，`errors` 是按图层/属性映射后的界面错误（另补充空字符串重复图层 id）。`buildDirtyStyle` 接收原始 `validationErrors`，按错误路径剔除导致校验失败的属性并返回可交给地图渲染的样式；`validationErrors` 为空时返回 `undefined`。`StyleService` 用这些函数生成 `dirtyStyle`。
 
 ## 历史记录
 
 ```ts
 class RevisionStore {
   revisions: StyleSpecificationWithId[];
-  // 常用成员：addRevision(style)、canUndo、canRedo、undo()、redo()
+  currentIdx: number;
+  constructor(initialRevisions?: StyleSpecificationWithId[]);
+  get latest(): StyleSpecificationWithId;
+  get current(): StyleSpecificationWithId;
+  get canUndo(): boolean;
+  get canRedo(): boolean;
+  addRevision(revision: StyleSpecificationWithId): void;
+  undo(): StyleSpecificationWithId;
+  redo(): StyleSpecificationWithId;
+  reset(revision: StyleSpecificationWithId): void;
 }
 ```
 
-`RevisionStore` 保存整份样式快照；`undoMessages(previous, current)` 与 `redoMessages(previous, current)` 用 style-spec 的 diff 生成可读提示，供 `StyleService.infos` 与底部消息面板展示。
+`RevisionStore` 保存整份样式快照；`addRevision` 会丢弃当前位置之后的 redo 分支，`reset` 用单个版本重置历史。`undoMessages(beforeStyle, afterStyle)` 与 `redoMessages(beforeStyle, afterStyle)` 用 style-spec 的 diff 生成可读提示，供 `StyleService.infos` 与底部消息面板展示。
 
 ## 属性函数转换
 
 ```ts
-getFieldFunctionType(value: any): FieldValueKind; // 推断字面量 / zoom 函数 / 数据函数 / 表达式
-getDataType(fieldSpec: FieldSpec): string;         // number / color / string / boolean / array 等
-getZoomFunctionTypes(fieldSpec): string[];
-getDataFunctionTypes(fieldSpec): string[];
+getDataType(value: any, fieldSpec?: FieldSpec): FieldValueKind; // 推断字面量 / zoom 函数 / 数据函数 / 表达式
+getFieldFunctionType(fieldSpec: FieldSpec): string;               // 新建数据函数时的默认类型
+getZoomFunctionTypes(fieldSpec: FieldSpec): string[];
+getDataFunctionTypes(fieldSpec: FieldSpec): string[];
 
-makeZoomFunction(baseValue, fieldSpec, minZoom?, maxZoom?): ZoomFunctionValue;
-makeDataFunction(baseValue, fieldSpec): DataFunctionValue;
-makeExpression(baseValue, fieldSpec): any[];
-makeElevationFunction(baseValue): any[];
-undoExpression(value): any;
-deleteExpression(value): any;
-canUndoExpression(value): boolean;
+makeZoomFunction(value: any, fieldSpec: FieldSpec): ZoomFunctionValue;
+makeDataFunction(value: any, fieldSpec: FieldSpec): DataFunctionValue;
+makeExpression(value: any, fieldSpec: FieldSpec): any[];
+makeElevationFunction(): any[];
+undoExpression(value: any): any;          // 无法还原时返回 undefined
+deleteExpression(fieldSpec: FieldSpec): any; // 返回 fieldSpec.default
+canUndoExpression(value: any, fieldSpec: FieldSpec): boolean;
 
-addStop(stops, stop);
-deleteStop(stops, index);
-setZoomStop(stops, index, zoom, value);
-setDataStop(stops, index, zoom, value);
-changeDataFunctionType(value, type, fieldSpec);
-changeDataProperty(value, property);
-changeFunctionBase(value, base);
+addStop(value: any): any;
+deleteStop(value: any, stopIdx: number): any;
+setZoomStop(value: ZoomFunctionValue, changeIdx: number, zoom: number | undefined, output: any): ZoomFunctionValue;
+setDataStop(
+  value: DataFunctionValue,
+  fieldSpec: FieldSpec,
+  changeIdx: number,
+  stopData: { zoom?: number; value: any },
+  output: any,
+): DataFunctionValue;
+changeDataFunctionType(value: DataFunctionValue, type: string, fieldSpec: FieldSpec): DataFunctionValue;
+changeDataProperty(value: DataFunctionValue, propName: "property" | "default", propVal: any): DataFunctionValue;
+changeFunctionBase<T extends { base?: number }>(value: T, base: number | undefined): T;
 ```
 
-`FieldFunction.vue`、`ZoomFunctionPanel.vue`、`DataFunctionPanel.vue` 与 `ExpressionProperty.vue` 的按钮和面板交互全部调用这些函数。
+`addStop` / `deleteStop` 接收整个函数值并返回新值（删除到只剩一个停靠点时退化为该停靠点的输出值）；`setZoomStop` / `setDataStop` 修改单个停靠点后自动排序；`changeDataProperty` 在值为空时删除对应字段。`FieldFunction.vue`、`ZoomFunctionPanel.vue`、`DataFunctionPanel.vue` 与 `ExpressionProperty.vue` 的按钮和面板交互全部调用这些函数。
 
 ## 过滤器
 
 ```ts
-type StyleFilter = any[] | undefined;
+type StyleFilter = LegacyFilterSpecification | ExpressionSpecification;
 
-const combiningFilterOps: string[]; // all / any / none
-const setFilterOps: string[];       // in / !in 等集合操作
-const otherFilterOps: string[];
-const defaultFilter: any[];
+const combiningFilterOps: string[]; // ["all", "any", "none"]
+const setFilterOps: string[];       // ["in", "!in"]
+const otherFilterOps: string[];     // 其余规范运算符
+const defaultFilter: any[];         // ["all"]
 
-combiningFilter(filter, operator, index): any;
-migrateFilter(filter): any;
-checkIfSimpleFilter(filter): boolean;
-hasCombiningFilter(filter): boolean;
-hasNestedCombiningFilter(filter): boolean;
-setFilterPart(filter, index, part): any;
-deleteFilterItem(filter, index): any;
-addFilterItem(filter, operator): any;
-parseFilterValue(value: string): any;
-buildSingleFilter(filter): any;
+combiningFilter(filter?: any): any[];
+migrateFilter(filter: StyleFilter): StyleFilter;
+checkIfSimpleFilter(filter: StyleFilter): boolean;
+hasCombiningFilter(filter: any): boolean;
+hasNestedCombiningFilter(filter: any): boolean;
+setFilterPart(filter: any, partIndex: number, newPart: any): any[];
+deleteFilterItem(filter: any, idx: number): any[];
+addFilterItem(filter: any): any[];
+parseFilterValue(v: string | boolean | number): string | boolean | number;
+buildSingleFilter(
+  filterOp: string,
+  propertyName: string,
+  filterArgs: Array<string | boolean | number>,
+): any[];
 ```
+
+`buildSingleFilter` 对 `has` / `!has` 生成无参数形式，其余运算符在参数为空时补一个空字符串；`parseFilterValue` 把数字/布尔字符串还原为对应类型。
 
 ## 源目录与源编辑
 
 ```ts
-fetchSourceCatalog(style): Promise<Record<string, SourceWithLayers>>;
-fetchVectorLayerCatalog(source): Promise<VectorLayerCatalog>;
-fetchVectorLayerIds(source): Promise<string[]>;
-getLayerPropertyNames(source): string[];
+fetchSourceCatalog(style: StyleSpecificationWithId, fetchImpl?: typeof fetch): Promise<Record<string, SourceWithLayers>>;
+fetchVectorLayerCatalog(url: string, fetchImpl?: typeof fetch): Promise<VectorLayerCatalog>;
+fetchVectorLayerIds(url: string, fetchImpl?: typeof fetch): Promise<string[]>;
+getLayerPropertyNames(
+  catalog: Record<string, SourceWithLayers> | undefined,
+  sourceId: string | undefined,
+  sourceLayer?: string,
+): string[];
 
 type SourceEditorMode =
-  | "tilejson"
-  | "tile"
-  | "pmtiles"
-  | "geojson"
+  | "tilejson_vector"
+  | "tile_vector"
+  | "tilejson_raster"
+  | "tile_raster"
+  | "tilejson_raster-dem"
+  | "tilexyz_raster-dem"
+  | "pmtiles_vector"
+  | "geojson_url"
   | "geojson_json"
   | "image"
-  | "video"
-  | string;
+  | "video";
 
 isPmtilesSourceUrl(url: unknown): boolean;
-sourceEditorMode(source): SourceEditorMode;
-createDefaultSource(mode, existing?): SourceSpecification;
-addSource(style, sourceId, source): StyleSpecificationWithId;
-changeSource(style, sourceId, source): StyleSpecificationWithId;
-deleteSource(style, sourceId): StyleSpecificationWithId;
-detachSourceFromLayers(style, sourceId): StyleSpecificationWithId;
+sourceEditorMode(source: SourceSpecification): SourceEditorMode | null;
+createDefaultSource(
+  mode: SourceEditorMode,
+  protocol?: string,
+  previous?: Record<string, any>,
+): SourceSpecification;
+addSource(style: StyleSpecificationWithId, sourceId: string, source: SourceSpecification): StyleSpecificationWithId;
+changeSource(style: StyleSpecificationWithId, sourceId: string, source: SourceSpecification): StyleSpecificationWithId;
+deleteSource(style: StyleSpecificationWithId, sourceId: string): StyleSpecificationWithId;
+detachSourceFromLayers(
+  layers: StyleSpecificationWithId["layers"],
+  sourceId: string,
+): StyleSpecificationWithId["layers"];
 ```
 
-`fetchSourceCatalog` 支持 TileJSON URL、PMTiles URL（`pmtiles://` 与 `.pmtiles`）以及内联 GeoJSON，返回每个源可用的 `layers` 与 `fields`。`createDefaultSource` 在切换新建源类型时只复用同类模式的字段，避免把 `url` 与 `tiles` 混在一起。
+`fetchSourceCatalog` 支持 TileJSON URL、PMTiles URL（`pmtiles://` 与 `.pmtiles`）以及内联 GeoJSON，返回每个源可用的 `layers` 与 `fields`；矢量 TileJSON 读取 `vector_layers`，PMTiles 读取归档的 TileJSON，失败与非矢量源返回空目录并标记 `catalogLoaded`。`createDefaultSource` 在切换新建源类型时只复用同类模式的字段（`url`、`tiles`、缩放、`scheme`、`tileSize`、`cluster`），避免把 `url` 与 `tiles` 混在一起。`detachSourceFromLayers` 只清理图层上的 `source` / `source-layer`，不删除图层。
 
 ## 存储
 
 ```ts
-export const LOCAL_STYLE_STORAGE_KEY = "maputnik:vue:latest_style"; // 以源码常量为准
+export const LOCAL_STYLE_STORAGE_KEY = "maputnik:vue:latest_style";
 
 class LocalStorageStyleStore implements IStyleStore {
-  constructor(key?: string);
+  constructor(storage?: Storage | null, key?: string);
 }
 
-class MemoryStyleStore implements IStyleStore;
+class MemoryStyleStore implements IStyleStore {
+  constructor(initial?: StyleSpecificationWithId);
+}
 ```
 
-Vue 版使用 `LocalStorageStyleStore` 保存当前样式，与 React 版存储键区分；`MemoryStyleStore` 适合测试与无 localStorage 环境。
+Vue 版使用 `LocalStorageStyleStore` 保存当前样式，与 React 版存储键区分；构造时传入 `storage` 可注入自定义存储（测试用），省略时读取全局 `localStorage`。`getLatestStyle` 只恢复 `version: 8` 且带 `layers` 数组的数据，读取/写入失败或数据损坏时回退空样式。`MemoryStyleStore` 深拷贝读写，适合测试与无 localStorage 环境。
 
 ## URL 打开
 
 ```ts
 enum UrlErrorType {
-  InvalidUrl,
-  UnsupportedProtocol,
-  FetchFailed,
-  InvalidStyle,
-  // 以源码定义为准
+  None,
+  EmptyHttpsProtocol,
+  EmptyHttpOrHttpsProtocol,
+  CorsError,
 }
 
 getStyleUrlFromAddressbarAndRemoveItIfNeeded(): string | null;
-validateUrl(url: string): Promise<{ valid: boolean; error?: UrlErrorType }> | ...;
-loadStyleUrl(url: string): Promise<StyleSpecificationWithId>;
+validateUrl(url?: string): UrlErrorType;
+loadStyleUrl(styleUrl: string, fetchImpl?: typeof fetch): Promise<StyleSpecificationWithId>;
 ```
 
-`validateUrl` 校验协议、可访问性（CORS / HTTP）与 JSON 可解析性，被打开弹窗的 `UrlInput` 实时调用；`loadStyleUrl` 在加载成功后确保样式结构合法。启动时 `getStyleUrlFromAddressbarAndRemoveItIfNeeded` 读取 `?style=` 并移除查询参数。
+`validateUrl` 是同步协议校验（不做网络请求）：空值返回 `None`；以单个 `/` 开头的站内相对路径允许；HTTPS 页面下无协议相对 URL 报 `EmptyHttpsProtocol`，HTTP 页面报 `EmptyHttpOrHttpsProtocol`；HTTPS 页面请求非本机 `http:` 地址报 `CorsError`。打开弹窗的 `UrlInput` 用它即时提示。
 
-## 导出工具
+`loadStyleUrl` 以 `mode: "cors"`、`credentials: "same-origin"` 请求 URL 并解析 JSON，再经 `ensureStyleValidity` 规整；请求或解析失败时 `console.warn` 并返回安全空样式。启动时 `getStyleUrlFromAddressbarAndRemoveItIfNeeded` 读取 `?style=`，有值时从地址栏移除该参数并返回 URL。
+
+## 设置与导出工具
 
 ```ts
-serializeExportStyle(style): string;   // 美化格式化后的样式 JSON
-exportBaseName(style): string;         // 导出文件名（不含扩展名）
-createExportHtml(style, options?: ExportHtmlOptions): string; // 独立 HTML 预览
+setStyleProperty<K extends keyof StyleSpecificationWithId>(
+  style: StyleSpecificationWithId,
+  key: K,
+  value: StyleSpecificationWithId[K] | undefined,
+): StyleSpecificationWithId;
+setStyleSectionProperty(
+  style: StyleSpecificationWithId,
+  section: "light" | "terrain" | "sky" | "transition" | "projection",
+  property: string,
+  value: unknown,
+): StyleSpecificationWithId;
+setStyleMetadataProperty(style, property: string, value: unknown): StyleSpecificationWithId;
+
+type GlobalStateVariable = { key: string; value: unknown };
+getGlobalStateVariables(style: StyleSpecificationWithId): GlobalStateVariable[];
+formatGlobalStateValue(value: unknown): string;
+parseGlobalStateValue(text: string): unknown;
+setGlobalStateVariables(style: StyleSpecificationWithId, variables: GlobalStateVariable[]): StyleSpecificationWithId;
+
+serializeExportStyle(style: StyleSpecificationWithId): string;
+exportBaseName(style: StyleSpecificationWithId): string;
+type ExportHtmlOptions = { maplibreVersion?: string };
+createExportHtml(style: StyleSpecificationWithId, options?: ExportHtmlOptions): string;
 ```
 
-这些函数供 `ModalExport.vue` 的保存、另存为与导出 HTML 使用。
+全局状态保存在样式根级 `state` 字段（`{ [key]: { default: value } }`），`getGlobalStateVariables` / `setGlobalStateVariables` 负责与编辑器变量数组互转，变量为空时会移除根级 `state`。`serializeExportStyle` 先把样式中的 token 写回 URL，再剥离 `metadata` 中的 token 并格式化 JSON；`createExportHtml` 默认引用 `maplibre-gl@6.23.1`，可通过 `maplibreVersion` 覆盖。这些函数供 `ModalExport.vue` 的保存、另存为与导出 HTML 使用。
 
 ## 使用示例
 
@@ -259,8 +328,8 @@ import {
 } from "@maputnik/core";
 
 const style = ensureStyleValidity(cloneJson(inputStyle));
-const errors = validateStyle(style);
-const previewStyle = buildDirtyStyle(style, errors) ?? style;
+const { errors, validationErrors } = validateStyle(style);
+const previewStyle = buildDirtyStyle(style, validationErrors) ?? style;
 const engine = engineFromMetadata(style.metadata, "3");
 console.log(engine.id, engine.runtimeVersion);
 ```

@@ -119,6 +119,7 @@ npm run docs:dev            # generate search index + start Batfish at http://lo
 npm run docs:build          # build static site into docs-site/dist/
 npm run docs:serve          # preview the built docs-site/dist/ at http://localhost:8895/
 npm run docs:typecheck      # tsc --noEmit for docs-site
+npm run docs:check          # validate navigation, Markdown front matter, links and search metadata
 ```
 
 `docs-site/` is intentionally not part of the root npm workspaces. Run `npm install` inside `docs-site/` once before using the docs scripts (or run `npm run docs:build` directly after `npm ci --prefix docs-site` in CI). See `docs-site/src/pages/maintenance/docs-site.md` (built at `/maintenance/docs-site/`) for the page structure, navigation/search-index sync rules and Batfish 2.4.10 notes.

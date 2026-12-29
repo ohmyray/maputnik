@@ -15,7 +15,7 @@ Batfish 2.4.10 的 `peerDependencies` 只声明 React 15–18，而 Maputnik 根
 - 拥有自己的 `package.json`、`package-lock.json` 与 `node_modules/`（React 18.3 + `@israyyo/batfish@2.4.10` + `react-helmet`）；
 - `package.json` **不能**设置 `"type": "module"`（Batfish 2.4.10 服务的 `static-render-pages.js` 是 CommonJS 包，会被 ESM 作用域解析失败）；配置文件因此使用 CommonJS 的 `batfish.config.cjs`（Batfish CLI 用 `require()` 读取配置并要求模块本身是函数）；
 - 显式固定 `cheerio@1.0.0-rc.12`：Batfish 2.4.10 的 `postcss-html-filter` 依赖 `cheerio` 的默认导出形态，cheerio 1.0+ 稳定版改为无默认导出的导出结构会导致 `Cannot read properties of undefined (reading 'load')`；
-- 根目录通过 `docs:dev` / `docs:build` / `docs:serve` / `docs:typecheck` 转发脚本调用它；
+- 根目录通过 `docs:dev` / `docs:build` / `docs:serve` / `docs:typecheck` / `docs:check` 转发脚本调用它；
 - `postinstall`（以及每次 `npm run dev` 前）会运行 `scripts/sync-batfish-dev-template.mjs`，把 `scripts/batfish-dev-template.ejs` 写入 `node_modules/@israyyo/batfish/dist/webpack/html-webpack-template.ejs`。原因见下方“Batfish 2.4.10 限制”。
 
 ## 命令
@@ -23,9 +23,11 @@ Batfish 2.4.10 的 `peerDependencies` 只声明 React 15–18，而 Maputnik 根
 在仓库根目录：
 
 ```bash
-npm run docs:dev     # 生成搜索索引并启动 Batfish 开发服务器，端口 8895
-npm run docs:build   # 生成搜索索引并构建静态站点到 docs-site/dist
+npm run docs:dev     # 生成搜索索引、运行一致性检查并启动 Batfish 开发服务器，端口 8895
+npm run docs:build   # 生成搜索索引并构建静态站点到 docs-site/dist（构建前自动执行 check）
 npm run docs:serve   # 预览已构建的 docs-site/dist，端口 8895
+npm run docs:typecheck # docs-site 的 tsconfig 检查
+npm run docs:check   # 仅运行文档一致性检查（导航/页面/链接/搜索元数据）
 ```
 
 或进入 `docs-site/` 直接执行：
@@ -34,13 +36,25 @@ npm run docs:serve   # 预览已构建的 docs-site/dist，端口 8895
 cd docs-site
 npm install
 npm run search-index   # 仅生成 search-index.json 并校验导航
-npm run dev            # search-index + batfish start --config batfish.config.cjs --port 8895
-npm run build          # search-index + batfish build --config batfish.config.cjs
+npm run check          # 导航、front matter、H1、站内链接与搜索元数据一致性检查
+npm run dev            # search-index + check + batfish start --config batfish.config.cjs --port 8895
+npm run build          # search-index + check + batfish build --config batfish.config.cjs
 npm run serve          # batfish serve-static --config batfish.config.cjs --port 8895
 npm run typecheck      # tsc --noEmit
 ```
 
 > 预览结束后记得停止监听 8895 端口的进程。
+
+## 文档一致性检查
+
+`scripts/check-docs.mjs` 是不依赖第三方包的校验脚本，会在 `dev` / `build` 前自动执行，也可单独运行 `npm run docs:check`。它检查：
+
+- `src/navigation.ts` 的每个条目：`href` 对应 `src/pages/<...>.md` 必须存在、`sourcePath` 必须是 `docs-site/src/pages/<...>.md`、无重复 href/sourcePath，且所有 Markdown 页面都登记在导航中；
+- 每篇 Markdown：front matter 的 `title` / `description` 非空、`title` 与导航标题及正文 H1 一致、代码围栏成对闭合；
+- 站内链接：忽略代码块与行内代码后，`/path/` 路由与相对文件链接必须存在；
+- `scripts/generate-search-index.mjs` 中 `pages` 元数据：覆盖所有页面、不指向不存在文件、标题与导航一致、描述非空。
+
+新增或重构文档时应先跑 `npm run docs:check`，错误信息会直接指出文件与具体不一致项。
 
 ## 目录结构
 
@@ -52,6 +66,7 @@ docs-site/
 ├── batfish.config.cjs           Batfish 配置（页面目录、输出、样式、Markdown 包装器、rehype 插件）
 ├── scripts/
 │   ├── generate-search-index.mjs  生成并校验搜索索引与导航覆盖
+│   ├── check-docs.mjs             导航、front matter、H1、链接与搜索元数据一致性检查
 │   ├── batfish-dev-template.ejs   Rspack 兼容的 dev HTML 模板
 │   └── sync-batfish-dev-template.mjs  postinstall / dev 前同步模板到 Batfish
 └── src/
@@ -204,6 +219,7 @@ npm run build
 
 修改文档站后：
 
+- [ ] `npm run docs:check` 通过（`dev` / `build` 前也会自动运行）
 - [ ] `cd docs-site && npm run search-index` 无缺失页面错误
 - [ ] `npm run typecheck` 通过
 - [ ] `npm run build` 成功，检查 `dist/search-index.json` 存在

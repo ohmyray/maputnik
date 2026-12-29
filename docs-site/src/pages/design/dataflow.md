@@ -22,21 +22,23 @@ LayerEditor.vue → FieldFunction.vue → PropertyGroup.vue
   │ 调用 ctx.style.changeLayerProperty(index, "paint", "fill-color", value)
   ▼
 StyleService（packages/cordis）
-  │ 委托 core: changeProperty(style, index, "paint", "fill-color", value)
-  │ 得到 nextStyle（深拷贝，不修改旧对象）
-  │ updateStyle(nextStyle, { addRevision: true, save: true })
+  │ changeLayerProperty(index, "paint", "fill-color", value)
+  │ 委托 core: changeProperty(layer, "paint", "fill-color", value) → 新图层
+  │ setLayers → updateStyle({ ...style, layers })
+  │   ├─ applyFetchAccessTokens + 修正选中索引
   │   ├─ validateStyle → errors
   │   ├─ buildDirtyStyle → dirtyStyle（无错误时 undefined）
   │   ├─ RevisionStore.addRevision(style)
   │   ├─ store.save(style) （LocalStorageStyleStore）
   │   └─ emit("style/changed", { style, dirtyStyle, errors, selectedLayerIndex })
   │      emit("style/history", { canUndo, canRedo })
+  │      （选中索引变化时）emit("style/selection", index)
   ▼
 多个订阅者并行响应：
   ├─ useStyleState → shallowRef 更新 → Vue 重新渲染依赖组件
   ├─ MapService（监听 style/changed）→ refreshStyle()
   │     └─ getActiveStyle() → 应用到当前后端（MapLibre/Mapbox/OL）
-  ├─ sourceCatalogPlugin → sources 未变则跳过
+  ├─ sourceCatalogPlugin → sources 的 [id, type, url] 未变则跳过
   ├─ assetCatalogPlugin → glyphs/sprite 未变则跳过
   └─ App.vue → URL 同步（layer 参数、选中索引）
 ```
@@ -54,7 +56,7 @@ LayerList.vue 点击图层行
   │ ctx.style.selectLayer(index)
   ▼
 StyleService.selectLayer(index)
-  │ 修正边界；若索引变化：
+  │ 忽略越界索引；若索引变化：
   │   selectedLayerIndex = index
   │   selectionRevision += 1
   │   emit("style/selection", index)
@@ -92,17 +94,19 @@ StyleService.undo()
 
 ```text
 应用启动 main.ts
-  ├─ 从地址栏读取 ?style= → 用户确认后 loadStyleUrl(url)
-  │    成功 → initialStyle = 远端样式（移除参数）
-  │    取消 → 忽略该 URL
+  ├─ getStyleUrlFromAddressbarAndRemoveItIfNeeded()：有 ?style= 时先移除参数
+  ├─ 若存在 URL 且用户确认 → loadStyleUrl(url)
+  │    成功 → initialStyle = 规整后的远端样式
+  │    失败 → loadStyleUrl 返回安全空样式（不会回退演示样式）
+  │    取消 → 走本地恢复分支
   ├─ 否则 store.getLatestStyle()
-  │    有图层 → 恢复本地最新样式
-  │    失败/空 → createDemoStyle()
+  │    有图层 → initialStyle = 本地最新样式
+  │    空/读取失败或数据损坏 → 保持 createDemoStyle()
   ▼
 new StyleService(ctx, { initialStyle, store })
-  │ ensureStyleValidity → applyFetchAccessTokens
-  │ 初始化 RevisionStore（仅一份初始快照）
-  │ 默认选中第 0 层 → revalidate → store.save()
+  │ ensureStyleValidity(cloneJson(initialStyle)) → applyFetchAccessTokens
+  │ 初始化 RevisionStore（addRevision 初始快照）
+  │ 默认选中第 0 层（空样式为 -1）→ revalidate → store.save()
   ▼
 ctx.plugin(...) 全部注册后 await ctx.start()
   ▼

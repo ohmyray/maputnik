@@ -178,7 +178,7 @@ async search(query: string): Promise<MapSearchResult[]>
 flyToSearchResult(result: MapSearchResult, options?: { padding?: number; zoom?: number }): this
 ```
 
-默认使用 Nominatim 搜索（`parseNominatimResults` 归一化结果），可通过 `searchProvider` 替换。搜索错误进入统一错误通道。
+默认使用 Nominatim 搜索（`parseNominatimResults(json, fallbackName)` 归一化结果，跳过无有效中心的要素），可通过 `searchProvider` 替换；空查询、非 2xx 响应或请求异常都会吞掉错误并返回空数组 `[]`，不会进入地图错误通道。有 `bbox` 时 `flyToSearchResult` 适配范围（默认 `padding: 40`、`maxZoom: 14`），否则按 `zoom`（默认 14）飞往中心点。
 
 ## 要素查询、投影与事件
 

@@ -15,9 +15,14 @@ import {
   layerWatcherPlugin,
   buildPreviewStyle,
   buildInspectStyle,
+  featureColor,
+  groupInspectFeatures,
+  normalizeInspectLayerId,
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   PREVIEW_BACKGROUND_LAYER_ID,
+  INSPECT_BACKGROUND_LAYER_ID,
+  INSPECT_HIGHLIGHT_SUFFIX,
   MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR,
   engineFromStyle,
   rendererFromStyle,
@@ -115,8 +120,8 @@ refreshStyle(): void;
 ```
 
 - `attach` 按当前样式引擎惰性创建并挂载后端；同一容器且引擎不变时幂等；切换容器或引擎会先卸载旧后端；创建期间 `detach` 会销毁迟到实例。
-- `getActiveStyle` 在有校验错误时使用 `dirtyStyle`，空样式补背景层，检查器模式使用 `buildInspectStyle` 生成高亮样式；不修改原始样式。
-- `refreshStyle` 手动重新应用当前样式，也用于从加载失败中恢复。
+- `getPreviewStyle` 基于当前 `ctx.style`（优先 `dirtyStyle`，否则 `style`，都没有时为空样式）经 `buildPreviewStyle` 补齐空图层背景层；`getActiveStyle` 在普通模式返回预览样式，检查器模式改用 `buildInspectStyle` 并高亮当前选中图层。两者都返回副本，不修改原始样式。
+- `refreshStyle` 手动重新应用当前样式；源定义变化时先清空运行时源目录探测结果，并处理缺少 Mapbox 令牌后补齐令牌的重新挂载。
 
 ### 模式、调试与错误
 
@@ -163,8 +168,8 @@ addNavigationControl(position?: ControlPosition, options?: NavigationControlOpti
 removeNavigationControl(): this;
 ```
 
-- 默认位置 `"top-right"`，缩放标签默认 `"Zoom:"`。
-- OpenLayers 下添加/移除缩放与导航控件为安全 no-op（OL 自带默认控件）。
+- 默认位置 `"top-right"`，缩放标签默认 `"Zoom:"`；`addNavigationControl` 会同时替换并添加配套的缩放文本控件。
+- OpenLayers 下添加/移除缩放与导航控件为安全 no-op（由 OL 自带默认控件处理）。
 
 ### 搜索
 
@@ -173,7 +178,7 @@ search(query: string): Promise<MapSearchResult[]>;
 flyToSearchResult(result: MapSearchResult, options?: { padding?: number; zoom?: number }): this;
 ```
 
-默认通过 Nominatim 搜索，`parseNominatimResults` 可把原始 Nominatim JSON 归一化为 `MapSearchResult[]`；测试或应用可传入 `searchProvider`。
+默认通过 Nominatim 搜索；`search` 会裁剪查询、空查询返回 `[]`，provider 或请求/解析失败同样返回 `[]`。测试或应用可传入 `searchProvider: (query: string) => Promise<MapSearchResult[]>`。`flyToSearchResult` 在有 `bbox` 时按 `padding`（默认 40、`maxZoom: 14`）适配范围，否则飞往 `center` 并使用 `zoom`（默认 14）。`parseNominatimResults(json, fallbackName)` 可把原始 Nominatim GeoJSON 归一化为 `MapSearchResult[]`，缺少有效中心的要素会被跳过。
 
 ### 查询与投影
 
@@ -187,9 +192,9 @@ project(lngLat: LngLatLike): MapPoint | null;
 unproject(point: MapQueryPoint): MapLngLat | null;
 ```
 
-- `geometryOrOptions` 支持 `{ x, y }`、`[x, y]`（点）与 `[[x1, y1], [x2, y2]]`（矩形），或带 `layers` / `filter` 的查询参数对象。
-- 返回的 `MapFeatureInfo` 统一为 `{ id?, layerId, layerType?, source, sourceLayer?, properties, geometry }`，按最上层在前排序。
-- 未挂载或查询失败返回 `[]` 或 `null`。
+- `geometryOrOptions` 支持 `{ x, y }`、`[x, y]`（点）与 `[[x1, y1], [x2, y2]]`（矩形），或 `queryRenderedFeatures` 的查询参数对象（如 `{ layers, filter }`）。OpenLayers 后端只支持几何查询（点/矩形），传查询参数对象时返回 `[]`。
+- 返回的 `MapFeatureInfo` 统一为 `{ id?, layerId, layerType?, source, sourceLayer?, properties, geometry }`，按渲染结果顺序（通常最上层在前）返回。
+- 未挂载或查询失败返回 `[]` 或 `null`；`querySourceFeatures` 仅 GL 后端可用，OpenLayers 下返回 `[]`。
 
 ### MapService 事件载荷
 
@@ -230,6 +235,9 @@ ctx.on("map/vectorlayers", (analysis) => {
 | `MapSearchResult` | 地理编码结果 |
 | `MapSourceAnalysis` | `{ sources, fields }` 运行时目录 |
 | `MapServiceConfig` / `MapFactory` / `MapRenderer` / `MapboxGlLoader` / `MapboxGlRuntime` / `MapboxGlScriptEngineOptions` | 服务配置与注入点 |
+| `MapSearchProvider` | `(query: string) => Promise<MapSearchResult[]>`，自定义地理编码搜索 |
+| `InspectFeatureGroup` | `{ sourceLayer, features: [{ feature, layerId, count }] }`，检查器要素分组结果 |
+| `ZoomControlEngine` | `"maplibregl" \| "mapboxgl"` |
 | `OpenLayersBackendLike` / `OpenLayersCallbacks` / `OpenLayersViewSnapshot` | OpenLayers 后端抽象 |
 
 ## 导出函数与模块
@@ -237,14 +245,24 @@ ctx.on("map/vectorlayers", (analysis) => {
 ### 预览与检查器样式
 
 ```ts
-buildPreviewStyle(style: StyleSpecificationWithId, backgroundColor?: string): StyleSpecificationWithId;
-buildInspectStyle(...): StyleSpecificationWithId;
-featureColor(...): string;
-groupInspectFeatures(...): InspectFeatureGroup[];
+buildPreviewStyle(
+  style: StyleSpecificationWithId,
+  backgroundColor?: string, // 默认 "#eef2f6"
+): StyleSpecificationWithId;
+
+buildInspectStyle(
+  original: StyleSpecificationWithId | StyleSpecification,
+  highlightedLayer?: LayerSpecification,
+): StyleSpecificationWithId;
+
+featureColor(id: string): string;
+groupInspectFeatures(features: Array<Record<string, any>>): InspectFeatureGroup[];
 normalizeInspectLayerId(layerId: string): string;
 ```
 
-常量：`DEFAULT_MAP_CENTER`、`DEFAULT_MAP_ZOOM`、`PREVIEW_BACKGROUND_LAYER_ID`、`INSPECT_BACKGROUND_LAYER_ID`、`INSPECT_HIGHLIGHT_SUFFIX`。
+`buildPreviewStyle` 仅在 `layers` 为空时插入 `__preview-background` 背景层；`buildInspectStyle` 过滤栅格源、按几何类型把可检查图层转换为 fill / line / circle 配色，并可追加选中图层的高亮副本（id 加 `__highlight` 后缀），纯函数且不修改入参。
+
+常量：`DEFAULT_MAP_CENTER`（`[113.3, 23.127]`）、`DEFAULT_MAP_ZOOM`（`12`）、`PREVIEW_BACKGROUND_LAYER_ID`、`INSPECT_BACKGROUND_LAYER_ID`、`INSPECT_HIGHLIGHT_SUFFIX`。
 
 ### 引擎解析与加载器
 
@@ -270,19 +288,22 @@ DEFAULT_MAPBOXGL_113_WEBGL2_CSS_URL;
 ### 其他
 
 ```ts
-parseNominatimResults(raw: unknown): MapSearchResult[];
+parseNominatimResults(json: any, fallbackName: string): MapSearchResult[];
 ```
 
 ### 插件与控件
 
 ```ts
-export const layerWatcherPlugin: Plugin.Object; // inject: ["style", "map"]
-export class ZoomControl; // 自定义缩放控件，engine 区分 maplibre / mapbox 键名
+export const layerWatcherPlugin: Plugin.Object; // name: "maputnik-layer-watcher", inject: ["style", "map"]
+
+export type ZoomControlEngine = "maplibregl" | "mapboxgl";
+export class ZoomControl {
+  constructor(label?: string /* 默认 "Zoom:" */, engine?: ZoomControlEngine /* 默认 "maplibregl" */);
+}
 export class OpenLayersBackend;
-export type ZoomControlEngine = "maplibre" | "mapboxgl" /* 以源码为准 */;
 ```
 
-`layerWatcherPlugin` 监听 `map/vectorlayers`，调用 `ctx.style.setMapSourceCatalog(analysis)`，把运行时探测到的 vector layers / 字段合并进 `sourceCatalog`。
+`layerWatcherPlugin` 监听 `map/vectorlayers`，调用 `ctx.style.setMapSourceCatalog(analysis)`，把运行时探测到的 vector layers / 字段合并进 `sourceCatalog`。`ZoomControl` 在 `onAdd` 时生成 `${engine}-ctrl-zoom` 容器（`data-wd-key` 分别为 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom`），监听地图 `render` 更新缩放读数，`onRemove` 时解绑事件并移除节点。
 
 ## 使用示例
 

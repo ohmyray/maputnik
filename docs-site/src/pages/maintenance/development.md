@@ -28,7 +28,7 @@ maputnik/
 │   └── README.md               Vue + Cordis 版本架构、扩展点与测试说明
 ├── apps/
 │   └── vue/                    @maputnik/vue-app   Vue 编辑器应用（端口 8890）
-├── docs-site/                  本文件档站（独立 npm 包，@israyyo/batfish 2.4.10）
+├── docs-site/                  文档站（独立 npm 包，@israyyo/batfish 2.4.10）
 ├── CHANGELOG.md                变更日志
 ├── package.json                根 scripts 与 workspaces
 └── vite.config.ts              React 原版 Vite 配置
@@ -49,9 +49,11 @@ maputnik/
 | `npm run test` / `npm run test-e2e` | React 原版 Playwright E2E |
 | `npm run test-unit` | React 原版 Vitest 单测 |
 | `npm run lint` / `npm run lint-css` | React 原版 ESLint / Stylelint |
-| `npm run docs:dev` | 进入 `docs-site` 生成搜索索引并启动 Batfish 开发服务器（端口 8895） |
-| `npm run docs:build` | 构建文档站静态产物到 `docs-site/dist` |
+| `npm run docs:dev` | 进入 `docs-site` 生成搜索索引、运行检查并启动 Batfish 开发服务器（端口 8895） |
+| `npm run docs:build` | 构建文档站静态产物到 `docs-site/dist`（构建前自动执行 check） |
 | `npm run docs:serve` | 预览已构建的文档站 |
+| `npm run docs:check` | 校验导航、Markdown front matter/H1、站内链接与搜索元数据 |
+| `npm run docs:typecheck` | 运行 `docs-site` 的 `tsc --noEmit` |
 
 针对单个包执行测试：
 

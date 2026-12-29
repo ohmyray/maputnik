@@ -5,11 +5,12 @@
   "description": "Maputnik Vue + Cordis 文档站（使用 @israyyo/batfish 构建）",
   "scripts": {
     "search-index": "node scripts/generate-search-index.mjs",
-    "dev": "node scripts/sync-batfish-dev-template.mjs && npm run search-index && batfish start --config batfish.config.cjs --port 8895",
-    "build": "npm run search-index && batfish build --config batfish.config.cjs",
+    "dev": "node scripts/sync-batfish-dev-template.mjs && npm run search-index && npm run check && batfish start --config batfish.config.cjs --port 8895",
+    "build": "npm run search-index && npm run check && batfish build --config batfish.config.cjs",
     "serve": "batfish serve-static --config batfish.config.cjs --port 8895",
     "typecheck": "tsc --noEmit",
-    "postinstall": "node scripts/sync-batfish-dev-template.mjs"
+    "postinstall": "node scripts/sync-batfish-dev-template.mjs",
+    "check": "node scripts/check-docs.mjs"
   },
   "dependencies": {
     "@israyyo/batfish": "2.4.10",

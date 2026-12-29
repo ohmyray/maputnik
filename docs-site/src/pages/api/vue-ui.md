@@ -184,7 +184,26 @@ export interface ExpressionPresetContribution {
 | `ModalDebug` | 调试选项弹窗 |
 | `ModalCodeEditor` | 整份样式代码编辑器弹窗 |
 
-组件 `props` 与事件以对应 `.vue` 文件为准；业务组件通常不接收 `ctx`，而是通过 `useCordis()` 获取。弹窗一般接收 `:open` / `@close` 等属性，具体见各组件 `<script setup>` 定义。
+### 组件接口约定
+
+所有弹窗都不会自动渲染：应用按 `v-if="isModalOpen(...)"` 挂载，弹窗本身只声明数据 props 与 `close` 等事件（**没有** `open` prop；关闭时由应用卸载组件）。列表如下：
+
+| 组件 | Props | Emits |
+| --- | --- | --- |
+| `ModalShell` | `title: string`、`size?: "sm" \| "md" \| "lg"`（默认 `md`）、`dataWdKey?: string`（关闭按钮派生 `<dataWdKey>.close-modal`）、`closeOnBackdrop?: boolean`（默认 `true`） | `close` |
+| `ModalSettings` | `currentView?: { center: [number, number]; zoom: number; bearing?: number; pitch?: number }` | `close` |
+| `ModalSources` / `ModalAddLayer` / `ModalGlobalState` / `ModalShortcuts` / `ModalCodeEditor` | 无 | `close` |
+| `SourceTypeEditor` | `source: Record<string, any>`、`mode: SourceEditorMode` | `update:source(value)` |
+| `ModalOpen` | `fileHandle?: FileSystemFileHandle \| null`、`url?: string`（支持 `v-model:url`） | `close`、`open(style, fileHandle?)`、`update:url(value)` |
+| `ModalExport` | `maplibreVersion?: string`、`fileHandle?: FileSystemFileHandle \| null` | `close`、`set-file-handle(handle)` |
+| `ModalDebug` | `debugOptions?: DebugOptions`、`view?: { center: [number, number]; zoom: number }`、`renderer?: string`（默认 `"mlgljs"`） | `close`、`update:debug(options)` |
+| `FieldBlock` | `label?: string`、`fieldSpec?: FieldSpec`、`error?: string`、`wide?: boolean` | 无（使用 `actions` / 默认插槽） |
+| `PropertyGroup` | `layer: StyleLayer`、`groupFields: string[]`、`errors?: MappedLayerErrors` | `change(group: "paint" \| "layout", property: string, value: unknown)` |
+| `FilterEditor` / `SingleFilterEditor` | `filter`、`properties?`、`errors?` | `update:modelValue(filter)` |
+| `ExpressionProperty` / `ZoomFunctionPanel` / `DataFunctionPanel` / `FieldFunction` | 属性名、`fieldSpec`、`modelValue` 等；`ExpressionProperty` 额外接收 `errors`、`canUndo`、`undoable` | `update:modelValue`；`ExpressionProperty` 还有 `undo`/`delete`/`focus`/`blur`，`ZoomFunctionPanel` 有 `convert-to-data`/`convert-to-expression`，`DataFunctionPanel` 有 `convert-to-expression` |
+| `LayerList` / `LayerEditor` | 无 props，通过 `useCordis()` 读取 `ctx.style` / `ctx.spec` / `ctx.ui` 并响应事件 | 无 |
+
+业务组件通常不接收 `ctx`，而是通过 `useCordis()` 获取；`SpecValueInput` / `FontListInput` / `SpritePicker` / `JsonCodeEditor` 等底层输入组件声明 `modelValue` 与 `update:modelValue`（部分额外支持 `ariaLabel`、`dataWdKey`、`fieldSpec` 等）。完整声明以各 `.vue` 文件的 `<script setup>` 为准。
 
 ## 插件导出
 
@@ -207,7 +226,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 341 个 key）。
 
 ## 样式入口
 
@@ -257,8 +276,16 @@ export const layerInfoPlugin: Plugin.Object = {
 `@maputnik/vue-ui` 源码中提供 `test-utils.ts`（不通过包入口导出，测试直接相对路径导入）：
 
 ```ts
-createTestContext(options?): Context;
-mountWithCordis(component, ctx, options?): VueWrapper;
+createTestContext(initialStyle?: StyleSpecificationWithId): Context;
+mountWithCordis(
+  component: Component,
+  ctx: Context,
+  options?: {
+    props?: Record<string, unknown>;
+    slots?: Record<string, unknown>;
+    stubs?: GlobalMountOptions["stubs"];
+  },
+): VueWrapper;
 ```
 
-详见 [测试策略与 React 对齐](/design/testing/)。
+`createTestContext` 注册 `SpecService`、`StyleService`（默认使用最小测试样式 `testStyle()`）与 `UiService`；`mountWithCordis` 通过 `vueCordisPlugin` 注入 Context 并挂载组件。测试工具不通过包入口导出，详见 [测试策略与 React 对齐](/design/testing/)。

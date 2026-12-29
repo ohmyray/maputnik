@@ -44,9 +44,9 @@ apps/vue/
 
 1. 把 `Buffer` 挂到 `window`（style-spec 浏览器内校验需要）。
 2. 创建 `LocalStorageStyleStore`，确定初始样式：
-   - 地址栏 `?style=<url>` 且用户确认 → `loadStyleUrl(url)`；
-   - 否则 `store.getLatestStyle()`，若 `layers.length > 0` 则恢复；
-   - 失败或空 → `createDemoStyle()`。
+   - 地址栏 `?style=<url>` 会被读取并立即移出查询参数；用户确认时调用 `loadStyleUrl(url)`（失败返回安全空样式，不会回退演示样式）；
+   - 否则（无 URL 或取消确认）调用 `store.getLatestStyle()`，若 `layers.length > 0` 则恢复本地样式；
+   - 本地样式为空或恢复失败时保持 `createDemoStyle()`。
 3. 创建 `new Context()` 并注册：
    ```ts
    ctx.plugin(SpecService);
@@ -102,7 +102,7 @@ apps/vue/
 - 顶部 `<AppToolbar>` 打开/切换弹窗、切换地图视图。
 - 挂载全部弹窗组件（`ModalSettings`、`ModalSources`、`ModalOpen`、`ModalExport`、`ModalAddLayer`、`ModalGlobalState`、`ModalShortcuts`、`ModalDebug`、`ModalCodeEditor`），维护 `openModals: ModalName[]`，支持同时打开多个。
 - 底部消息面板：`errors`（来自 `useStyleState`）与 `infos`（来自 `style/infos` 事件），仅在非空时显示；点击错误消息调用 `ctx.style.selectLayer`。
-- 快捷键：`Cmd/Ctrl+Z`、`Cmd/Ctrl+Shift+Z`、`Cmd/Ctrl+Y`、`Escape`、`?`、`o`、`e`、`d`、`s`、`g`、`i`、`m`、`!`；输入控件/CodeMirror 聚焦时不触发单键快捷键。
+- 快捷键：`Cmd/Ctrl+Z`、`Cmd/Ctrl+Shift+Z`、`Ctrl+Y`、`Escape`、`?`、`o`、`e`、`d`、`s`、`g`、`i`、`m`、`!`；输入控件/CodeMirror 聚焦时不触发单键快捷键（快捷键帮助弹窗打开期间除外）。
 - URL 同步：`syncUrl()` 写入 `modal` / `view` / `layer=<hashStyle>~<index>`；启动时 `restoreFromUrl()` 恢复并校验哈希与索引。
 - 渲染器切换时若当前不在 `map` 视图则回到 `map`。
 
@@ -161,10 +161,14 @@ export interface ToolbarItem {
 `src/toolbar-layout.ts`：
 
 ```ts
-export function calculateVisibleToolbarCount(...): number;
+export function calculateVisibleToolbarCount(
+  itemWidths: readonly number[],
+  availableWidth: number,
+  menuButtonWidth: number,
+): number;
 ```
 
-（参数与返回值以源码为准，测试见 `toolbar-layout.test.ts`。）
+`itemWidths` 按工具栏优先级从高到低排列。总宽能放下时返回全部条目数；放不下时先从可用宽度中扣除 `menuButtonWidth` 作为溢出按钮预算，再依次累计可完整容纳的条目直到第一个放不下的条目（不会跳过它去显示更低优先级项）。空列表、非正可用宽度或所有宽度均未测得（`<= 0`）时直接返回全部条目数。测试见 `toolbar-layout.test.ts`。
 
 ## 地图预览 `MapPreview.vue`
 
@@ -213,24 +217,29 @@ export const SIDEBAR_LAYOUT_STORAGE_KEY = "maputnik:vue:sidebar-layout";
 export type SidebarResizeHandle = "inner" | "sidebar";
 
 export interface SidebarLayout {
-  listWidth: Ref<number>;
-  drawerWidth: Ref<number>;
+  listWidth: ComputedRef<number>;
+  drawerWidth: ComputedRef<number>;
   sidebarWidth: ComputedRef<number>;
   minSidebarWidth: ComputedRef<number>;
   maxSidebarWidth: ComputedRef<number>;
+  viewportWidth: Ref<number>;
   dragging: Ref<SidebarResizeHandle | null>;
-  startInnerDrag(event: PointerEvent): void;
-  startSidebarDrag(event: PointerEvent): void;
+  startInnerDrag(event: PointerEvent | MouseEvent): void;
+  startSidebarDrag(event: PointerEvent | MouseEvent): void;
   onInnerKeydown(event: KeyboardEvent): void;
   onSidebarKeydown(event: KeyboardEvent): void;
   resetLayout(): void;
 }
 
-export function normalizeSidebarWidths(...): ...;
+export function normalizeSidebarWidths(
+  listWidth: number,
+  drawerWidth: number,
+  viewportWidth: number,
+): { listWidth: number; drawerWidth: number };
 export function useSidebarLayout(): SidebarLayout;
 ```
 
-（`normalizeSidebarWidths` 的参数列表以 `apps/vue/src/composables/useSidebarLayout.ts` 为准。）
+`normalizeSidebarWidths` 先对列表/编辑器宽度取整并钳制到各自最小/最大值（列表 100–800、编辑器 150–1200），再确保两者之和不超过 `viewportWidth - 200`（优先削减编辑器宽度，再削减列表宽度），最后保证总侧栏至少 `MIN_SIDEBAR_WIDTH`（窄视口下以地图最小 200px 为上限）。宽度持久化到 `localStorage["maputnik:vue:sidebar-layout"]`，键盘步长 10px、`Shift` 大步长 50px。
 
 ## 示例插件
 

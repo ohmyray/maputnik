@@ -101,7 +101,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 - 左上角搜索框（`map-search-input` / `map-search-submit`）：输入地名后调用 `ctx.map.search()`，结果列表使用 `map-search-result:<index>`；点击结果飞行定位（`flyToSearchResult`）。
 - 自定义缩放读数与导航控件由 `MapService` 统一创建：MapLibre 为 `maplibre:ctrl-zoom`，Mapbox GL 引擎为 `mapboxgl:ctrl-zoom`。
 - 检查器徽标 `map-inspect-badge`：在检查器模式下显示。
-- 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看并复制要素属性。
+- 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看要素属性。
 - 地图错误提示：例如 Mapbox v3 缺少访问令牌时，会显示本地化指引而不是创建空白地图。
 - 地图画布容器带 `maplibre:map` / `maplibre:container` 键名。
 
@@ -132,6 +132,6 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 
 ## 语言与无障碍
 
-- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（331 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
+- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（341 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
 - 工具栏提供键盘跳转链接：`root:skip:layer-list`、`root:skip:layer-editor`、`root:skip:map-view`，分别跳到图层列表、图层编辑器与地图预览。
 - 主要交互控件都有 `aria-label`、`aria-expanded`、`aria-current` 等属性；完整键名与语义见 [DOM 契约与 data-wd-key](/api/dom-contracts/)。

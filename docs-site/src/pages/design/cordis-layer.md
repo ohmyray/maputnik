@@ -71,28 +71,28 @@ getFieldSpec(layerType: string, fieldName: string): FieldSpec
 updateStyle(
   newStyle: StyleSpecificationWithId,
   options?: { addRevision?: boolean; save?: boolean; selectedLayerIndex?: number }
-): void
+): StyleSpecificationWithId
 ```
 
 顺序为：
 
-1. 规范化/校验 `newStyle`（产生新的 `errors` 与 `dirtyStyle`）；
-2. 默认 `addRevision: true` 时写入 `RevisionStore`（撤销/重做使用整份样式快照 + `undoMessages` / `redoMessages` 生成提示）；
-3. 更新 `selectedLayerIndex`（必要时修正越界索引）；
+1. 调用 `applyFetchAccessTokens` 处理 `newStyle`，并根据选项与当前图层数量把 `selectedLayerIndex` 钳制到合法范围（空样式为 `-1`，越界时修正到首层/末层）；
+2. 写入 `style` 并校验，产生新的 `errors` 与 `dirtyStyle`；
+3. 默认 `addRevision: true` 时写入 `RevisionStore`（撤销/重做使用整份样式快照 + `undoMessages` / `redoMessages` 生成提示）；
 4. 默认 `save: true` 时调用 `config.store?.save(style)`；
-5. 派发事件：`style/changed`、`style/history`，撤销/重做时额外派发 `style/infos`；若选中索引变化还会派发 `style/selection`。
+5. 派发 `style/changed` 与 `style/history`；若选中索引与提交前不同，再派发 `style/selection`（撤销/重做应用快照后会额外派发 `style/infos`）。
 
 所有图层、属性和源命令都只是“在 core 上算出下一份样式，然后调用 `updateStyle`”，因此校验、历史、持久化和事件不会遗漏。
 
 ### 打开与历史
 
 ```ts
-load(style: StyleSpecificationWithId, options?: { resetHistory?: boolean; save?: boolean }): void
+load(style: StyleSpecificationWithId, options?: { resetHistory?: boolean; save?: boolean }): StyleSpecificationWithId
 undo(): boolean
 redo(): boolean
 ```
 
-- `load` 默认 `resetHistory: true`、`save: true`：替换整份样式，清空并重新初始化历史，默认选中第 0 层。
+- `load` 默认 `resetHistory: true`、`save: true`：先经 `ensureStyleValidity` + `setDefaultValues` 规整并克隆样式，重建历史（仅保留新样式作为初始快照），再通过 `applyStyle` 替换样式、保存并默认选中第 0 层（空样式为 `-1`），返回规整后的样式。
 - `undo` / `redo` 返回是否发生了切换；切换后用 `core` 的 `undoMessages` / `redoMessages` 计算 diff 说明并写入 `infos`，派发 `style/infos`。
 
 ### 选中图层
@@ -102,7 +102,7 @@ selectLayer(index: number | null): void
 selectLayerById(id: string): boolean
 ```
 
-- `selectLayer` 负责边界修正并递增 `selectionRevision`（仅当索引确实发生变化时），派发 `style/selection`。
+- `selectLayer` 接受 `null`（等价 `-1`）或合法索引，越界索引会被忽略；仅当索引确实发生变化时更新 `selectedLayerIndex`、递增 `selectionRevision` 并派发 `style/selection`。
 - `selectLayerById` 按 id 查找后调用 `selectLayer`，找不到返回 `false`。
 - 移动或重命名当前选中图层不会改变选中索引，因此不会递增 `selectionRevision`，图层编辑器可以保持折叠状态。
 
@@ -112,7 +112,7 @@ selectLayerById(id: string): boolean
 | --- | --- |
 | `addLayer(type, { id?, source?, sourceLayer? })` | 按类型创建图层（默认值来自 spec），返回新图层索引 |
 | `removeLayer(index?)` | 删除图层并修正选中索引 |
-| `duplicateLayer(index?)` | 复制图层（生成新 id）并返回新索引 |
+| `duplicateLayer(index?)` | 复制图层（副本 id 追加 `-copy`，插入到原图层之前并选中副本），返回新索引 |
 | `moveLayer({ oldIndex, newIndex })` | 调整图层顺序并修正选中索引 |
 | `toggleLayerVisibility(index?)` | 切换 `layout.visibility`（visible / none） |
 | `renameLayer(index, newId)` | 重命名图层 id（由校验捕获重复/非法 id） |
@@ -125,10 +125,10 @@ selectLayerById(id: string): boolean
 
 | 方法 | 说明 |
 | --- | --- |
-| `setStyleProperty(key, value)` | 设置 `name` / `glyphs` / `sprite` / `center` / `zoom` / `sources` 等根属性（不包含 metadata） |
+| `setStyleProperty(key, value)` | 设置 `name` / `glyphs` / `sprite` / `center` / `zoom` / `sources` 等根属性（不包含 metadata）；传 `undefined` 删除该属性 |
 | `setStyleSectionProperty(section, property, value)` | 设置 `light` / `terrain` / `sky` / `transition` / `projection` 子属性 |
 | `setStyleMetadataProperty(property, value)` | 设置 `metadata` 下的键（例如 `maputnik:renderer`、`maputnik:mapbox_access_token`） |
-| `getGlobalStateVariables()` / `setGlobalStateVariables(variables)` | 读写 `metadata["maputnik:global_state"]` 变量 |
+| `getGlobalStateVariables()` / `setGlobalStateVariables(variables)` | 读写样式根级 `state` 字段（`{ [key]: { default: value } }`）；变量清空时移除 `state` |
 
 ### 数据源命令与目录
 
@@ -142,10 +142,9 @@ setMapSourceCatalog(
 ): void
 ```
 
-- `addSource` 若 id 已存在会抛出错误（供弹窗校验捕获）。
-- `changeSource` / `deleteSource` 在源 id 不存在时抛出错误。
-- `sourceCatalog` getter 会把 `setSourceCatalog`（TileJSON 抓取）与 `setMapSourceCatalog`（地图运行时探测）中同一 source 的 `layers` 取并集，`fields` 按 source-layer 合并去重。
-- `setSourceCatalog` 派发 `style/sources`；`setMapSourceCatalog` 也更新目录并派发 `style/sources`，供 `source-layer` 下拉与过滤器字段补全响应式刷新。
+- `addSource` / `changeSource` 直接写入或覆盖指定 source，`deleteSource` 移除指定 key；三者都只做纯样式变换后提交，不校验唯一性也不抛异常（source ID 冲突由 `ModalSources` 提交前校验）。
+- `sourceCatalog` getter 会把 `setSourceCatalog`（TileJSON 抓取）与 `setMapSourceCatalog`（地图运行时探测）中同一 source 的 `layers` 取并集，`fields` 按 source-layer 合并去重，`catalogLoaded` 取抓取结果。
+- `setSourceCatalog` 每次都更新目录并派发 `style/sources`；`setMapSourceCatalog` 在内容未变化时跳过派发，变化时更新并派发 `style/sources`，供 `source-layer` 下拉与过滤器字段补全响应式刷新。
 
 ### 事件契约
 
