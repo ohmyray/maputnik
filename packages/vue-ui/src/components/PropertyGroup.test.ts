@@ -37,6 +37,21 @@ describe("PropertyGroup", () => {
     expect(wrapper.emitted("change")![1]).toEqual(["paint", "fill-color", "#ff0000"]);
   });
 
+  it("图层尚无 paint 块时修改绘制属性仍归入 paint 分组", async () => {
+    const ctx = createTestContext();
+    const emptyLayer = {
+      id: "empty-fill",
+      type: "fill",
+      source: "places",
+      "source-layer": "earth",
+    } as unknown as StyleLayer;
+    const wrapper = mountWithCordis(PropertyGroup, ctx, {
+      props: { layer: emptyLayer, groupFields: ["fill-color"], errors: {} },
+    });
+    await wrapper.find("[data-wd-key='spec-field-container:fill-color'] input[type='text']").setValue("#ddccaa");
+    expect(wrapper.emitted("change")![0]).toEqual(["paint", "fill-color", "#ddccaa"]);
+  });
+
   it("修改 layout 属性时组名称为 layout", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(PropertyGroup, ctx, {

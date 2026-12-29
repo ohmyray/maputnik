@@ -38,7 +38,7 @@ describe("spec 推导逻辑", () => {
     const layer = { id: "f", type: "fill", paint: { "fill-color": "#fff" }, layout: { visibility: "none" } };
     expect(getPropertyValue(layer, "fill-color")).toEqual({ value: "#fff", group: "paint" });
     expect(getPropertyValue(layer, "visibility")).toEqual({ value: "none", group: "layout" });
-    expect(getPropertyValue(layer, "fill-opacity")).toEqual({ value: undefined, group: "layout" });
+    expect(getPropertyValue(layer, "fill-opacity")).toEqual({ value: undefined, group: "paint" });
   });
 
   it("getLayerEditorGroups 按图层类型生成分组", () => {

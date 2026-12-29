@@ -57,17 +57,21 @@ export function getFieldSpec(
   return fieldSpec;
 }
 
-/** 读取图层当前的属性值及所属分组。 */
+/** 读取图层当前的属性值及所属分组（按图层类型从样式规范判断，而非依赖属性是否已存在）。 */
 export function getPropertyValue(layer: Record<string, any>, fieldName: string): {
   value: any;
   group: PropertyGroupName;
 } {
   const paint = layer.paint || {};
   const layout = layer.layout || {};
-  if (fieldName in paint) {
-    return { value: paint[fieldName], group: "paint" };
-  }
-  return { value: layout[fieldName], group: "layout" };
+  const layerType = typeof layer.type === "string" ? layer.type : "";
+  const group = layerType
+    ? getGroupName(styleSpec, layerType, fieldName)
+    : (fieldName in paint ? "paint" : "layout");
+  return {
+    value: group === "paint" ? paint[fieldName] : layout[fieldName],
+    group,
+  };
 }
 
 /** 更新 spec.$root.<field>.values（字体/图标列表）。 */

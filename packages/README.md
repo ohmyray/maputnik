@@ -207,7 +207,7 @@ npm run vue:build            # vue-tsc + vite build（apps/vue）
 | `@maputnik/core` | 11 | 84 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、引擎目录与版本解析（`engineFromMetadata` / `enginesForRenderer` / `normalizeEngineVersion` / 内联后缀） |
 | `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录（TileJSON 与地图运行时目录合并）/diff infos，SpecService，sourceCatalogPlugin / assetCatalogPlugin |
 | `@maputnik/map` | 6 | 64 | MapService：attach/detach、预览样式与 dirtyStyle 同步、错误通道、相机/控件命令、点击/悬停要素事件、查询/投影、运行时矢量图层/字段探测（data 事件、节流、源变化/detach 清理、`layerWatcherPlugin` 合并 sourceCatalog）、检查器/调试选项/搜索、异步挂载竞态；Mapbox GL 后端（懒加载、令牌优先级与缺失降级、sourceCaches 探测、事件/查询/调试路由、失败/过期挂载）；Mapbox GL JS 1.13 fork / WebGL2 fork 引擎（版本解析与别名、无令牌挂载、按需脚本/样式资源与多构建串行缓存、useWebGL2 透传与 mapOptions 覆盖、版本互相切换与失败恢复）；OpenLayers 后端分支、渲染器互相切换；全引擎 PMTiles 支持（URL 识别/样式改写/TileJSON 合成与端点缓存、MapLibre 协议归一化、Mapbox v3/1.13 样式改写与 1.13 `Style` sourceType 包装、webgl2 worker 的 Blob URL 瓦片回退、OpenLayers `transformRequest` 合成响应） |
-| `@maputnik/vue-ui` | 20 | 128 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + 弹窗标题本地化与关闭 key + OpenLayers 调试弹窗 |
+| `@maputnik/vue-ui` | 20 | 129 | 全部 UI 组件（含对齐 React 的输入控件与弹窗）+ Cordis UI 插件 + i18n 词典/语言状态 + 弹窗标题本地化与关闭 key + OpenLayers 调试弹窗 |
 | `@maputnik/vue-app` | 7 | 40 | 演示样式校验、App 外壳（可拖拽三栏布局/键盘调整/持久化/消息面板/多弹窗/URL 哈希/快捷键）、工具栏（品牌/视图/语言/跳过链接/溢出菜单）、MapPreview（ctx.map 挂载/样式同步/错误关闭/控件）、useSidebarLayout（归一化/拖拽/持久化/边界）、toolbar-layout 可见数量算法、useMapState |
 
 `@maputnik/vue-ui` 组件测试使用 **Vitest + happy-dom + @vue/test-utils**：
