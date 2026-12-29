@@ -112,7 +112,7 @@ VITE_RENDERER_VERSION=1.13-webgl2 npm run vue:dev   # mapboxgl styles without a 
 ```
 ### Vue + Cordis documentation site
 
-The Vue + Cordis rewrite documentation is built with [`@israyyo/batfish`](https://www.npmjs.com/package/@israyyo/batfish) in the standalone `docs-site/` package (it has its own `package-lock.json` and React 18 tree because Batfish 2.4.10 only declares React 15–18 peers while the root React editor uses React 19). It covers the design documents, usage guide, package API reference and maintenance guides:
+The Vue + Cordis rewrite documentation is built with [`@israyyo/batfish`](https://www.npmjs.com/package/@israyyo/batfish) in the standalone `docs-site/` package (it has its own `package-lock.json` and React 18 tree because Batfish 2.4.10 only declares React 15–18 peers while the root React editor uses React 19). It covers the design documents, usage guide, package API reference and maintenance guides (including the extension development guide at `/maintenance/extending/`):
 
 ```bash
 npm run docs:dev            # generate search index + start Batfish at http://localhost:8895/

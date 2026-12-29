@@ -185,9 +185,9 @@ export const layerStatsPlugin: Plugin.Object = {
 
 | 插件 | 注册内容 | 键/区域 |
 | --- | --- | --- |
-| `layerListPlugin` | `Layers` 面板 → `LayerList` | `left`，`order: 10` |
-| `layerEditorPlugin` | 图层编辑器 → `LayerEditor` | `center`，`order: 20` |
-| `mapPreviewPlugin`（`apps/vue`） | 地图预览 → `MapPreview` | `right`，`order: 30`，`inject: ["ui", "map"]` |
+| `layerListPlugin` | 图层列表面板 → `LayerList`（标题「图层」） | `left`，`order: 10` |
+| `layerEditorPlugin` | 图层编辑器面板 → `LayerEditor`（标题「图层编辑器」） | `center`，`order: 20` |
+| `mapPreviewPlugin`（`apps/vue`） | 地图预览 → `MapPreview`（标题「地图预览」） | `right`，`order: 30`，`inject: ["ui", "map"]` |
 
 ## 组件实现要点
 
@@ -205,7 +205,7 @@ export const layerStatsPlugin: Plugin.Object = {
 ### 函数与表达式
 
 - `FieldFunction.vue` 根据值形态分派字面量 / zoom 函数 / 数据函数 / 表达式，并通过 `FunctionButtons.vue` 提供转换按钮。
-- `ZoomFunctionPanel.vue` / `DataFunctionPanel.vue` 分别编辑 zoom 与数据函数：类型、base、属性/默认值、停靠点表、转换与删除。
+- `ZoomFunctionPanel.vue` / `DataFunctionPanel.vue` 分别编辑 zoom 与数据函数：类型、base、属性/默认值、停靠点表与转换按钮。
 - `ExpressionProperty.vue` 集成 CodeMirror 表达式编辑器、撤销/删除表达式按钮和 `ctx.ui.expressionPresets` 预设按钮区。
 
 ### 过滤器
@@ -248,4 +248,4 @@ export function t(key: string): string;
 
 ## 测试约定
 
-组件测试与组件同目录（`Component.vue` ↔ `Component.test.ts`），使用 Vitest + happy-dom + `@vue/test-utils`，通过 `createTestContext()` 创建含 `SpecService` / `StyleService` / `UiService` 的 Context，用 `mountWithCordis()` 挂载组件。测试既断言渲染，也断言事件载荷以及「组件 → Cordis 服务 → 状态变化」闭环。详见 [测试策略与 React 对齐](/design/testing/)。
+组件测试与组件同目录（多数为 `Component.vue` ↔ `Component.test.ts`，小型输入组件可集中在 `InputControls.test.ts` / `FieldInputs.test.ts` / `modals/modals.test.ts`），使用 Vitest + happy-dom + `@vue/test-utils`，通过 `createTestContext(initialStyle?)` 创建含 `SpecService` / `StyleService` / `UiService` 的 Context，用 `mountWithCordis()` 挂载组件。测试既断言渲染，也断言事件载荷以及「组件 → Cordis 服务 → 状态变化」闭环。详见 [测试策略与 React 对齐](/design/testing/)，扩展步骤见 [扩展开发指南](/maintenance/extending/)。

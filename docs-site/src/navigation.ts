@@ -135,6 +135,11 @@ export const navigation: NavGroup[] = [
         sourcePath: "docs-site/src/pages/maintenance/development.md",
       },
       {
+        title: "扩展开发指南",
+        href: "/maintenance/extending/",
+        sourcePath: "docs-site/src/pages/maintenance/extending.md",
+      },
+      {
         title: "测试与浏览器回归",
         href: "/maintenance/testing/",
         sourcePath: "docs-site/src/pages/maintenance/testing.md",

@@ -26,6 +26,7 @@ const pages = [
   ["接口参考", "@maputnik/vue-app", "api/vue-app.md", "应用装配入口、环境变量、App.vue 状态、MapPreview、工具栏布局与示例插件。"],
   ["接口参考", "DOM 契约与 data-wd-key", "api/dom-contracts.md", "React 对齐的 data-wd-key 命名规则、图层/函数/弹窗/表单键清单与无障碍约定。"],
   ["维护指南", "开发环境与仓库结构", "maintenance/development.md", "目录结构、Node/npm 要求、常用脚本、代码风格与提交规范。"],
+  ["维护指南", "扩展开发指南", "maintenance/extending.md", "新增核心逻辑、Cordis 插件、面板/工具栏/编辑器分组/表达式预设与事件订阅的扩展步骤。"],
   ["维护指南", "测试与浏览器回归", "maintenance/testing.md", "workspace 单测、类型检查、构建验证、无头 Chromium 回归与新增测试编写规范。"],
   ["维护指南", "提交、发布与推送", "maintenance/release.md", "分支策略、CHANGELOG 更新、提交消息、远端推送与工作区清理清单。"],
   ["维护指南", "文档站维护", "maintenance/docs-site.md", "使用 @israyyo/batfish 的 docs-site 结构、配置、导航/搜索索引、主题样式与部署说明。"],

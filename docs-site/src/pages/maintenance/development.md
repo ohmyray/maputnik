@@ -88,6 +88,7 @@ npm run typecheck -w @maputnik/vue-app
 
 - 任何可以在无 UI 环境下测试的数据变换（样式、图层、过滤器、函数、表达式 lint、源字段推断）都应放在 `@maputnik/core` 并配套单测。
 - 跨组件状态与命令放在 Cordis 服务；组件只调用 `ctx.style.*` / `ctx.map.*` 并订阅 `useStyleState` / `useSpecState` / `useMapState`。
+- 具体新增面板、编辑器分组、表达式预设或插件的方法见 [扩展开发指南](/maintenance/extending/)。
 - 组件内部可复用纯逻辑提取到 `.ts` 模块（如 `toolbar-layout.ts`、`map-view.ts`、`useSidebarLayout.ts`）以便单测。
 
 ### Vue 组件规范

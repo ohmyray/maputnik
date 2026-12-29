@@ -83,7 +83,7 @@ docs-site/
     │   ├── search-dialog.tsx      站内搜索弹窗（⌘K / Ctrl+K、方向键、高亮）
     │   ├── home-page.tsx          首页
     │   └── not-found-page.tsx     404 内容
-    ├── navigation.ts              五组导航与 23 篇文档的路由/源路径定义
+    ├── navigation.ts              五组导航与 24 篇文档的路由/源路径定义
     ├── search.ts                  搜索分词、评分与高亮纯函数
     ├── site-meta.ts               站点名、描述、仓库链接、分支、存储键
     ├── types.ts                   BatfishLocation 类型

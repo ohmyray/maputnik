@@ -15,7 +15,7 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 | 组件/应用测试 | Vitest + happy-dom + `@vue/test-utils` | `@maputnik/vue-ui` 全部组件与弹窗、`@maputnik/vue-app` 外壳/工具栏/地图预览/组合式函数 | `npm run test-workspace` |
 | 类型检查 | `vue-tsc` / `tsc --noEmit` | 五个 workspace 包 | `npm run typecheck-workspace` |
 | 浏览器回归 | 无头 Chromium（Playwright / 本地脚本） | 真实页面交互、下拉与输入、弹窗、URL 深链、地图引擎切换 | 手动运行脚本，见 [测试与浏览器回归](/maintenance/testing/) |
-| 文档站构建验证 | Batfish build + 本地预览 | `docs-site/` 静态页面、搜索索引、导航与锚点 | `cd docs-site && npm run build` |
+| 文档站构建验证 | Batfish build + 本地检查 | `docs-site/` 静态页面、搜索索引、导航、front matter、站内链接与锚点 | `npm run docs:check && npm run docs:build` |
 
 ## 当前自动化测试规模
 
@@ -53,14 +53,15 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 `packages/vue-ui/src/test-utils.ts` 提供：
 
 ```ts
-const ctx = createTestContext({ initialStyle? });
-// 创建包含 SpecService / StyleService / UiService 的 Context
+const ctx = createTestContext(initialStyle?);
+// 创建包含 SpecService / StyleService / UiService 的 Context；
+// 不传 initialStyle 时使用内置最小测试样式 testStyle()
 
 mountWithCordis(Component, ctx, { props, slots, stubs });
 // 通过 vueCordisPlugin 注入 Context 并挂载组件
 ```
 
-- 每个 `Component.vue` 都有同目录的 `Component.test.ts`（例如 `LayerEditor.vue` ↔ `LayerEditor.test.ts`，`modals/*.vue` 对应 `modals/modals.test.ts`）。
+- 每个组件都有对应测试，多个小型输入组件可共享同一个测试文件（例如 `InputControls.test.ts`、`FieldInputs.test.ts`、`modals/modals.test.ts`，多数独立组件同目录为 `Component.test.ts`）。
 - 测试断言包括：渲染结构（标签、文档折叠、错误提示、按钮禁用态）、事件载荷（`emitted()` 校验）、组件 → Cordis 服务 → 状态变化的闭环（如点击图层列表后 `ctx.style.selectedLayerIndex` 变化）。
 - `JsonCodeEditor.vue` 在 happy-dom 下做真实 CodeMirror 6 冒烟；其他组件测试可用 `stubs: { JsonCodeEditor: ... }` 轻量替换。
 - 表达式预设等扩展点测试通过 `ctx.ui.registerExpressionPreset(...)` 注册、断言按钮出现与点击结果、注销后断言按钮消失。
@@ -72,7 +73,7 @@ mountWithCordis(Component, ctx, { props, slots, stubs });
 - `App.test.ts`：应用外壳、可拖拽分栏、消息面板、多弹窗、URL 哈希、快捷键、打开弹窗 URL 保留；
 - `AppToolbar.test.ts`：品牌、视图切换、语言选择、跳过链接、溢出菜单；
 - `MapPreview.test.ts`：`ctx.map.attach/detach` 调用、样式同步、错误关闭、控件；
-- `useMapState.test.ts`、`useSidebarLayout.test.ts`、`toolbar-layout.test.ts`、`useMapState` 等组合式与纯函数测试。
+- `demo-style.test.ts`、`toolbar-layout.test.ts`、`useMapState.test.ts`、`useSidebarLayout.test.ts`：演示样式、工具栏布局算法与组合式函数。
 
 ## 浏览器级回归
 

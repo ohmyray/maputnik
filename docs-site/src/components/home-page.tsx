@@ -58,9 +58,10 @@ const docsCards = [
   {
     group: "维护指南",
     title: "开发、测试与发布",
-    description: "本地命令、单测/类型检查/构建、无头浏览器回归、提交推送流程，以及基于 @israyyo/batfish 的文档站维护。",
+    description: "本地命令、单测/类型检查/构建、无头浏览器回归、提交推送流程、扩展开发，以及基于 @israyyo/batfish 的文档站维护。",
     links: [
       ["开发环境与仓库结构", "/maintenance/development/"],
+      ["扩展开发指南", "/maintenance/extending/"],
       ["测试与浏览器回归", "/maintenance/testing/"],
       ["提交、发布与推送", "/maintenance/release/"],
       ["文档站维护", "/maintenance/docs-site/"],
@@ -110,12 +111,14 @@ const readingPaths = [
       ["总体架构与分层", "/design/architecture/"],
       ["Cordis 服务层设计", "/design/cordis-layer/"],
       ["开发环境与仓库结构", "/maintenance/development/"],
+      ["扩展开发指南", "/maintenance/extending/"],
       ["测试与浏览器回归", "/maintenance/testing/"],
     ],
   },
   {
     role: "集成与扩展",
     steps: [
+      ["扩展开发指南", "/maintenance/extending/"],
       ["@maputnik/cordis", "/api/cordis/"],
       ["@maputnik/map", "/api/map/"],
       ["@maputnik/vue-ui", "/api/vue-ui/"],

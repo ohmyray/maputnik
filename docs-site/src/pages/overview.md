@@ -51,7 +51,7 @@ apps/vue ─→ vue-ui ─→ cordis ─→ core
 
 1. **第一次使用**：按 [快速开始](/getting-started/) → [编辑器界面与操作](/usage/editor/) → [图层、属性与数据源](/usage/editing/) → [打开、导出与快捷键](/usage/import-export-shortcuts/) 的顺序阅读，然后在 [渲染器与引擎版本](/usage/engines/) 了解多引擎预览。
 2. **参与开发**：先读 [总体架构与分层](/design/architecture/) 和 [数据流与状态同步](/design/dataflow/)，再读 [Cordis 服务层设计](/design/cordis-layer/)、[地图服务层设计](/design/map-layer/)、[UI 组件与插件化设计](/design/ui-layer/)，最后看 [开发环境与仓库结构](/maintenance/development/) 与 [测试与浏览器回归](/maintenance/testing/)。
-3. **在外部集成或编写插件**：直接看 [Cordis 服务层设计](/design/cordis-layer/) 的插件示例，以及接口参考中的 [@maputnik/cordis](/api/cordis/)、[@maputnik/map](/api/map/)、[@maputnik/vue-ui](/api/vue-ui/) 与 [DOM 契约与 data-wd-key](/api/dom-contracts/)。
+3. **在外部集成或编写插件**：先看 [扩展开发指南](/maintenance/extending/) 的落点与代码示例，以及 [Cordis 服务层设计](/design/cordis-layer/)，再查接口参考中的 [@maputnik/cordis](/api/cordis/)、[@maputnik/map](/api/map/)、[@maputnik/vue-ui](/api/vue-ui/) 与 [DOM 契约与 data-wd-key](/api/dom-contracts/)。
 4. **维护版本与文档**：阅读 [提交、发布与推送](/maintenance/release/)、[文档站维护](/maintenance/docs-site/) 和 [故障排查](/maintenance/troubleshooting/)。
 
 ## 与 React 原版的关系

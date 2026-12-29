@@ -49,7 +49,7 @@ npm run typecheck -w @maputnik/vue-app
 ## 测试环境与工具
 
 - 测试框架：Vitest。
-- Vue 组件测试：`@vue/test-utils` + happy-dom；每个 `Component.vue` 配同目录 `Component.test.ts`。
+- Vue 组件测试：`@vue/test-utils` + happy-dom；多数独立组件同目录 `Component.test.ts`，多个小型输入组件可集中在同目录测试文件（如 `InputControls.test.ts`、`FieldInputs.test.ts`、`modals/modals.test.ts`）。
 - 测试工具：`packages/vue-ui/src/test-utils.ts` 的 `createTestContext()` 与 `mountWithCordis(component, ctx, options)`；后者通过 `vueCordisPlugin` 注入测试 Context。
 - Cordis 服务测试：`new Context()` + `ctx.plugin(...)`，捕获事件断言。
 - 异步模块：`await ctx.start()` 后再操作服务；测试结束确保调用 `detach()` 或销毁 Context，避免监听泄漏。
@@ -66,7 +66,7 @@ npm run typecheck -w @maputnik/vue-app
    npm run vue:dev
    ```
 
-   或构建后用 `npx vite preview -w @maputnik/vue-app`（端口同为 8890）。
+   或构建后运行 `npm run vue:build && npm run preview -w @maputnik/vue-app -- --port 8890`（`vite preview` 默认端口为 4173，需要显式指定 `--port 8890` 才能与开发地址一致）。
 
 2. 用无头 Chromium 打开 <http://localhost:8890/>，执行对应回归脚本或手工检查清单。
 3. 测试涉及地图引擎时，确认本地 fork 资源存在（`../mapboxgl1.13/dist` 与 `../mapbox-gl-js/dist`），否则相关引擎返回 500，页面显示错误提示，这属于预期降级路径而非测试失败。
@@ -92,6 +92,7 @@ npm run typecheck -w @maputnik/vue-app
 cd docs-site
 npm install        # 首次或依赖变更后
 npm run search-index
+npm run check      # 或根目录 npm run docs:check
 npm run typecheck
 npm run build
 npm run serve      # 端口 8895，手动或脚本检查页面后停止
