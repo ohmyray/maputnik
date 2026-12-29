@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import { Context } from "cordis";
@@ -224,6 +224,39 @@ describe("App 外壳", () => {
       window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
       await wrapper.vm.$nextTick();
     }
+    history.replaceState(null, "", "/");
+    wrapper.unmount();
+  });
+
+  it("Open 弹窗关闭重开后保留 URL，加载 URL 后保留，加载本地文件成功后清空", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+
+    await wrapper.find("[data-wd-key='nav:open']").trigger("click");
+    const urlInput = () => wrapper.find("[data-wd-key='modal:open.url.input']");
+    await urlInput().setValue("https://example.com/remember.json");
+    await wrapper.find("[data-wd-key='modal:open'] .mut-modal__close").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:open']").exists()).toBe(false);
+
+    await wrapper.find("[data-wd-key='nav:open']").trigger("click");
+    expect((urlInput().element as HTMLInputElement).value).toBe("https://example.com/remember.json");
+
+    const style = createDemoStyle();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => style })));
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open']").exists()).toBe(false));
+    await wrapper.find("[data-wd-key='nav:open']").trigger("click");
+    expect((urlInput().element as HTMLInputElement).value).toBe("https://example.com/remember.json");
+
+    const file = new File([JSON.stringify(style)], "local.json", { type: "application/json" });
+    const fileInput = wrapper.find("[data-wd-key='modal:open.file.input']");
+    Object.defineProperty(fileInput.element, "files", { value: [file], configurable: true });
+    await fileInput.trigger("change");
+    await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open']").exists()).toBe(false));
+    await wrapper.find("[data-wd-key='nav:open']").trigger("click");
+    expect((urlInput().element as HTMLInputElement).value).toBe("");
+    vi.unstubAllGlobals();
     history.replaceState(null, "", "/");
     wrapper.unmount();
   });

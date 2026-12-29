@@ -29,7 +29,7 @@ describe("DataFunctionPanel", () => {
     expect(typeOptions).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
     expect((wrapper.find("[data-wd-key='function-type']").element as HTMLSelectElement).value).toBe("categorical");
     // 未设置 base 时输入框为空，placeholder 提示规范默认值
-    const baseInput = wrapper.find("[data-wd-key='function-base']");
+    const baseInput = wrapper.find("[data-wd-key='function-base'] input");
     expect((baseInput.element as HTMLInputElement).value).toBe("");
     expect(baseInput.attributes("placeholder")).toBe("1");
     expect((wrapper.find("[data-wd-key='function-property']").element as HTMLInputElement).value).toBe("kind");
@@ -40,7 +40,6 @@ describe("DataFunctionPanel", () => {
     expect((firstInputs[0].element as HTMLInputElement).value).toBe("0");
     expect((firstInputs[1].element as HTMLInputElement).value).toBe("a");
     expect((firstInputs[2].element as HTMLInputElement).value).toBe("#ff0000");
-    expect((firstInputs[3].element as HTMLInputElement).value).toBe("#ff0000");
   });
 
   it("切换为 interpolate 时转换为 zoom 函数，其它类型调用 changeDataFunctionType", async () => {
@@ -59,7 +58,7 @@ describe("DataFunctionPanel", () => {
 
   it("修改 base、property 与 default", async () => {
     const wrapper = mountPanel();
-    await wrapper.find("[data-wd-key='function-base']").setValue("2.5");
+    await wrapper.find("[data-wd-key='function-base'] input").setValue("2.5");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ ...categoricalValue, base: 2.5 }]);
 
     await wrapper.find("[data-wd-key='function-property']").setValue("level");

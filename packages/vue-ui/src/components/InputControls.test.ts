@@ -50,7 +50,7 @@ describe("对齐 React InputSpec 的输入控件", () => {
       props: { modelValue: ["top", [1, 2]] },
     });
     expect(wrapper.find("[data-wd-key='anchor-offset-row:0']").exists()).toBe(true);
-    const offsets = wrapper.findAll(".mut-anchor-offset__row input[type='number']");
+    const offsets = wrapper.findAll(".mut-anchor-offset__row input");
     expect(offsets.map(input => (input.element as HTMLInputElement).value)).toEqual(["1", "2"]);
 
     await offsets[0].setValue("5");

@@ -23,6 +23,7 @@
     "@maputnik/cordis": "*",
     "@maputnik/core": "*",
     "codemirror": "^6.0.2",
+    "color": "^5.0.3",
     "cordis": "^3.18.1",
     "vue": "^3.5.48"
   },

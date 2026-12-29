@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import NumberInput from "./NumberInput.vue";
 
 /**
  * 固定长度数组输入（对应 React InputArray / FieldSpec length 场景）：
@@ -11,6 +12,7 @@ const props = withDefaults(defineProps<{
   type?: "number" | "string";
   defaultValue?: unknown[];
   ariaLabel?: string;
+  dataWdKey?: string;
 }>(), {
   type: "string",
 });
@@ -47,32 +49,50 @@ function isComplete(values: DraftValue[]): boolean {
   return values.length === props.length && values.every(value => value !== undefined && value !== "");
 }
 
-function onInput(index: number, event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  const next = draft.value.slice();
-  next[index] = props.type === "number"
-    ? (raw === "" ? undefined : Number(raw))
-    : raw;
+function emitDraft(next: DraftValue[]) {
   draft.value = next;
   const output = isComplete(next) ? next as Array<string | number> : undefined;
   lastEmitted = JSON.stringify(output);
   emit("update:modelValue", output);
 }
+
+function onNumberInput(index: number, value: number | undefined) {
+  const next = draft.value.slice();
+  next[index] = value;
+  emitDraft(next);
+}
+
+function onInput(index: number, event: Event) {
+  const raw = (event.target as HTMLInputElement).value;
+  const next = draft.value.slice();
+  next[index] = raw;
+  emitDraft(next);
+}
 </script>
 
 <template>
-  <div class="mut-array-input">
-    <input
-      v-for="(_, index) in length"
-      :key="index"
-      class="mut-input"
-      :class="{ 'mut-input--number': type === 'number' }"
-      :type="type === 'number' ? 'number' : 'text'"
-      :value="draft[index] ?? ''"
-      :placeholder="placeholder(index)"
-      :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
-      :data-wd-key="`array-input:${index}`"
-      @change="onInput(index, $event)"
-    />
+  <div class="mut-array-input" :data-wd-key="dataWdKey">
+    <template v-for="(_, index) in length" :key="index">
+      <NumberInput
+        v-if="type === 'number'"
+        :model-value="typeof draft[index] === 'number' ? draft[index] as number : undefined"
+        :default-value="!hasAnyValue && Array.isArray(defaultValue) && typeof defaultValue[index] === 'number' ? defaultValue[index] as number : undefined"
+        :required="hasAnyValue"
+        :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+        :data-wd-key="`array-input:${index}`"
+        @update:model-value="onNumberInput(index, $event)"
+      />
+      <input
+        v-else
+        class="mut-input"
+        type="text"
+        :value="draft[index] ?? ''"
+        :placeholder="placeholder(index)"
+        :required="hasAnyValue"
+        :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+        :data-wd-key="`array-input:${index}`"
+        @change="onInput(index, $event)"
+      />
+    </template>
   </div>
 </template>

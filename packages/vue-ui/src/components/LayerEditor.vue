@@ -18,6 +18,7 @@ import FieldBlock from "./FieldBlock.vue";
 import JsonCodeEditor from "./JsonCodeEditor.vue";
 import PropertyGroup from "./PropertyGroup.vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
+import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
 
 /**
@@ -147,14 +148,22 @@ function onSourceLayerChange(value: string | undefined) {
   ctx.style.changeLayerProperty(index.value, null, "source-layer", value);
 }
 
-function onMinzoomChange(event: Event) {
+function onMinzoomRange(event: Event) {
   const raw = (event.target as HTMLInputElement).value;
   ctx.style.changeLayerProperty(index.value, null, "minzoom", raw === "" ? undefined : Number(raw));
 }
 
-function onMaxzoomChange(event: Event) {
+function onMinzoomChange(value: number | undefined) {
+  ctx.style.changeLayerProperty(index.value, null, "minzoom", value);
+}
+
+function onMaxzoomRange(event: Event) {
   const raw = (event.target as HTMLInputElement).value;
   ctx.style.changeLayerProperty(index.value, null, "maxzoom", raw === "" ? undefined : Number(raw));
+}
+
+function onMaxzoomChange(value: number | undefined) {
+  ctx.style.changeLayerProperty(index.value, null, "maxzoom", value);
 }
 
 function onCommentChange(event: Event) {
@@ -303,18 +312,16 @@ function onLayerJsonChange(value: unknown) {
                   :value="(layer as any).minzoom ?? 0"
                   :aria-label="`${t('Min Zoom')} range`"
                   data-wd-key="min-zoom.input-range"
-                  @input="onMinzoomChange"
+                  @input="onMinzoomRange"
                 />
-                <input
-                  class="mut-input mut-input--number"
-                  type="number"
-                  min="0"
-                  max="24"
-                  :value="(layer as any).minzoom ?? ''"
-                  :placeholder="String(minZoomSpec.default ?? 0)"
+                <NumberInput
+                  :model-value="typeof (layer as any).minzoom === 'number' ? (layer as any).minzoom : undefined"
+                  :default-value="Number(minZoomSpec.default ?? 0)"
+                  :min="0"
+                  :max="24"
                   :aria-label="t('Min Zoom')"
                   data-wd-key="min-zoom.input-text"
-                  @change="onMinzoomChange"
+                  @update:model-value="onMinzoomChange"
                 />
               </div>
             </FieldBlock>
@@ -330,18 +337,16 @@ function onLayerJsonChange(value: unknown) {
                   :value="(layer as any).maxzoom ?? 24"
                   :aria-label="`${t('Max Zoom')} range`"
                   data-wd-key="max-zoom.input-range"
-                  @input="onMaxzoomChange"
+                  @input="onMaxzoomRange"
                 />
-                <input
-                  class="mut-input mut-input--number"
-                  type="number"
-                  min="0"
-                  max="24"
-                  :value="(layer as any).maxzoom ?? ''"
-                  :placeholder="String(maxZoomSpec.default ?? 24)"
+                <NumberInput
+                  :model-value="typeof (layer as any).maxzoom === 'number' ? (layer as any).maxzoom : undefined"
+                  :default-value="Number(maxZoomSpec.default ?? 24)"
+                  :min="0"
+                  :max="24"
                   :aria-label="t('Max Zoom')"
                   data-wd-key="max-zoom.input-text"
-                  @change="onMaxzoomChange"
+                  @update:model-value="onMaxzoomChange"
                 />
               </div>
             </FieldBlock>

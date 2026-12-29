@@ -31,7 +31,7 @@ describe("ZoomFunctionPanel", () => {
     const typeOptions = wrapper.find("[data-wd-key='function-type']").findAll("option").map(o => o.element.value);
     expect(typeOptions).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
 
-    const baseInput = wrapper.find("[data-wd-key='function-base']");
+    const baseInput = wrapper.find("[data-wd-key='function-base'] input");
     expect((baseInput.element as HTMLInputElement).value).toBe("1.5");
 
     const rows = wrapper.findAll(".mut-stops-table tbody tr");
@@ -42,7 +42,7 @@ describe("ZoomFunctionPanel", () => {
 
   it("修改 base、zoom 与输出值会生成新的 zoom 函数", async () => {
     const wrapper = mountPanel();
-    await wrapper.find("[data-wd-key='function-base']").setValue("2");
+    await wrapper.find("[data-wd-key='function-base'] input").setValue("2");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ base: 2, stops: [[0, 1], [10, 5]] }]);
 
     const firstRow = wrapper.findAll(".mut-stops-table tbody tr")[0];
@@ -56,7 +56,7 @@ describe("ZoomFunctionPanel", () => {
 
   it("清空 base 会移除 base 字段，清空 zoom 使用停靠点原值", async () => {
     const wrapper = mountPanel();
-    await wrapper.find("[data-wd-key='function-base']").setValue("");
+    await wrapper.find("[data-wd-key='function-base'] input").setValue("");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ stops: [[0, 1], [10, 5]] }]);
   });
 

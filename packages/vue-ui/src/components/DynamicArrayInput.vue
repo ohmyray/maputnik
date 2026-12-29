@@ -4,6 +4,7 @@ import { capitalize, type FieldSpec } from "@maputnik/core";
 import EnumInput from "./EnumInput.vue";
 import ColorInput from "./ColorInput.vue";
 import UrlInput from "./UrlInput.vue";
+import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
 
 /**
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<{
   ariaLabel?: string;
   itemDataWdKey?: string;
   addDataWdKey?: string;
+  dataWdKey?: string;
 }>(), {
   type: "string",
 });
@@ -48,9 +50,8 @@ function changeValue(index: number, value: unknown) {
   emit("update:modelValue", next);
 }
 
-function onNumberChange(index: number, event: Event) {
-  const raw = (event.target as HTMLInputElement).value;
-  changeValue(index, raw === "" ? undefined : Number(raw));
+function onNumberChange(index: number, value: number | undefined) {
+  changeValue(index, value);
 }
 
 function onTextChange(index: number, value: string | undefined) {
@@ -82,7 +83,7 @@ function deleteValue(index: number) {
 </script>
 
 <template>
-  <div class="mut-dynamic-array">
+  <div class="mut-dynamic-array" :data-wd-key="dataWdKey">
     <div
       v-for="(value, index) in values"
       :key="index"
@@ -90,13 +91,12 @@ function deleteValue(index: number) {
       :data-wd-key="`dynamic-array-item:${index}`"
     >
       <div class="mut-dynamic-array__content">
-        <input
+        <NumberInput
           v-if="type === 'number'"
-          class="mut-input mut-input--number"
-          type="number"
-          :value="value ?? ''"
+          :model-value="typeof value === 'number' ? value : undefined"
           :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
-          @change="onNumberChange(index, $event)"
+          :data-wd-key="itemDataWdKey ?? `dynamic-array-number:${index}`"
+          @update:model-value="onNumberChange(index, $event)"
         />
         <EnumInput
           v-else-if="type === 'enum'"
@@ -109,6 +109,7 @@ function deleteValue(index: number) {
           v-else-if="type === 'color'"
           :model-value="value"
           :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+          :data-wd-key="itemDataWdKey"
           @update:model-value="onColorChange(index, $event)"
         />
         <UrlInput

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { PUBLIC_STYLES, ensureStyleValidity, type StyleSpecificationWithId } from "@maputnik/core";
 import ModalShell from "./ModalShell.vue";
 import UrlInput from "../UrlInput.vue";
@@ -9,13 +9,26 @@ import { t } from "../../i18n";
  * 打开样式弹窗（对应 React 版 ModalOpen.tsx）：
  * 本地文件（点击或拖放）、远程 URL、公共样式画廊三种入口。
  */
-defineProps<{ fileHandle?: FileSystemFileHandle | null }>();
+const props = withDefaults(defineProps<{
+  fileHandle?: FileSystemFileHandle | null;
+  url?: string;
+}>(), {
+  fileHandle: null,
+  url: "",
+});
 const emit = defineEmits<{
   (e: "close"): void;
   (e: "open", style: StyleSpecificationWithId, fileHandle?: FileSystemFileHandle | null): void;
+  (e: "update:url", value: string): void;
 }>();
 
-const url = ref("");
+const url = ref(props.url ?? "");
+watch(() => props.url, value => {
+  if (value !== undefined && value !== url.value) url.value = value ?? "";
+});
+watch(url, value => {
+  emit("update:url", value);
+}, { flush: "sync" });
 const error = ref("");
 const loading = ref(false);
 const loadingLabel = ref("");
@@ -47,6 +60,7 @@ async function openFileText(text: string, label: string, handle?: FileSystemFile
   try {
     const parsed = parseStyle(JSON.parse(text));
     if (id !== requestId) return;
+    url.value = "";
     finish(parsed, handle);
   } catch (err) {
     if (id !== requestId) return;
@@ -71,6 +85,7 @@ async function loadFromUrl(target?: string) {
     if (!response.ok) throw new Error(t("Failed to load style"));
     const json = await response.json();
     if (id !== requestId) return;
+    url.value = raw;
     finish(parseStyle(json));
   } catch (err) {
     if (id !== requestId) return;

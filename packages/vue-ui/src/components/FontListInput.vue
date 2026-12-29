@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   modelValue?: string[];
   fonts?: string[];
   ariaLabel?: string;
+  dataWdKey?: string;
 }>(), {
   modelValue: () => [],
   fonts: () => [],
@@ -51,7 +52,7 @@ function removeAt(index: number) {
 </script>
 
 <template>
-  <ul class="mut-font-list">
+  <ul class="mut-font-list" :data-wd-key="dataWdKey">
     <li v-for="(value, index) in rows" :key="index" class="mut-font-list__item">
       <input
         class="mut-input"

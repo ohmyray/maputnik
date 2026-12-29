@@ -444,6 +444,26 @@ describe("ModalOpen", () => {
     expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("layers");
   });
 
+  it("受控 URL 通过 update:url 同步，本地文件打开成功后清空 URL", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response(testStyle())));
+    const wrapper = mount(ModalOpen, { props: { url: "https://example.com/remember.json" } });
+    const input = wrapper.find("[data-wd-key='modal:open.url.input']");
+    expect((input.element as HTMLInputElement).value).toBe("https://example.com/remember.json");
+    await input.setValue("https://example.com/next.json");
+    expect(wrapper.emitted("update:url")!.at(-1)).toEqual(["https://example.com/next.json"]);
+
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.emitted("open")).toBeTruthy());
+    expect(wrapper.emitted("update:url")!.at(-1)).toEqual(["https://example.com/next.json"]);
+
+    const file = new File([JSON.stringify(testStyle())], "local.json", { type: "application/json" });
+    Object.defineProperty(wrapper.find("[data-wd-key='modal:open.file.input']").element, "files", { value: [file], configurable: true });
+    await wrapper.find("[data-wd-key='modal:open.file.input']").trigger("change");
+    await vi.waitFor(() => expect(wrapper.emitted("open")!.length).toBe(2));
+    expect(wrapper.emitted("update:url")!.at(-1)).toEqual([""]);
+    expect((wrapper.find("[data-wd-key='modal:open.url.input']").element as HTMLInputElement).value).toBe("");
+  });
+
   it("空 URL 报错；加载中可取消；支持本地文件和公共画廊", async () => {
     const wrapper = mount(ModalOpen);
     await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");

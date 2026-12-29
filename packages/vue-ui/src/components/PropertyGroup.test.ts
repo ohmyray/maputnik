@@ -22,7 +22,7 @@ describe("PropertyGroup", () => {
     expect(fields[0].find(".mut-field__label").text()).toContain("颜色");
     expect(fields[1].find(".mut-field__label").text()).toContain("不透明度");
     expect((fields[0].find("input[type='text']").element as HTMLInputElement).value).toBe("#3366ff");
-    expect((fields[1].find("input[type='number']").element as HTMLInputElement).value).toBe("0.8");
+    expect((fields[1].find("[data-wd-key='spec-field-input:fill-opacity']").element as HTMLInputElement).value).toBe("0.8");
   });
 
   it("修改 paint 属性时派发 change(group, property, value)", async () => {
@@ -30,7 +30,7 @@ describe("PropertyGroup", () => {
     const wrapper = mountWithCordis(PropertyGroup, ctx, {
       props: { layer: fillLayer, groupFields: ["fill-color", "fill-opacity"], errors: {} },
     });
-    await wrapper.find("[data-wd-key='spec-field-container:fill-opacity'] input[type='number']").setValue("0.5");
+    await wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").setValue("0.5");
     expect(wrapper.emitted("change")![0]).toEqual(["paint", "fill-opacity", 0.5]);
 
     await wrapper.find("[data-wd-key='spec-field-container:fill-color'] input[type='text']").setValue("#ff0000");

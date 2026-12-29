@@ -9,6 +9,7 @@ import ColorInput from "./ColorInput.vue";
 import ArrayInput from "./ArrayInput.vue";
 import DynamicArrayInput from "./DynamicArrayInput.vue";
 import VariableAnchorOffsetCollectionInput from "./VariableAnchorOffsetCollectionInput.vue";
+import NumberInput from "./NumberInput.vue";
 import { cordisContextKey } from "../context";
 import { t } from "../i18n";
 
@@ -41,6 +42,10 @@ if (ctx) {
 const type = computed(() => props.fieldSpec?.type ?? "string");
 const ariaLabel = computed(() => props.ariaLabel ?? props.fieldName ?? "value");
 const dataWdKey = computed(() => props.fieldName ? `spec-field-input:${props.fieldName}` : undefined);
+const fieldWdKey = computed(() => props.fieldName ? `spec-field:${props.fieldName}` : undefined);
+const booleanValue = computed(() => (
+  props.modelValue === undefined ? Boolean(props.fieldSpec?.default) : Boolean(props.modelValue)
+));
 const isIconProperty = computed(() => !!props.fieldName && ICON_PROPERTIES.includes(props.fieldName));
 const isFontProperty = computed(() => props.fieldName === "text-font");
 
@@ -77,16 +82,6 @@ function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value;
 }
 
-function onNumberChange(event: Event) {
-  const raw = inputValue(event);
-  if (raw === "") {
-    emit("update:modelValue", undefined);
-    return;
-  }
-  const num = Number(raw);
-  emit("update:modelValue", Number.isNaN(num) ? undefined : num);
-}
-
 function onTextChange(event: Event) {
   const raw = inputValue(event);
   emit("update:modelValue", raw === "" ? undefined : raw);
@@ -102,142 +97,150 @@ function onLiteralChange(value: unknown) {
 </script>
 
 <template>
-  <FontListInput
-    v-if="isFontProperty"
-    :model-value="Array.isArray(modelValue) ? modelValue.map(String) : []"
-    :fonts="stringSuggestions"
-    :aria-label="ariaLabel"
-    @update:model-value="onLiteralChange"
-  />
-
-  <SpritePicker
-    v-else-if="isIconProperty"
-    :model-value="typeof modelValue === 'string' ? modelValue : undefined"
-    :sprites="spriteCatalog"
-    :suggestions="stringSuggestions"
-    :aria-label="ariaLabel"
-    @update:model-value="onLiteralChange"
-  />
-
-  <template v-else-if="type === 'number'">
-    <input
-      class="mut-input mut-input--number"
-      type="number"
-      :value="modelValue ?? ''"
-      :min="fieldSpec.minimum"
-      :max="fieldSpec.maximum"
-      :placeholder="fieldSpec.default !== undefined ? String(fieldSpec.default) : ''"
+  <div class="mut-spec-field" :data-wd-key="fieldWdKey">
+    <FontListInput
+      v-if="isFontProperty"
+      :model-value="Array.isArray(modelValue) ? modelValue.map(String) : []"
+      :fonts="stringSuggestions"
       :aria-label="ariaLabel"
       :data-wd-key="dataWdKey"
-      @change="onNumberChange"
+      @update:model-value="onLiteralChange"
     />
-  </template>
 
-  <template v-else-if="type === 'boolean'">
-    <label class="mut-checkbox">
-      <input
-        type="checkbox"
-        :checked="!!modelValue"
+    <SpritePicker
+      v-else-if="isIconProperty"
+      :model-value="typeof modelValue === 'string' ? modelValue : undefined"
+      :sprites="spriteCatalog"
+      :suggestions="stringSuggestions"
+      :aria-label="ariaLabel"
+      :data-wd-key="dataWdKey"
+      @update:model-value="onLiteralChange"
+    />
+
+    <template v-else-if="type === 'number'">
+      <NumberInput
+        :model-value="typeof modelValue === 'number' ? modelValue : undefined"
+        :default-value="typeof fieldSpec.default === 'number' ? fieldSpec.default : undefined"
+        :min="fieldSpec.minimum"
+        :max="fieldSpec.maximum"
         :aria-label="ariaLabel"
         :data-wd-key="dataWdKey"
-        @change="onCheckboxChange"
+        @update:model-value="onLiteralChange"
       />
-      <span>{{ modelValue ? "true" : "false" }}</span>
-    </label>
-  </template>
+    </template>
 
-  <template v-else-if="type === 'enum'">
-    <EnumInput
-      :model-value="typeof modelValue === 'string' ? modelValue : undefined"
-      :default-value="typeof fieldSpec.default === 'string' ? fieldSpec.default : undefined"
-      :options="enumOptions"
-      :aria-label="ariaLabel"
-      :data-wd-key="dataWdKey"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'boolean'">
+      <label class="mut-checkbox">
+        <input
+          type="checkbox"
+          :checked="booleanValue"
+          :aria-label="ariaLabel"
+          :data-wd-key="dataWdKey"
+          @change="onCheckboxChange"
+        />
+        <span>{{ booleanValue ? "true" : "false" }}</span>
+      </label>
+    </template>
 
-  <template v-else-if="type === 'color'">
-    <ColorInput
-      :model-value="modelValue"
-      :default-value="fieldSpec.default"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'enum'">
+      <EnumInput
+        :model-value="typeof modelValue === 'string' ? modelValue : undefined"
+        :default-value="typeof fieldSpec.default === 'string' ? fieldSpec.default : undefined"
+        :options="enumOptions"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
 
-  <template v-else-if="type === 'array'">
-    <ArrayInput
-      v-if="arrayLength > 0"
-      :model-value="modelValue"
-      :length="arrayLength"
-      :type="arrayItemType"
-      :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default : undefined"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-    <DynamicArrayInput
-      v-else
-      :model-value="dynamicArrayValue"
-      :type="dynamicArrayType"
-      :field-spec="fieldSpec"
-      :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default : undefined"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'color'">
+      <ColorInput
+        :model-value="modelValue"
+        :default-value="fieldSpec.default"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
 
-  <template v-else-if="type === 'numberArray' || type === 'padding'">
-    <DynamicArrayInput
-      :model-value="scalarAsArray"
-      type="number"
-      :field-spec="fieldSpec"
-      :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default : undefined"
-      :max-length="type === 'padding' ? 4 : undefined"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'array'">
+      <ArrayInput
+        v-if="arrayLength > 0"
+        :model-value="modelValue"
+        :length="arrayLength"
+        :type="arrayItemType"
+        :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default : undefined"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+      <DynamicArrayInput
+        v-else
+        :model-value="dynamicArrayValue"
+        :type="dynamicArrayType"
+        :field-spec="fieldSpec"
+        :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default : undefined"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
 
-  <template v-else-if="type === 'colorArray'">
-    <DynamicArrayInput
-      :model-value="scalarAsArray"
-      type="color"
-      :field-spec="fieldSpec"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'numberArray' || type === 'padding'">
+      <DynamicArrayInput
+        :model-value="scalarAsArray"
+        type="number"
+        :field-spec="fieldSpec"
+        :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default : undefined"
+        :max-length="type === 'padding' ? 4 : undefined"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
 
-  <template v-else-if="type === 'variableAnchorOffsetCollection'">
-    <VariableAnchorOffsetCollectionInput
-      :model-value="modelValue"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'colorArray'">
+      <DynamicArrayInput
+        :model-value="scalarAsArray"
+        type="color"
+        :field-spec="fieldSpec"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
 
-  <template v-else-if="type === 'string' || type === 'resolvedImage' || type === 'formatted'">
-    <input
-      class="mut-input"
-      type="text"
-      :value="modelValue ?? ''"
-      :list="stringSuggestions.length ? listId : undefined"
-      :placeholder="fieldSpec.default !== undefined ? String(fieldSpec.default) : t('No value')"
-      :aria-label="ariaLabel"
-      :data-wd-key="dataWdKey"
-      @change="onTextChange"
-    />
-    <datalist v-if="stringSuggestions.length" :id="listId">
-      <option v-for="suggestion in stringSuggestions" :key="suggestion" :value="suggestion"></option>
-    </datalist>
-  </template>
+    <template v-else-if="type === 'variableAnchorOffsetCollection'">
+      <VariableAnchorOffsetCollectionInput
+        :model-value="modelValue"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
 
-  <template v-else>
-    <JsonLiteralInput
-      :model-value="modelValue"
-      :aria-label="ariaLabel"
-      @update:model-value="onLiteralChange"
-    />
-  </template>
+    <template v-else-if="type === 'string' || type === 'resolvedImage' || type === 'formatted'">
+      <input
+        class="mut-input"
+        type="text"
+        :value="modelValue ?? ''"
+        :list="stringSuggestions.length ? listId : undefined"
+        :placeholder="fieldSpec.default !== undefined ? String(fieldSpec.default) : t('No value')"
+        :aria-label="ariaLabel"
+        :data-wd-key="dataWdKey"
+        @change="onTextChange"
+      />
+      <datalist v-if="stringSuggestions.length" :id="listId">
+        <option v-for="suggestion in stringSuggestions" :key="suggestion" :value="suggestion"></option>
+      </datalist>
+    </template>
+
+    <template v-else>
+      <JsonLiteralInput
+        :model-value="modelValue"
+        :aria-label="ariaLabel"
+        @update:model-value="onLiteralChange"
+      />
+    </template>
+  </div>
 </template>

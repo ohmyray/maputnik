@@ -60,7 +60,7 @@ describe("SpritePicker", () => {
     expect(wrapper.findAll("[data-wd-key^='sprite-option:']").map(n => n.text())).toEqual(["airport", "park"]);
     await input.setValue("pa");
     expect(wrapper.findAll("[data-wd-key^='sprite-option:']").map(n => n.text())).toEqual(["park"]);
-    await wrapper.find("[data-wd-key='sprite-option:park']").trigger("mousedown");
+    await wrapper.find("[data-wd-key='sprite-option:park']").trigger("click");
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["park"]);
   });
 });
@@ -100,7 +100,7 @@ describe("SpecValueInput 字体与图标属性分派", () => {
     await input.setValue("");
     await input.trigger("focus");
     expect(wrapper.findAll("[data-wd-key^='sprite-option:']")).toHaveLength(2);
-    await wrapper.find("[data-wd-key='sprite-option:park']").trigger("mousedown");
+    await wrapper.find("[data-wd-key='sprite-option:park']").trigger("click");
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual(["park"]);
   });
 });

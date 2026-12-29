@@ -55,6 +55,7 @@ const MODAL_NAMES: ModalName[] = [
 ];
 const openModals = ref<ModalName[]>([]);
 const fileHandle = ref<FileSystemFileHandle | null>(null);
+const openStyleUrl = ref("");
 const mapView = ref<MapViewMode>(readInitialView());
 const filterName = computed(() => filterNameForView(mapView.value));
 
@@ -376,6 +377,8 @@ onBeforeUnmount(() => {
     <ModalOpen
       v-if="isModalOpen('open')"
       :file-handle="fileHandle"
+      :url="openStyleUrl"
+      @update:url="openStyleUrl = $event"
       @close="closeModal('open')"
       @open="openStyle"
     />

@@ -165,7 +165,7 @@ describe("LayerEditor", () => {
     const ctx = createTestContext();
     const wrapper = mountEditor(ctx, 1);
 
-    await wrapper.find("[data-wd-key='spec-field-container:fill-opacity'] input[type='number']").setValue("0.4");
+    await wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").setValue("0.4");
     expect((ctx.style.layers[1] as any).paint["fill-opacity"]).toBe(0.4);
 
     // 过滤器：为 pois 图层（索引 2）添加一条过滤器

@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import EnumInput from "./EnumInput.vue";
 import { t } from "../i18n";
+import NumberInput from "./NumberInput.vue";
 
 /**
  * variableAnchorOffsetCollection 输入（对应 React InputVariableAnchorOffsetCollection）：
@@ -10,6 +11,7 @@ import { t } from "../i18n";
 const props = defineProps<{
   modelValue?: unknown;
   ariaLabel?: string;
+  dataWdKey?: string;
 }>();
 
 const emit = defineEmits<{
@@ -39,16 +41,12 @@ function changeAnchor(rowIndex: number, anchor: string) {
   emit("update:modelValue", next);
 }
 
-function changeOffset(rowIndex: number, axis: 0 | 1, raw: string) {
+function changeOffset(rowIndex: number, axis: 0 | 1, value: number | undefined) {
   const next = values.value.slice();
   const current = Array.isArray(next[rowIndex * 2 + 1]) ? next[rowIndex * 2 + 1].slice() : [0, 0];
-  current[axis] = raw === "" ? 0 : Number(raw);
+  current[axis] = value ?? 0;
   next[rowIndex * 2 + 1] = current;
   emit("update:modelValue", next);
-}
-
-function onOffsetInput(rowIndex: number, axis: 0 | 1, event: Event) {
-  changeOffset(rowIndex, axis, (event.target as HTMLInputElement).value);
 }
 
 function addValue() {
@@ -63,7 +61,7 @@ function deleteValue(rowIndex: number) {
 </script>
 
 <template>
-  <div class="mut-anchor-offset">
+  <div class="mut-anchor-offset" :data-wd-key="dataWdKey">
     <div
       v-for="(row, index) in rows"
       :key="index"
@@ -76,19 +74,15 @@ function deleteValue(rowIndex: number) {
         :aria-label="`${ariaLabel ?? 'value'} row ${index + 1} anchor`"
         @update:model-value="changeAnchor(index, $event)"
       />
-      <input
-        class="mut-input mut-input--number"
-        type="number"
-        :value="row.x"
+      <NumberInput
+        :model-value="row.x"
         :aria-label="`${ariaLabel ?? 'value'} row ${index + 1} X offset`"
-        @change="onOffsetInput(index, 0, $event)"
+        @update:model-value="changeOffset(index, 0, $event)"
       />
-      <input
-        class="mut-input mut-input--number"
-        type="number"
-        :value="row.y"
+      <NumberInput
+        :model-value="row.y"
         :aria-label="`${ariaLabel ?? 'value'} row ${index + 1} Y offset`"
-        @change="onOffsetInput(index, 1, $event)"
+        @update:model-value="changeOffset(index, 1, $event)"
       />
       <button
         type="button"
