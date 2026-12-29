@@ -31,6 +31,8 @@ type PopupState = {
 };
 
 const popup = ref<PopupState | null>(null);
+/** 检查器模式点击要素后固定弹窗，避免悬停移动时弹窗跟随指针导致无法点击关闭/查看。 */
+let inspectHoverBlocked = false;
 let offs: Array<() => void> = [];
 
 /* ------------------------------ 搜索 ------------------------------ */
@@ -43,7 +45,10 @@ const searchError = ref("");
 
 async function runSearch() {
   const q = query.value.trim();
-  if (q === "") return;
+  if (q === "") {
+    clearSearch();
+    return;
+  }
   results.value = [];
   searchError.value = "";
   searchTouched.value = true;
@@ -139,18 +144,34 @@ const popupStyle = computed(() => {
   };
 });
 
+function resetPopup() {
+  popup.value = null;
+  inspectHoverBlocked = false;
+}
+
 function selectLayer(layerId: string) {
   ctx.style.selectLayerById(layerId);
-  popup.value = null;
+  resetPopup();
 }
 
 function handleClick(event: MapFeatureEvent) {
   if (event.features.length === 0) {
-    popup.value = null;
+    resetPopup();
+    return;
+  }
+  if (ctx.map.inspectModeEnabled) {
+    // 对应 React 版 maplibre-gl-inspect 的 blockHoverPopupOnClick：点击后固定属性弹窗。
+    inspectHoverBlocked = true;
+    popup.value = {
+      kind: "feature",
+      x: event.point.x,
+      y: event.point.y,
+      features: event.features,
+    };
     return;
   }
   popup.value = {
-    kind: ctx.map.inspectModeEnabled ? "feature" : "layer",
+    kind: "layer",
     x: event.point.x,
     y: event.point.y,
     features: event.features,
@@ -158,7 +179,7 @@ function handleClick(event: MapFeatureEvent) {
 }
 
 function handleHover(event: MapFeatureEvent | null) {
-  if (!ctx.map.inspectModeEnabled) return;
+  if (!ctx.map.inspectModeEnabled || inspectHoverBlocked) return;
   if (!event || event.features.length === 0) {
     if (popup.value?.kind === "feature") popup.value = null;
     return;
@@ -176,7 +197,7 @@ onMounted(() => {
     ctx.on("map/click", handleClick),
     ctx.on("map/hover", handleHover),
     ctx.on("map/mode", () => {
-      popup.value = null;
+      resetPopup();
     }),
     ctx.on("map/ready", () => {
       // MapLibre 重新挂载/渲染器切换后补齐导航控件；OpenLayers 后端为 no-op
@@ -249,7 +270,7 @@ function closeMapError() {
       :style="popupStyle"
       :data-wd-key="popup.kind === 'layer' ? 'feature-layer-popup' : 'feature-property-popup'"
     >
-      <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="popup = null">×</button>
+      <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="resetPopup">×</button>
 
       <template v-if="popup.kind === 'layer'">
         <div v-for="group in layerGroups" :key="group.sourceLayer" class="mut-map-popup__group">

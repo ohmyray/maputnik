@@ -349,12 +349,38 @@ describe("MapPreview 组件", () => {
     expect(popup.text()).toContain("classlake");
     expect(popup.text()).toContain("meta{\"a\":1}");
 
-    // 点击也会显示属性弹窗
+    // 点击会固定属性弹窗（blockHoverPopupOnClick），移出要素/鼠标离开画布都不再关闭
     map.emit("click", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();
     expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(true);
 
+    map.emit("mousemove", { point: { x: 99, y: 99 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").attributes("style")).toContain("left: 42px");
+    map.features = [];
     map.emit("mouseout", {});
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(true);
+
+    // 关闭按钮解除固定并清除弹窗，之后悬停重新生效
+    await wrapper.find("[data-wd-key='feature-property-popup'] .mut-map-popup__close").trigger("click");
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(false);
+    map.features = [{ id: 7, source: "places", sourceLayer: "water", properties: { class: "lake" }, geometry: { type: "Polygon" } }];
+    map.emit("mousemove", { point: { x: 44, y: 55 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(true);
+    map.features = [];
+    map.emit("mouseout", {});
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(false);
+
+    // 点击空白同样解除固定
+    map.features = [{ id: 7, source: "places", sourceLayer: "water", properties: { class: "lake" }, geometry: { type: "Polygon" } }];
+    map.emit("click", { point: { x: 20, y: 20 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(true);
+    map.features = [];
+    map.emit("click", { point: { x: 10, y: 10 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();
     expect(wrapper.find("[data-wd-key='feature-property-popup']").exists()).toBe(false);
     wrapper.unmount();
@@ -387,6 +413,17 @@ describe("MapPreview 组件", () => {
     expect(wrapper.find(".mut-map-preview__search-empty").text()).toBe("未找到匹配地点");
     await wrapper.find(".mut-map-preview__search .mut-link-btn").trigger("click");
     expect((wrapper.find("[data-wd-key='map-search-input']").element as HTMLInputElement).value).toBe("");
+
+    // 空结果后清空输入并提交：清除旧结果/未找到提示，不残留过期空状态
+    await wrapper.find("[data-wd-key='map-search-input']").setValue("none");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.find(".mut-map-preview__search-empty").text()).toBe("未找到匹配地点");
+    await wrapper.find("[data-wd-key='map-search-input']").setValue("");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    expect(wrapper.find(".mut-map-preview__search-empty").exists()).toBe(false);
     wrapper.unmount();
   });
 });

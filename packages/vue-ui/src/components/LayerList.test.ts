@@ -147,6 +147,39 @@ describe("LayerList", () => {
     expect(group.attributes("aria-expanded")).toBe("true");
   });
 
+  it("展开分组后复制/插入图层仍保持展开（不因索引键变化折叠）", async () => {
+    const ctx = createTestContext(createEmptyStyle());
+    ctx.style.load({
+      version: 8,
+      id: "group-style",
+      name: "Group Style",
+      sources: { places: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      layers: [
+        { id: "water-fill", type: "fill", source: "places" },
+        { id: "water-dot", type: "circle", source: "places" },
+        { id: "road-low", type: "line", source: "places" },
+      ],
+    } as any);
+    const wrapper = mountWithCordis(LayerList, ctx);
+    const waterToggle = wrapper.find("[data-wd-key='layer-group:water']");
+    expect(waterToggle.attributes("aria-expanded")).toBe("false");
+    await waterToggle.trigger("click");
+    expect(wrapper.find("[data-wd-key='layer-group:water']").attributes("aria-expanded")).toBe("true");
+
+    // 复制组内图层：副本插入后组起始索引由 1 变为 2，分组键随之变化
+    ctx.style.duplicateLayer(1);
+    await wrapper.vm.$nextTick();
+    const group = wrapper.find("[data-wd-key='layer-group:water']");
+    expect(group.attributes("aria-expanded")).toBe("true");
+    expect(wrapper.findAll("[data-wd-key^='layer-list-item:']").map(n => n.attributes("data-wd-key"))).toEqual(
+      expect.arrayContaining([
+        "layer-list-item:water-fill",
+        "layer-list-item:water-dot",
+        "layer-list-item:water-dot-copy",
+      ]),
+    );
+  });
+
   it("头部 Add Layer 按钮打开 ModalAddLayer 弹窗", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(LayerList, ctx);

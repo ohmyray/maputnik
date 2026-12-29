@@ -60,12 +60,10 @@ const groups = computed(() => buildGroups(state.layers.value));
 
 // 对应 React preserveLayerGroupState：按存活的 layer id 延续折叠/展开状态，
 // 删除后相邻组合并时，只要有一边原本展开，合并后的组保持展开。
-let previousLayers: StyleLayer[] | null = null;
+// 直接初始化为当前图层列表：watch 非 immediate，若用延迟初始化，
+// 首次图层变化（如复制/插入图层导致索引键偏移）会跳过状态迁移并错误折叠分组。
+let previousLayers: StyleLayer[] = state.layers.value;
 watch(() => state.layers.value, (nextLayers) => {
-  if (!previousLayers) {
-    previousLayers = nextLayers;
-    return;
-  }
   const collapsedByLayer = new Map<string, boolean>();
   for (const group of buildGroups(previousLayers)) {
     const collapsedValue = isGroupCollapsed(group.key);
