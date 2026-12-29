@@ -17,7 +17,8 @@ description: "启动 Vue 编辑器、运行测试与构建产物，以及 React 
 ## 安装依赖
 
 ```bash
-cd /Users/zhongrui/workspace/@maplibre/maputnik
+# 进入克隆后的仓库根目录（包含 package.json、packages/ 与 apps/）
+cd maputnik
 npm install
 ```
 

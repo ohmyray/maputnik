@@ -20,6 +20,7 @@ export type {
   MapboxGlRuntime,
   MapFactory,
   MapRenderer,
+  MapSearchProvider,
   MapServiceConfig,
   MapboxGlScriptEngineOptions,
 } from "./map-service";

@@ -115,7 +115,7 @@ this.applyStyle(nextStyle, { addRevision, save, selectedLayerIndex });
 - Vue 版只支持当前 style-spec 中存在的图层类型（不添加 `sky` 等规范未支持的图层类型；样式设置中是否出现 sky/fog/terrain 字段取决于规范的版本支持）。
 - 各 workspace 包以 TypeScript 源码形式直出（`main` / `exports` 指向 `./src/index.ts`），由 Vite / Vitest / vue-tsc 直接消费，没有单独的构建产物；这是为了 monorepo 内的即时热更新体验。
 - OpenLayers 是实验渲染器，不追求与 MapLibre 完全一致的 pitch / 调试能力。
-- 文档站使用 `@israyyo/batfish@2.4.10`（当前 npm 最新发布版）并作为独立 `docs-site/` 包管理，因为该版本的 peerDependencies 仅声明 React 15–18，而根仓库使用 React 19。
+- 文档站使用锁定版本 `@israyyo/batfish@2.4.10` 并作为独立 `docs-site/` 包管理，因为该版本的 peerDependencies 仅声明 React 15–18，而根仓库使用 React 19。
 
 更细的服务与数据流说明见：
 

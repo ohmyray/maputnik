@@ -3,7 +3,8 @@
  * 1. navigation.ts 的每个条目都指向存在的 Markdown 页面，且覆盖全部页面；
  * 2. 每篇 Markdown 都有 front matter（title/description）、H1 与成对代码围栏；
  * 3. 站内 Markdown 链接都能解析到现有页面；
- * 4. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步。
+ * 4. 文档不包含本机绝对路径或内部环境标识（保证跨机器/跨平台可读）；
+ * 5. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -17,6 +18,25 @@ const searchIndexScript = path.join(siteRoot, "scripts", "generate-search-index.
 
 const errors = [];
 let internalLinkCount = 0;
+
+/**
+ * 文档可移植性规则：命中说明文档写死了某台机器/某个私有环境的路径或标识。
+ * 占位符（如 `<name>`、`<project>`、`...`）与相对路径不命中。
+ */
+const portabilityRules = [
+  {
+    name: "macOS / Linux 用户目录绝对路径",
+    re: /\/(?:Users|home)\/(?!<)[A-Za-z0-9._-]+\//g,
+  },
+  {
+    name: "Windows 用户目录 / 工作区绝对路径",
+    re: /[A-Za-z]:\\(?:Users|Workspace)\\(?!<)/gi,
+  },
+  {
+    name: "内部设备或环境 ID",
+    re: /(?:client:\d{4,}:\d+|DESKTOP-[A-Z0-9]{4,})/g,
+  },
+];
 
 function relativePosix(from, to) {
   return path.relative(from, to).split(path.sep).join("/");
@@ -122,6 +142,19 @@ for (const relative of pageSet) {
   }
 
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
+
+  // 文档可移植性：逐行扫描（代码块内的示例同样不应写死本机路径）
+  lines.forEach((line, index) => {
+    for (const rule of portabilityRules) {
+      rule.re.lastIndex = 0;
+      for (const match of line.matchAll(rule.re)) {
+        errors.push(
+          `${relative}: 第 ${index + 1} 行包含${rule.name} "${match[0]}"，请改用相对路径或占位符`,
+        );
+      }
+    }
+  });
+
   let inFence = false;
   let fenceLine = 0;
   let fenceChar = "";
@@ -234,5 +267,5 @@ if (errors.length > 0) {
 
 console.log(
   `文档检查通过：${pageSet.size} 篇 Markdown、${navItems.length} 条导航、`
-  + `${searchPages.length} 条搜索元数据、${internalLinkCount} 个站内链接。`,
+  + `${searchPages.length} 条搜索元数据、${internalLinkCount} 个站内链接、可移植性检查通过。`,
 );

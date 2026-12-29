@@ -50,6 +50,8 @@ import {
 ```ts
 export type StyleSpecificationWithId = StyleSpecification & { id: string };
 export type StyleLayer = LayerSpecification;
+export type StyleSource = StyleSourceSpecification;
+export type PropertyGroupName = "paint" | "layout";
 
 export type SourceWithLayers = SourceSpecification & {
   layers: string[];
@@ -80,6 +82,23 @@ export type DataFunctionValue = {
   base?: number;
   stops: DataStop[];
   [key: string]: any;
+};
+
+/** 样式提交时是否持久化 / 记录历史（供底层提交选项复用） */
+export type OnStyleChangedOpts = {
+  save?: boolean;
+  addRevision?: boolean;
+  initialLoad?: boolean;
+};
+
+/** 图层编辑器内置分组类型与定义（字段列表由 LayerEditor / getLayerEditorGroups 消费） */
+export type LayerEditorGroupType = "layer" | "filter" | "properties" | "jsoneditor";
+export type LayerEditorGroupDef = {
+  id: string;
+  /** i18n key，与 React 版 zh 文案的 key 保持一致 */
+  titleKey: string;
+  type: LayerEditorGroupType;
+  fields?: string[];
 };
 ```
 

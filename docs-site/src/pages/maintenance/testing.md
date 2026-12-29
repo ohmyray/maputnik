@@ -92,7 +92,7 @@ npm run typecheck -w @maputnik/vue-app
 cd docs-site
 npm install        # 首次或依赖变更后
 npm run search-index
-npm run check      # 或根目录 npm run docs:check
+npm run check      # 或根目录 npm run docs:check（含本机路径与内部环境标识检查）
 npm run typecheck
 npm run build
 npm run serve      # 端口 8895，手动或脚本检查页面后停止

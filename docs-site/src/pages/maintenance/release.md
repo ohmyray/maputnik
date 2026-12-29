@@ -14,7 +14,7 @@ Vue + Cordis 版本在独立分支开发，远端推送目标是个人 fork `htt
 | 开发分支 | `feat/vue-cordis-workspace` |
 | 推送远端 | `https://github.com/ohmyray/maputnik.git` |
 | 仓库 `origin` | 上游 `maplibre/maputnik`（不要直接推到 origin） |
-| 工作目录 | `/Users/zhongrui/workspace/@maplibre/maputnik` |
+| 工作目录 | 仓库根目录（包含 `package.json`、`packages/` 与 `apps/` 的目录） |
 
 查看当前状态：
 
@@ -44,13 +44,12 @@ git push https://github.com/ohmyray/maputnik.git feat/vue-cordis-workspace
    npm run vue:build
    ```
 
-   涉及文档站改动时：
+   涉及文档站改动时（在仓库根目录执行，`docs:build` 会先运行搜索索引与一致性检查）：
 
    ```bash
-   cd docs-site
-   npm run search-index
-   npm run typecheck
-   npm run build
+   npm run docs:check
+   npm run docs:typecheck
+   npm run docs:build
    ```
 
 4. **清理临时状态**：

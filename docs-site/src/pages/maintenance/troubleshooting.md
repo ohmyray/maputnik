@@ -19,7 +19,7 @@ description: "本地引擎资源缺失、Mapbox 令牌、测试环境、构建�
 
 - Vue 编辑器默认 8890（`apps/vue/vite.config.ts` 的 `server.port`）；React 原版 8888；文档站 8895。
 - 现象：启动报 `Port 8890 is already in use` 或打开的是旧进程页面。
-- 处理：结束旧进程（`lsof -nP -iTCP:8890 -sTCP:LISTEN` 找到 PID 后结束），或临时用 `npx vite --port <other>`（Vue 应用在 `apps/vue` 目录下）。
+- 处理：结束监听该端口的旧进程（macOS / Linux 可用 `lsof -nP -iTCP:8890 -sTCP:LISTEN` 找到 PID，Windows 可用 `Get-NetTCPConnection -LocalPort 8890`），或临时改用其他端口：`npm run dev -w @maputnik/vue-app -- --port 8891`。
 - 文档站端口冲突：`npm run dev -- --port 8900` 不适用于当前脚本（`batfish start --port` 写死在 npm script 中），可临时修改 `docs-site/package.json` 或直接运行 `npx batfish start --config batfish.config.cjs --port 8900`。
 
 ### `npm run vue:dev` 或 `vue:build` 找不到依赖
@@ -49,7 +49,7 @@ description: "本地引擎资源缺失、Mapbox 令牌、测试环境、构建�
 ### WebGL2 fork 在浏览器中无法初始化
 
 - 确认浏览器/环境支持 WebGL2；不支持时 fork 内部回退 WebGL1，但某些 headless 环境无 GPU 时 WebGL 仍可能整体不可用。
-- 本地真实 GPU 验证（macOS Chromium）比无头环境更可靠。
+- 地图渲染验证优先在本机带 GPU 的桌面 Chromium 中执行，比纯无头环境更可靠。
 
 ### OpenLayers 检查器不可用 / pitch 不生效
 
@@ -157,10 +157,11 @@ description: "本地引擎资源缺失、Mapbox 令牌、测试环境、构建�
 
 ## 环境与工具问题
 
-### 误在 `vm` 环境执行命令
+### 在错误的机器或目录执行命令
 
-- 本项目依赖 Mac mini 本机工作区与 `node_modules`；如果工具环境漂移，先切换到 `client:1044603:1659641480369515`（钟瑞的 Mac mini）再执行命令。
-- 切换后工作目录与之前不同，命令中请使用绝对路径或先 `cd /Users/zhongrui/workspace/@maplibre/maputnik`。
+- 本项目依赖已经执行过 `npm install` 的仓库工作区与 `node_modules`；在远程机器、容器或多设备间切换后，先确认当前所在机器、仓库路径和 Node/npm 版本，再执行命令。
+- 不同操作系统（macOS / Windows / Linux）的工作目录与路径格式不同，不要复用其他机器上的绝对路径；先 `cd` 到当前机器上的仓库根目录，或使用当前环境可访问的绝对路径。
+- 文档与脚本中统一使用相对仓库根目录的命令；本机路径可通过 `pwd`（macOS / Linux）或 `Get-Location`（Windows）确认。
 
 ### 推送被拒或推到错误远端
 

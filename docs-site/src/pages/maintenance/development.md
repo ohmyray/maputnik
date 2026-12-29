@@ -10,7 +10,7 @@ description: "目录结构、Node/npm 要求、常用脚本、代码风格与提
 ## 环境要求
 
 - Node.js 当前 LTS 或更高版本；npm 10+（使用根目录 npm workspaces）。
-- macOS / Linux / Windows 均可开发；本仓库的本地验证环境为 macOS（Mac mini 真实 GPU 浏览器回归）与无头 Linux 环境可选。
+- macOS / Linux / Windows 均可开发；插件与样式逻辑可在任意平台运行单测与构建，地图相关回归建议在本机带真实 GPU 的桌面浏览器中执行。
 - 推荐编辑器：VS Code 或 WebStorm，启用 Vue / TypeScript 支持。
 - 地图相关功能建议使用带真实 GPU 的桌面浏览器验证；无头 Chromium 可用于大部分 DOM 交互回归。
 
@@ -52,7 +52,7 @@ maputnik/
 | `npm run docs:dev` | 进入 `docs-site` 生成搜索索引、运行检查并启动 Batfish 开发服务器（端口 8895） |
 | `npm run docs:build` | 构建文档站静态产物到 `docs-site/dist`（构建前自动执行 check） |
 | `npm run docs:serve` | 预览已构建的文档站 |
-| `npm run docs:check` | 校验导航、Markdown front matter/H1、站内链接与搜索元数据 |
+| `npm run docs:check` | 校验导航、Markdown front matter/H1、站内链接、搜索元数据与文档可移植性 |
 | `npm run docs:typecheck` | 运行 `docs-site` 的 `tsc --noEmit` |
 
 针对单个包执行测试：

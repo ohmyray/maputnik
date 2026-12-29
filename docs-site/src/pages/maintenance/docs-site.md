@@ -52,6 +52,7 @@ npm run typecheck      # tsc --noEmit
 - `src/navigation.ts` 的每个条目：`href` 对应 `src/pages/<...>.md` 必须存在、`sourcePath` 必须是 `docs-site/src/pages/<...>.md`、无重复 href/sourcePath，且所有 Markdown 页面都登记在导航中；
 - 每篇 Markdown：front matter 的 `title` / `description` 非空、`title` 与导航标题及正文 H1 一致、代码围栏成对闭合；
 - 站内链接：忽略代码块与行内代码后，`/path/` 路由与相对文件链接必须存在；
+- 文档可移植性：禁止写死本机用户目录（如 `/Users/<name>/...`、`C:\Users\<name>\...`）、`D:\Workspace\<project>` 等绝对工作区路径，以及 `client:...` / `DESKTOP-...` 这类内部环境标识；文档示例统一使用相对路径或占位符；
 - `scripts/generate-search-index.mjs` 中 `pages` 元数据：覆盖所有页面、不指向不存在文件、标题与导航一致、描述非空。
 
 新增或重构文档时应先跑 `npm run docs:check`，错误信息会直接指出文件与具体不一致项。
@@ -66,7 +67,7 @@ docs-site/
 ├── batfish.config.cjs           Batfish 配置（页面目录、输出、样式、Markdown 包装器、rehype 插件）
 ├── scripts/
 │   ├── generate-search-index.mjs  生成并校验搜索索引与导航覆盖
-│   ├── check-docs.mjs             导航、front matter、H1、链接与搜索元数据一致性检查
+│   ├── check-docs.mjs             导航、front matter、H1、链接、可移植性与搜索元数据一致性检查
 │   ├── batfish-dev-template.ejs   Rspack 兼容的 dev HTML 模板
 │   └── sync-batfish-dev-template.mjs  postinstall / dev 前同步模板到 Batfish
 └── src/

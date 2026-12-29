@@ -235,7 +235,8 @@ ctx.on("map/vectorlayers", (analysis) => {
 | `MapSearchResult` | 地理编码结果 |
 | `MapSourceAnalysis` | `{ sources, fields }` 运行时目录 |
 | `MapServiceConfig` / `MapFactory` / `MapRenderer` / `MapboxGlLoader` / `MapboxGlRuntime` / `MapboxGlScriptEngineOptions` | 服务配置与注入点 |
-| `MapSearchProvider` | `(query: string) => Promise<MapSearchResult[]>`，自定义地理编码搜索 |
+| `GlMap` | `MaplibreMap \| MapboxMap`，MapLibre 与 Mapbox GL 的底层地图实例联合类型（测试 fake 与适配器复用） |
+| `MapSearchProvider` | `(query: string) => Promise<MapSearchResult[]>`，自定义地理编码搜索（已从包入口导出） |
 | `InspectFeatureGroup` | `{ sourceLayer, features: [{ feature, layerId, count }] }`，检查器要素分组结果 |
 | `ZoomControlEngine` | `"maplibregl" \| "mapboxgl"` |
 | `OpenLayersBackendLike` / `OpenLayersCallbacks` / `OpenLayersViewSnapshot` | OpenLayers 后端抽象 |
