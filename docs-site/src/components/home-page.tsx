@@ -9,7 +9,8 @@ import {
   SITE_NAME,
 } from "../site-meta";
 import { SiteFooter, SiteHeader } from "./site-chrome";
-import { openDocsSearch, SearchIcon } from "./search-dialog";
+import { openDocsSearch, useSearchShortcutLabel } from "../search-shortcut";
+import { SearchIcon } from "./search-dialog";
 
 interface HomePageProps {
   location?: BatfishLocation;
@@ -128,6 +129,7 @@ const readingPaths = [
 ];
 
 export default function HomePage(props: HomePageProps) {
+  const shortcutLabel = useSearchShortcutLabel();
   return (
     <React.Fragment>
       <Helmet>
@@ -190,7 +192,7 @@ export default function HomePage(props: HomePageProps) {
                 >
                   <SearchIcon />
                   <span>搜索文档、接口、命令…</span>
-                  <kbd>⌘K</kbd>
+                  <kbd>{shortcutLabel}</kbd>
                 </button>
               </div>
 

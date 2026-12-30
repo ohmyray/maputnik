@@ -7,6 +7,7 @@ import {
   type SearchDocument,
   type SearchIndex,
 } from "../search";
+import { useSearchShortcutLabel } from "../search-shortcut";
 
 let cachedDocuments: SearchDocument[] | null = null;
 let pendingRequest: Promise<SearchDocument[]> | null = null;
@@ -55,13 +56,8 @@ function Highlighted(props: { text: string; tokens: string[] }) {
   );
 }
 
-export function openDocsSearch() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("maputnik-docs:open-search"));
-  }
-}
-
 export function DocsSearch() {
+  const shortcutLabel = useSearchShortcutLabel();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [documents, setDocuments] = useState<SearchDocument[] | null>(null);
@@ -167,101 +163,101 @@ export function DocsSearch() {
   const dialog =
     open && typeof document !== "undefined"
       ? createPortal(
-          <div
-            className="search-overlay"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setOpen(false);
-            }}
-          >
-            <div className="search-dialog" role="dialog" aria-modal="true" aria-label="站内搜索">
-              <div className="search-dialog-header">
-                <SearchIcon />
-                <input
-                  ref={inputRef}
-                  className="search-input"
-                  type="search"
-                  placeholder="搜索文档、接口、命令…"
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setActiveIndex(0);
-                  }}
-                  onKeyDown={handleInputKeyDown}
-                  role="combobox"
-                  aria-label="搜索查询"
-                  aria-expanded={results.length > 0}
-                  aria-controls="docs-search-results"
-                />
-                <button type="button" className="search-close" onClick={() => setOpen(false)} aria-label="关闭搜索">
-                  Esc
-                </button>
-              </div>
-              <div id="docs-search-results" className="search-results" role="listbox">
-                {loadError ? (
-                  <div className="search-state">
-                    搜索索引加载失败。
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLoadError(false);
-                        setLoadAttempt((attempt) => attempt + 1);
-                      }}
-                    >
-                      重试
-                    </button>
-                  </div>
-                ) : !documents ? (
-                  <div className="search-state">正在加载搜索索引…</div>
-                ) : results.length === 0 ? (
-                  <div className="search-state">没有找到匹配“{query}”的内容。</div>
-                ) : (
-                  results.map((result, index) => {
-                    const href = result.section?.anchor
-                      ? `${result.document.url}#${result.section.anchor}`
-                      : result.document.url;
-                    const active = index === activeIndex;
-                    return (
-                      <a
-                        key={`${result.document.url}-${result.section?.anchor || "top"}-${index}`}
-                        ref={(element) => {
-                          resultRefs.current[index] = element;
-                        }}
-                        className={`search-result${active ? " is-active" : ""}`}
-                        href={href}
-                        role="option"
-                        aria-selected={active}
-                        onClick={() => setOpen(false)}
-                        onMouseEnter={() => setActiveIndex(index)}
-                      >
-                        <div className="search-result-title">
-                          <Highlighted text={result.document.title} tokens={tokens} />
-                          {result.section?.heading ? (
-                            <span className="search-result-section">
-                              <Highlighted text={result.section.heading} tokens={tokens} />
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="search-result-snippet">
-                          <Highlighted
-                            text={result.section?.content || result.document.description}
-                            tokens={tokens}
-                          />
-                        </p>
-                      </a>
-                    );
-                  })
-                )}
-              </div>
-              <div className="search-footer">
-                <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-                <span><kbd>Enter</kbd> 打开</span>
-                <span><kbd>Esc</kbd> 关闭</span>
-              </div>
+        <div
+          className="search-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setOpen(false);
+          }}
+        >
+          <div className="search-dialog" role="dialog" aria-modal="true" aria-label="站内搜索">
+            <div className="search-dialog-header">
+              <SearchIcon />
+              <input
+                ref={inputRef}
+                className="search-input"
+                type="search"
+                placeholder="搜索文档、接口、命令…"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={handleInputKeyDown}
+                role="combobox"
+                aria-label="搜索查询"
+                aria-expanded={results.length > 0}
+                aria-controls="docs-search-results"
+              />
+              <button type="button" className="search-close" onClick={() => setOpen(false)} aria-label="关闭搜索">
+                Esc
+              </button>
             </div>
-          </div>,
-          document.body
-        )
+            <div id="docs-search-results" className="search-results" role="listbox">
+              {loadError ? (
+                <div className="search-state">
+                  搜索索引加载失败。
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoadError(false);
+                      setLoadAttempt((attempt) => attempt + 1);
+                    }}
+                  >
+                    重试
+                  </button>
+                </div>
+              ) : !documents ? (
+                <div className="search-state">正在加载搜索索引…</div>
+              ) : results.length === 0 ? (
+                <div className="search-state">没有找到匹配“{query}”的内容。</div>
+              ) : (
+                results.map((result, index) => {
+                  const href = result.section?.anchor
+                    ? `${result.document.url}#${result.section.anchor}`
+                    : result.document.url;
+                  const active = index === activeIndex;
+                  return (
+                    <a
+                      key={`${result.document.url}-${result.section?.anchor || "top"}-${index}`}
+                      ref={(element) => {
+                        resultRefs.current[index] = element;
+                      }}
+                      className={`search-result${active ? " is-active" : ""}`}
+                      href={href}
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => setOpen(false)}
+                      onMouseEnter={() => setActiveIndex(index)}
+                    >
+                      <div className="search-result-title">
+                        <Highlighted text={result.document.title} tokens={tokens} />
+                        {result.section?.heading ? (
+                          <span className="search-result-section">
+                            <Highlighted text={result.section.heading} tokens={tokens} />
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="search-result-snippet">
+                        <Highlighted
+                          text={result.section?.content || result.document.description}
+                          tokens={tokens}
+                        />
+                      </p>
+                    </a>
+                  );
+                })
+              )}
+            </div>
+            <div className="search-footer">
+              <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+              <span><kbd>Enter</kbd> 打开</span>
+              <span><kbd>Esc</kbd> 关闭</span>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )
       : null;
 
   return (
@@ -276,7 +272,7 @@ export function DocsSearch() {
       >
         <SearchIcon />
         <span className="search-trigger-label">搜索文档</span>
-        <kbd>⌘K</kbd>
+        <kbd>{shortcutLabel}</kbd>
       </button>
       {dialog}
     </>

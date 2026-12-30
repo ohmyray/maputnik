@@ -1,7 +1,7 @@
 (function () {
   try {
-    var stored = window.localStorage.getItem("maputnik-docs-theme");
-    var theme =
+    let stored = window.localStorage.getItem("maputnik-docs-theme");
+    let theme =
       stored === "light" || stored === "dark"
         ? stored
         : window.matchMedia &&
@@ -9,7 +9,7 @@
           ? "dark"
           : "light";
     document.documentElement.dataset.theme = theme;
-  } catch (error) {
+  } catch (_error) {
     // localStorage / matchMedia may be unavailable in embeds and private windows.
   }
 })();

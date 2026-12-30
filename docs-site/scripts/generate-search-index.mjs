@@ -143,8 +143,12 @@ function markdownToSections(markdown) {
   return sections;
 }
 
+function normalizePageFile(file) {
+  return file.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+}
+
 function routeFor(file) {
-  const withoutExt = file.replace(/\.md$/i, "");
+  const withoutExt = normalizePageFile(file).replace(/\.md$/i, "");
   return withoutExt
     .split("/")
     .map((part) => part.trim())
@@ -158,7 +162,8 @@ function routeFor(file) {
 const documents = [];
 for (const group of groups.values()) {
   for (const page of group) {
-    const pagePath = path.join(pagesRoot, page.file);
+    const relativeFile = normalizePageFile(page.file);
+    const pagePath = path.join(pagesRoot, ...relativeFile.split("/"));
     if (!fs.existsSync(pagePath)) {
       throw new Error(`Missing docs page: ${path.relative(siteRoot, pagePath)}`);
     }
@@ -166,7 +171,7 @@ for (const group of groups.values()) {
     documents.push({
       title: page.title,
       description: page.description,
-      url: routeFor(page.file),
+      url: routeFor(relativeFile),
       sections: markdownToSections(markdown),
     });
   }

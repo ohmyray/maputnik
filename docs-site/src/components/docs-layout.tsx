@@ -12,7 +12,6 @@ import {
   GITHUB_URL,
   SITE_DESCRIPTION,
   SITE_NAME,
-  SITE_TAGLINE,
 } from "../site-meta";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 

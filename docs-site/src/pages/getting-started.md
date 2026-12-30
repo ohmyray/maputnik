@@ -9,7 +9,7 @@ description: "启动 Vue 编辑器、运行测试与构建产物，以及 React 
 
 ## 环境要求
 
-- Node.js 当前 LTS 或更高版本（仓库沿用 Maputnik 原版对 Node.js 版本的要求）。
+- Node.js `^20.19.0 || >=22.12.0`（与 Batfish 2.4.10 / `docs-site/package.json` 的 `engines` 对齐，推荐当前 LTS）；macOS、Windows 与 Linux 使用同一组命令。
 - npm（使用根目录 `package.json` 中的 `workspaces`，无需单独在子包中执行 `npm install`）。
 - 现代浏览器：Vue 版地图预览依赖 WebGL；Mapbox GL JS WebGL2 fork 需要浏览器支持 WebGL2（不可用时 fork 内部回退 WebGL1）。
 - 若需构建本地 Mapbox GL JS 1.13 fork 的预览资源，需要仓库同级目录存在 `mapboxgl1.13/dist` 与 `mapbox-gl-js/dist`，或通过环境变量指定目录（见下文）。
@@ -91,7 +91,7 @@ npm run vue:build
 
 ```bash
 cd docs-site
-npm install
+npm ci          # 首次安装或依赖变更后（Windows / macOS / Linux 相同）
 npm run dev     # 生成搜索索引并启动 Batfish 开发服务器，默认端口 8895
 npm run build   # 生成静态站点到 docs-site/dist
 npm run serve   # 预览 dist 产物，端口 8895
@@ -106,6 +106,8 @@ npm run docs:serve
 npm run docs:check
 npm run docs:smoke   # 文档站已启动时运行浏览器回归
 ```
+
+在 Windows 的 PowerShell 或 cmd 中直接执行相同的 `npm run ...` 命令即可，脚本内部使用 Node 处理路径与换行；设置环境变量时使用 PowerShell 的 `$env:NAME = "value"` 或 cmd 的 `set NAME=value`。更多说明见 [开发环境与仓库结构](/maintenance/development/) 与 [文档站维护](/maintenance/docs-site/)。
 
 ## 下一步
 

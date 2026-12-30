@@ -1,7 +1,6 @@
 const path = require("node:path");
 
-const rehypeModule = require("./src/rehype-docs-links.ts");
-const rehypeDocsLinks = rehypeModule.default || rehypeModule;
+const rehypeDocsLinks = require("./src/rehype-docs-links.cjs");
 
 const siteRoot = __dirname;
 

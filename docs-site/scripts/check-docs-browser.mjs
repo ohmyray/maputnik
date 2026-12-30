@@ -4,7 +4,8 @@
  * 1. 先执行 `npm run docs:build && npm run docs:serve`（或 `npm run docs:serve` 使用已有 dist）；
  * 2. 再在仓库根目录运行 `npm run docs:smoke`；
  * 3. 可通过 DOCS_BASE_URL 指定站点地址（默认 http://localhost:8895）；
- * 4. 若 Playwright 自带浏览器不可用，可设置 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH。
+ * 4. 若 Playwright 自带浏览器不可用，可设置 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH；
+ *    自动回退同时支持 macOS、Linux 与 Windows（%LOCALAPPDATA%\ms-playwright）。
  *
  * 检查项：首页与主题持久化、搜索弹窗键盘流程、搜索结果章节锚点跳转、
  * 导航覆盖的全部文档路由、搜索索引章节锚点与 DOM ID 对应、
@@ -44,19 +45,32 @@ try {
   process.exit(2);
 }
 
+function normalizeEnvPath(value) {
+  if (!value) return "";
+  const trimmed = value.trim().replace(/^"(.*)"$/, "$1");
+  return trimmed ? path.resolve(trimmed) : "";
+}
+
 function playwrightCacheRoots() {
-  if (process.env.PLAYWRIGHT_BROWSERS_PATH) return [process.env.PLAYWRIGHT_BROWSERS_PATH];
+  const configured = normalizeEnvPath(process.env.PLAYWRIGHT_BROWSERS_PATH);
+  if (configured) return [configured];
   if (process.platform === "darwin") {
     return [path.join(os.homedir(), "Library", "Caches", "ms-playwright")];
   }
   if (process.platform === "win32") {
-    return [path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "ms-playwright")];
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    return [path.join(localAppData, "ms-playwright")];
   }
   return [path.join(os.homedir(), ".cache", "ms-playwright")];
 }
 
-/** 在 Playwright 缓存目录中查找已下载的 chrome-headless-shell，兼容未安装当前版本浏览器的情况。 */
-function findCachedHeadlessShells() {
+function cachedBrowserVersion(file) {
+  const match = file.match(/(?:chromium_headless_shell|chromium|chrome)-(\d+)/i);
+  return match ? Number(match[1]) : 0;
+}
+
+/** 在 Playwright 缓存目录中查找已下载的浏览器，兼容未安装当前版本或仅在 Windows 安装 chrome.exe 的情况。 */
+function findCachedBrowsers() {
   const found = [];
   const visit = (dir, depth) => {
     if (depth > 5) return;
@@ -70,24 +84,31 @@ function findCachedHeadlessShells() {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         visit(full, depth + 1);
-      } else if (/^chrome-headless-shell(?:\.exe)?$/.test(entry.name)) {
+      } else if (/^(?:chrome-headless-shell|chrome|Chromium)(?:\.exe)?$/i.test(entry.name)) {
         found.push(full);
       }
     }
   };
   for (const root of playwrightCacheRoots()) visit(root, 0);
-  return found.sort().reverse();
+  return found
+    .map((file) => ({
+      file,
+      kind: /^chrome-headless-shell(?:\.exe)?$/i.test(path.basename(file)) ? 0 : 1,
+      version: cachedBrowserVersion(file),
+    }))
+    .sort((a, b) => a.kind - b.kind || b.version - a.version)
+    .map((entry) => entry.file);
 }
 
 async function launchBrowser() {
-  const explicitPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  const explicitPath = normalizeEnvPath(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH);
   if (explicitPath) return chromium.launch({ executablePath: explicitPath });
 
   try {
     return await chromium.launch();
   } catch (defaultError) {
     let lastError = defaultError;
-    for (const executablePath of findCachedHeadlessShells()) {
+    for (const executablePath of findCachedBrowsers()) {
       try {
         return await chromium.launch({ executablePath });
       } catch (launchError) {
@@ -138,6 +159,14 @@ const homeDocLinks = await page.locator(".docs-card a").count();
 ok(homeDocLinks >= 16, `home docs card links >=16 (got ${homeDocLinks})`);
 ok((await page.locator(".site-nav .site-nav-link").count()) >= 3, "home top nav links");
 ok((await page.locator(".theme-toggle").count()) === 1, "theme toggle exists");
+const expectedShortcutLabel = await page.evaluate(() =>
+  /Mac|iPhone|iPad|iPod/i.test(`${navigator.platform || ""} ${navigator.userAgent || ""}`) ? "⌘K" : "Ctrl K"
+);
+await page.waitForTimeout(100);
+const headerShortcutLabel = (await page.locator(".search-trigger kbd").first().textContent() || "").trim();
+const heroShortcutLabel = (await page.locator(".hero-search kbd").first().textContent() || "").trim();
+ok(headerShortcutLabel === expectedShortcutLabel, `header search shortcut hint matches platform (${headerShortcutLabel})`);
+ok(heroShortcutLabel === expectedShortcutLabel, `hero search shortcut hint matches platform (${heroShortcutLabel})`);
 
 // 主题切换与 localStorage 持久化
 const initialTheme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
@@ -178,8 +207,9 @@ ok(
 );
 ok((await page.locator(".search-dialog").count()) === 0, "dialog closed after navigation");
 
-// Ctrl+K 打开，Escape 关闭
-await page.keyboard.press("Control+k");
+// 平台快捷键（macOS ⌘K / Windows、Linux Ctrl+K）打开，Escape 关闭
+const platformShortcut = process.platform === "darwin" ? "Meta+k" : "Control+k";
+await page.keyboard.press(platformShortcut);
 await page.waitForSelector(".search-dialog");
 await page.keyboard.press("Escape");
 await page.waitForTimeout(150);
@@ -188,9 +218,17 @@ ok((await page.locator(".search-dialog").count()) === 0, "Escape closes search")
 // 搜索结果：带章节锚点的结果可定位到目标标题
 await page.goto(`${base}/`, { waitUntil: "networkidle" });
 await page.locator(".hero-search").click();
-await page.waitForSelector(".search-dialog");
+await page.waitForSelector(".search-dialog .search-input");
+await page.waitForFunction(() => document.activeElement === document.querySelector(".search-dialog .search-input"));
 await page.keyboard.type("样式校验与 dirtyStyle");
-await page.waitForSelector(".search-result");
+await page.waitForFunction(
+  () => document.querySelector(".search-dialog .search-input")?.value === "样式校验与 dirtyStyle"
+);
+await page.waitForFunction(
+  () => document.querySelector(".search-result")?.getAttribute("href")?.includes("#"),
+  null,
+  { timeout: 2000 },
+).catch(() => {});
 const sectionResultHref = await page.locator(".search-result").first().getAttribute("href");
 ok(!!sectionResultHref && sectionResultHref.includes("#"), `section search result has anchor (${sectionResultHref})`);
 await page.locator(".search-result").first().click();

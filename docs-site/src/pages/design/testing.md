@@ -89,7 +89,7 @@ mountWithCordis(Component, ctx, { props, slots, stubs });
 - 弹窗与数据源：设置弹窗字段、Vector source ID 映射、全局状态变量增删、数据源类型切换字段隔离/校验/添加图层组合框 source 与 source-layer；
 - 引擎切换：MapLibre / Mapbox GL JS v3 令牌缺失与填写 / 1.13 / 1.13-webgl2 / OpenLayers 的挂载、投影、调试弹窗与视图重置。
 
-这些脚本通常放在临时目录 `/tmp` 下作为本地验证工具，不进入仓库；仓库内长期保留的是上表的 Vitest 测试套件。每次改动编辑器后应至少运行 `npm run test-workspace`、`npm run typecheck-workspace`、`npm run vue:build`，涉及真实交互的改动再补充浏览器回归。
+这些浏览器验证脚本通常放在系统临时目录或作为本地验证工具使用，不进入仓库（文档站的长期回归脚本是 `docs-site/scripts/check-docs-browser.mjs`）；仓库内长期保留的是上表的 Vitest 测试套件。每次改动编辑器后应至少运行 `npm run test-workspace`、`npm run typecheck-workspace`、`npm run vue:build`，涉及真实交互的改动再补充浏览器回归。
 
 ## 如何对齐 React 新行为
 

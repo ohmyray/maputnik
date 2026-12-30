@@ -27,7 +27,7 @@ npm run docs:dev     # 生成搜索索引、运行一致性检查并启动 Batfi
 npm run docs:build   # 生成搜索索引并构建静态站点到 docs-site/dist（构建前自动执行 check）
 npm run docs:serve   # 预览已构建的 docs-site/dist，端口 8895
 npm run docs:typecheck # docs-site 的 tsconfig 检查
-npm run docs:check   # 仅运行文档一致性检查（导航/页面/链接/搜索元数据/公共导出覆盖）
+npm run docs:check   # 仅运行文档一致性检查（导航/页面/链接/搜索元数据/公共导出覆盖/跨平台脚本）
 npm run docs:smoke   # 针对已启动的 docs:serve 运行 Playwright 浏览器回归
 ```
 
@@ -45,7 +45,19 @@ npm run smoke          # 针对已在 8895 启动的服务运行浏览器回归�
 npm run typecheck      # tsc --noEmit
 ```
 
-> 预览结束后记得停止监听 8895 端口的进程。
+> 预览结束后在终端按 `Ctrl+C` 停止 Batfish 服务即可（Windows 与 macOS/Linux 相同）。
+
+## 跨平台（Windows / macOS / Linux）
+
+`docs-site` 的构建、检查与回归脚本都以 Node 实现，PowerShell、cmd 与 bash 使用同一组 `npm run docs:*` 命令，不依赖 POSIX 专用的 `bash`、`cp`、`rm`、`pkill` 等命令。
+
+- **Node 版本**：`docs-site/package.json` 声明 `engines.node` 为 `^20.19.0 || >=22.12.0`，与 Batfish 2.4.10 对齐；npm 9+（根目录使用 npm workspaces，`docs-site` 为独立包）。
+- **首次安装**：在仓库根执行 `npm ci --prefix docs-site`，或 `cd docs-site` 后执行 `npm ci`。`postinstall` 会通过 Node 模块解析定位 `@israyyo/batfish` 并同步 dev HTML 模板，不写死 `node_modules` 路径分隔符。
+- **插件加载**：`batfish.config.cjs` 引用的 rehype 插件使用 CommonJS 文件 `src/rehype-docs-links.cjs`，不依赖 Node 直接 `require()` TypeScript 文件，Node 20 与 Windows 均可加载。
+- **路径与行尾**：脚本用 `node:path` 与 `fileURLToPath` 处理磁盘路径，路由和文档元数据统一使用 `/`；`check-docs.mjs` 与 `generate-search-index.mjs` 会归一化 CRLF/LF，Windows 上 git 转换换行符不会影响检查与搜索索引。`check-docs.mjs` 还会实际验证 `path.win32` 下的路径拼接/相对路径归一化。
+- **浏览器回归**：`scripts/check-docs-browser.mjs` 在 Windows 下会自动查找 `%LOCALAPPDATA%\ms-playwright` 中的 `chrome-headless-shell.exe` / `chrome.exe`，快捷键测试在 Windows/Linux 使用 `Ctrl+K`、macOS 使用 `⌘K`；页面搜索按钮的 `<kbd>` 提示也会按平台显示 `Ctrl K` 或 `⌘K`。
+- **环境变量语法**：按终端选择设置方式：PowerShell 使用 `$env:DOCS_BASE_URL = "http://localhost:8895"`，cmd 使用 `set DOCS_BASE_URL=http://localhost:8895`，bash 使用 `export DOCS_BASE_URL=...`。
+- **CI 覆盖**：`.github/workflows/ci.yml` 的 `build-node` 矩阵会在 Ubuntu、Windows 与 macOS 上执行 `typecheck-workspace`、`test-workspace`、`vue:build`、`docs:check`、`docs:typecheck` 与 `docs:build`，防止平台相关回归。
 
 ## 文档一致性检查
 
@@ -54,9 +66,10 @@ npm run typecheck      # tsc --noEmit
 - `src/navigation.ts` 的每个条目：`href` 对应 `src/pages/<...>.md` 必须存在、`sourcePath` 必须是 `docs-site/src/pages/<...>.md`、无重复 href/sourcePath，且所有 Markdown 页面都登记在导航中；
 - 每篇 Markdown：front matter 的 `title` / `description` 非空、`title` 与导航标题及正文 H1 一致、代码围栏成对闭合；
 - 站内链接：忽略代码块与行内代码后，`/path/` 路由与相对文件链接必须存在；
-- 文档可移植性：禁止写死本机用户目录（如 `/Users/<name>/...`、`C:\Users\<name>\...`）、`D:\Workspace\<project>` 等绝对工作区路径，以及 `client:...` / `DESKTOP-...` 这类内部环境标识；文档示例统一使用相对路径或占位符；
+- 文档可移植性：禁止写死本机用户目录（如 `/Users/<name>/...`、`C:\Users\<name>\...`）、`D:\Workspace\<project>` 等绝对工作区路径、POSIX 临时目录绝对路径，以及 `client:...` / `DESKTOP-...` 这类内部环境标识；文档示例统一使用相对路径或占位符；
 - 公共导出覆盖：遍历 `packages/{core,cordis,map,vue-ui}/src/index.ts`（包含 `export * from`、`export { ... } from` 与本地导出列表），要求每个导出名都出现在对应的 `api/*.md` 中；
-- `scripts/generate-search-index.mjs` 中 `pages` 元数据：覆盖所有页面、不指向不存在文件、标题与导航一致、描述非空。
+- `scripts/generate-search-index.mjs` 中 `pages` 元数据：覆盖所有页面、不指向不存在文件、标题与导航一致、描述非空；
+- 跨平台兼容性：检查根目录 `docs:*` / `vue:*` / `test-workspace` / `typecheck-workspace`、`docs-site` 全部脚本以及各 workspace 包脚本，拒绝 POSIX 专用命令、Unix 绝对路径与 shell 变量/命令替换；验证 `path.win32` 的路径归一化与拼接结果，并要求 `docs-site/package.json` 声明 `engines.node`。
 
 新增或重构文档时应先跑 `npm run docs:check`，错误信息会直接指出文件与具体不一致项。
 
@@ -76,7 +89,7 @@ npm run docs:smoke
 检查范围：首页与主题切换持久化、搜索弹窗（点击/`⌘K`/方向键/Enter/Esc）、搜索结果跳转到章节锚点、从 `navigation.ts` 读取的全部文档路由与侧栏高亮、搜索索引全部章节锚点与页面 DOM ID 的对应关系、TOC/标题锚点/复制按钮/上一页下一页、站内链接、外链 `target`/`rel`、404、移动端侧栏与横向溢出、桌面关键页横向溢出以及控制台错误。
 
 - 默认访问 `http://localhost:8895`，可用 `DOCS_BASE_URL` 指向其他预览地址；
-- 优先使用 Playwright 默认浏览器；默认浏览器不可用时自动查找 Playwright 缓存中的 `chrome-headless-shell`，也可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 显式指定；
+- 优先使用 Playwright 默认浏览器；默认浏览器不可用时自动查找 Playwright 缓存中的 `chrome-headless-shell` / `chrome` / `Chromium`（Windows 缓存位于 `%LOCALAPPDATA%\ms-playwright`，匹配 `.exe`），也可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 显式指定；
 - 失败时输出 `checks=<总数> issues=<失败数>` 与具体问题并以非零状态退出；
 - 路由列表实时读取 `src/navigation.ts`，新增页面后无需维护硬编码页数。
 
@@ -112,7 +125,7 @@ docs-site/
     ├── search.ts                  搜索分词、评分与高亮纯函数
     ├── site-meta.ts               站点名、描述、仓库链接、分支、存储键
     ├── types.ts                   BatfishLocation 类型
-    ├── rehype-docs-links.ts       标题锚点链接与外部链接 target/rel
+    ├── rehype-docs-links.cjs      标题锚点链接与外部链接 target/rel（CommonJS，跨 Node 版本）
     ├── theme-init.js              首屏主题初始化（内联脚本，防闪烁）
     └── styles.css                 主题样式（浅色/深色变量、布局、首页、搜索、响应式）
 ```
@@ -123,8 +136,7 @@ docs-site/
 
 ```cjs
 const path = require("node:path");
-const rehypeModule = require("./src/rehype-docs-links.ts");
-const rehypeDocsLinks = rehypeModule.default || rehypeModule;
+const rehypeDocsLinks = require("./src/rehype-docs-links.cjs");
 const siteRoot = __dirname;
 
 module.exports = function docsSiteConfig() {
@@ -217,7 +229,7 @@ docs-layout.tsx
   - `highlightText(text, tokens)`：按 token 生成高亮片段；
   - `searchDocuments(documents, query, limit)`：标题命中 30 分、描述命中 12 分，章节标题/内容按命中和出现次数加权，按分数排序。
 - 弹窗在 `src/components/search-dialog.tsx`：
-  - 点击页头搜索按钮、首页搜索框或按 `⌘K` / `Ctrl+K` 打开；`Esc` 关闭；打开时锁定 body 滚动并聚焦输入框，关闭时归还焦点；
+  - 点击页头搜索按钮、首页搜索框或按 `⌘K`（macOS）/ `Ctrl+K`（Windows、Linux）打开；`Esc` 关闭；打开时锁定 body 滚动并聚焦输入框，关闭时归还焦点；页面快捷键提示按平台显示；
   - 输入过滤结果，`ArrowUp` / `ArrowDown` 循环选择，`Enter` 打开当前项（跳转到章节锚点）；结果列表用 `role="listbox"` / `role="option"`；
   - 首次打开懒加载 `fetch("/search-index.json")` 并缓存；加载失败显示重试按钮；
   - 弹窗通过 `createPortal` 挂载到 `document.body`。

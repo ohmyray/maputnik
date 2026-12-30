@@ -9,8 +9,9 @@ description: "目录结构、Node/npm 要求、常用脚本、代码风格与提
 
 ## 环境要求
 
-- Node.js 当前 LTS 或更高版本；npm 10+（使用根目录 npm workspaces）。
+- Node.js `^20.19.0 || >=22.12.0`（与 `docs-site/package.json` 的 `engines` / Batfish 2.4.10 对齐，推荐当前 LTS）；npm 10+（使用根目录 npm workspaces）。
 - macOS / Linux / Windows 均可开发；插件与样式逻辑可在任意平台运行单测与构建，地图相关回归建议在本机带真实 GPU 的桌面浏览器中执行。
+- Windows 下直接使用 PowerShell 或 cmd 执行相同的 `npm run ...` 命令；项目脚本统一以 Node 实现，不依赖 `bash` / `cp` / `rm` / `pkill`。设置环境变量时按终端选择语法：PowerShell `$env:NAME = "value"`、cmd `set NAME=value`、bash `export NAME=value`。
 - 推荐编辑器：VS Code 或 WebStorm，启用 Vue / TypeScript 支持。
 - 地图相关功能建议使用带真实 GPU 的桌面浏览器验证；无头 Chromium 可用于大部分 DOM 交互回归。
 
@@ -34,7 +35,7 @@ maputnik/
 └── vite.config.ts              React 原版 Vite 配置
 ```
 
-根 `package.json` 的 `workspaces` 为 `["packages/*", "apps/*"]`；`docs-site/` **不在** workspaces 中，需要单独 `npm install`，原因见 [文档站维护](/maintenance/docs-site/)。
+根 `package.json` 的 `workspaces` 为 `["packages/*", "apps/*"]`；`docs-site/` **不在** workspaces 中，需要单独安装（仓库根执行 `npm ci --prefix docs-site`，或进入 `docs-site` 后执行 `npm ci`，Windows 命令相同），原因见 [文档站维护](/maintenance/docs-site/)。
 
 ## 常用脚本
 

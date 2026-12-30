@@ -5,7 +5,8 @@
  * 3. 站内 Markdown 链接都能解析到现有页面；
  * 4. 文档不包含本机绝对路径或内部环境标识（保证跨机器/跨平台可读）；
  * 5. 各 workspace 包的公共导出都在对应 API 文档中被提及；
- * 6. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步。
+ * 6. generate-search-index.mjs 中的页面元数据与导航/页面文件保持同步；
+ * 7. 文档站与 Vue workspace 的 npm 脚本不依赖 POSIX 专用 shell 命令，路径归一化在 Windows 路径下成立。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -38,10 +39,18 @@ const portabilityRules = [
     name: "内部设备或环境 ID",
     re: /(?:client:\d{4,}:\d+|DESKTOP-[A-Z0-9]{4,})/g,
   },
+  {
+    name: "POSIX 临时目录绝对路径",
+    re: /(?:^|[\s`'"(])\/tmp(?:\/|\b)/g,
+  },
 ];
 
+function relativePosixFor(pathImpl, from, to) {
+  return pathImpl.relative(from, to).split(pathImpl.sep).join("/");
+}
+
 function relativePosix(from, to) {
-  return path.relative(from, to).split(path.sep).join("/");
+  return relativePosixFor(path, from, to);
 }
 
 function walk(dir, predicate, acc = []) {
@@ -349,6 +358,89 @@ for (const relative of pageSet) {
 }
 
 // ---------------------------------------------------------------------------
+// 6. 跨平台（Windows / macOS / Linux）兼容性检查
+// ---------------------------------------------------------------------------
+const rootPackageFile = path.join(repoRoot, "package.json");
+const docsPackageFile = path.join(siteRoot, "package.json");
+const rootPackage = JSON.parse(fs.readFileSync(rootPackageFile, "utf8"));
+const docsPackage = JSON.parse(fs.readFileSync(docsPackageFile, "utf8"));
+
+if (docsPackage.type === "module") {
+  errors.push("docs-site/package.json 不应设置 \"type\": \"module\"（Batfish 静态渲染脚本是 CommonJS）");
+}
+if (!docsPackage.engines?.node) {
+  errors.push("docs-site/package.json 应声明 engines.node（与 Batfish 2.4.10 的 Node 版本要求一致）");
+}
+
+const posixOnlyPatterns = [
+  {
+    name: "POSIX 专用命令",
+    re: /(?:^|[;&|]\s*)(?:rm|cp|mv|mkdir|rmdir|chmod|chown|ln|touch|cat|echo|ls|find|grep|sed|awk|xargs|pkill|kill|killall|lsof|ps|bash|sh|zsh|jq|make)\b/,
+  },
+  {
+    name: "POSIX 环境变量或命令替换",
+    re: /\$\(|\$\{|\$[A-Za-z_]/,
+  },
+  {
+    name: "Unix 绝对路径",
+    re: /(?:^|\s)\/[A-Za-z0-9._-]+/,
+  },
+];
+
+const scriptEntries = [];
+for (const [name, command] of Object.entries(rootPackage.scripts ?? {})) {
+  if (
+    name.startsWith("docs:")
+    || name.startsWith("vue:")
+    || name === "test-workspace"
+    || name === "typecheck-workspace"
+  ) {
+    scriptEntries.push({ file: "package.json", name, command });
+  }
+}
+for (const [name, command] of Object.entries(docsPackage.scripts ?? {})) {
+  scriptEntries.push({ file: "docs-site/package.json", name, command });
+}
+for (const packageDir of ["packages", "apps"]) {
+  const dir = path.join(repoRoot, packageDir);
+  if (!fs.existsSync(dir)) continue;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const pkgFile = path.join(dir, entry.name, "package.json");
+    if (!fs.existsSync(pkgFile)) continue;
+    const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
+    const relativeFile = relativePosix(repoRoot, pkgFile);
+    for (const [name, command] of Object.entries(pkg.scripts ?? {})) {
+      scriptEntries.push({ file: relativeFile, name, command });
+    }
+  }
+}
+for (const { file, name, command } of scriptEntries) {
+  for (const pattern of posixOnlyPatterns) {
+    if (pattern.re.test(command)) {
+      errors.push(`${file} 的脚本 "${name}" 包含${pattern.name}，Windows 下可能无法执行: ${command}`);
+    }
+  }
+}
+
+const windowsRelative = relativePosixFor(
+  path.win32,
+  "C:\\repo\\maputnik",
+  "C:\\repo\\maputnik\\docs-site\\src\\pages\\overview.md",
+);
+if (windowsRelative !== "docs-site/src/pages/overview.md") {
+  errors.push(`Windows 路径归一化异常: ${windowsRelative}`);
+}
+
+const windowsJoined = path.win32.join(
+  "C:\\repo\\maputnik\\docs-site\\src\\pages",
+  "usage/editor.md",
+);
+if (!windowsJoined.endsWith("usage\\editor.md")) {
+  errors.push(`Windows 路径拼接异常: ${windowsJoined}`);
+}
+
+// ---------------------------------------------------------------------------
 // 输出结果
 // ---------------------------------------------------------------------------
 if (errors.length > 0) {
@@ -360,5 +452,6 @@ if (errors.length > 0) {
 console.log(
   `文档检查通过：${pageSet.size} 篇 Markdown、${navItems.length} 条导航、`
   + `${searchPages.length} 条搜索元数据、${internalLinkCount} 个站内链接、`
-  + `${documentedExportCount} 个公共导出均有文档、可移植性检查通过。`,
+  + `${documentedExportCount} 个公共导出均有文档、可移植性检查通过、`
+  + `跨平台脚本检查通过（${scriptEntries.length} 条脚本）。`,
 );

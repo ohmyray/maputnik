@@ -157,6 +157,14 @@ description: "本地引擎资源缺失、Mapbox 令牌、测试环境、构建�
 
 ## 环境与工具问题
 
+### Windows 下构建或浏览器回归失败
+
+- 终端命令：PowerShell 与 cmd 直接执行 `npm run docs:check` / `npm run docs:build` 等脚本即可，不要把 bash 的 `export`、`pkill` 或 POSIX 临时目录路径等写法直接搬过来。设置环境变量的 PowerShell 写法为 `$env:DOCS_BASE_URL = "http://localhost:8895"`，cmd 写法为 `set DOCS_BASE_URL=http://localhost:8895`。
+- 找不到 Chromium：在仓库根执行 `npx playwright install chromium`；`docs:smoke` 会自动查找 `%LOCALAPPDATA%\ms-playwright` 下的 `chrome-headless-shell.exe` 或 `chrome.exe`，也可以用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定浏览器完整路径（PowerShell：`$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "<浏览器可执行文件完整路径>"`）。
+- 提示 Node 版本不符合要求：`docs-site` 需要 Node `^20.19.0 || >=22.12.0`（Batfish 2.4.10 要求）；配置文件 `batfish.config.cjs` 依赖的 rehype 插件已改为 `src/rehype-docs-links.cjs`，不再依赖 Node 直接加载 `.ts`。
+- 路径与换行：不要把文档元数据或脚本参数改成 Windows 反斜杠；脚本内部使用 `node:path` 处理磁盘路径，路由统一用 `/`，`check-docs.mjs` / `generate-search-index.mjs` 已兼容 CRLF 换行。
+- `postinstall` 同步 dev 模板失败或缺失：进入 `docs-site` 执行 `npm run postinstall`（脚本通过 Node 模块解析定位 Batfish，不依赖固定 `node_modules` 路径）；`npm run dev` 启动前也会再次同步。
+
 ### 在错误的机器或目录执行命令
 
 - 本项目依赖已经执行过 `npm install` 的仓库工作区与 `node_modules`；在远程机器、容器或多设备间切换后，先确认当前所在机器、仓库路径和 Node/npm 版本，再执行命令。

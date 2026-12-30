@@ -13,6 +13,10 @@
     "check": "node scripts/check-docs.mjs",
     "smoke": "node scripts/check-docs-browser.mjs"
   },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0",
+    "npm": ">=9"
+  },
   "dependencies": {
     "@israyyo/batfish": "2.4.10",
     "cheerio": "1.0.0-rc.12",

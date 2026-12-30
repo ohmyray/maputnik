@@ -1,18 +1,21 @@
-interface HastNode {
-  type: string;
-  value?: string;
-  tagName?: string;
-  properties?: Record<string, any>;
-  children?: HastNode[];
-}
+"use strict";
 
-function getNodeText(node: HastNode): string {
+/**
+ * Rehype plugin for docs-site Markdown:
+ * - append `#` anchor links to h2-h4 headings that already have an id;
+ * - open external links in a new tab with `rel="noopener noreferrer"`.
+ *
+ * Kept as CommonJS (`.cjs`) so Batfish 2.4.10 can require it from
+ * `batfish.config.cjs` on every supported Node version and OS, including
+ * Node 20 / Windows where requiring a `.ts` config dependency is not supported.
+ */
+function getNodeText(node) {
   if (typeof node.value === "string") return node.value;
   if (!Array.isArray(node.children)) return "";
   return node.children.map(getNodeText).join("");
 }
 
-function addHeadingAnchors(node: HastNode): void {
+function addHeadingAnchors(node) {
   if (!node || typeof node !== "object") return;
 
   if (
@@ -41,7 +44,7 @@ function addHeadingAnchors(node: HastNode): void {
   }
 }
 
-function decorateLinks(node: HastNode): void {
+function decorateLinks(node) {
   if (!node || typeof node !== "object") return;
 
   if (node.tagName === "a" && node.properties) {
@@ -57,9 +60,9 @@ function decorateLinks(node: HastNode): void {
   }
 }
 
-export default function rehypeDocsLinks() {
-  return (tree: HastNode): void => {
+module.exports = function rehypeDocsLinks() {
+  return (tree) => {
     addHeadingAnchors(tree);
     decorateLinks(tree);
   };
-}
+};

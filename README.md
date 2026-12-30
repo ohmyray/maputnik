@@ -119,11 +119,11 @@ npm run docs:dev            # generate search index + start Batfish at http://lo
 npm run docs:build          # build static site into docs-site/dist/
 npm run docs:serve          # preview the built docs-site/dist/ at http://localhost:8895/
 npm run docs:typecheck      # tsc --noEmit for docs-site
-npm run docs:check          # validate navigation, Markdown front matter, links, portability, API export coverage and search metadata
+npm run docs:check          # validate navigation, Markdown front matter, links, portability, API exports, search metadata and cross-platform scripts
 npm run docs:smoke          # run Playwright browser smoke checks against a running docs:serve (nav routes, search anchors, theme, mobile, 404)
 ```
 
-`docs-site/` is intentionally not part of the root npm workspaces. Run `npm install` inside `docs-site/` once before using the docs scripts (or run `npm run docs:build` directly after `npm ci --prefix docs-site` in CI). See `docs-site/src/pages/maintenance/docs-site.md` (built at `/maintenance/docs-site/`) for the page structure, navigation/search-index sync rules and Batfish 2.4.10 notes.
+`docs-site/` is intentionally not part of the root npm workspaces. Run `npm ci --prefix docs-site` once from the repository root (or `cd docs-site && npm ci`) before using the docs scripts. All docs scripts are Node-based and work on Windows, macOS and Linux: `docs:smoke` discovers `chrome-headless-shell.exe` / `chrome.exe` under `%LOCALAPPDATA%\ms-playwright` on Windows and uses `Ctrl+K` there (window title shows the platform shortcut), while path checks normalize Windows separators and CRLF line endings. See `docs-site/src/pages/maintenance/docs-site.md` (built at `/maintenance/docs-site/`) for the page structure, navigation/search-index sync rules, Windows notes and Batfish 2.4.10 details.
 
 See [`packages/README.md`](./packages/README.md) for the architecture, extension points and testing guide.
 

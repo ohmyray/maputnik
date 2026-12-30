@@ -34,6 +34,13 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm run lint-css
+      - run: npm run typecheck-workspace
+      - run: npm run test-workspace
+      - run: npm run vue:build
+      - run: npm ci --prefix docs-site
+      - run: npm run docs:check
+      - run: npm run docs:typecheck
+      - run: npm run docs:build
 
 
 
