@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   PUBLIC_SOURCES,
   SOURCE_EDITOR_MODES,
@@ -11,6 +11,7 @@ import {
 } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
 import FieldBlock from "../FieldBlock.vue";
+import Icon from "../Icon.vue";
 import ModalShell from "./ModalShell.vue";
 import SourceTypeEditor from "./SourceTypeEditor.vue";
 import { t } from "../../i18n";
@@ -25,6 +26,23 @@ const ctx = useCordis();
 const state = useStyleState(ctx);
 
 const sourceIds = computed(() => Object.keys(state.style.value.sources ?? {}));
+const sourceFilter = ref("");
+const sourceFilterQuery = computed(() => sourceFilter.value.trim().toLowerCase());
+const sourceFilterActive = computed(() => sourceFilterQuery.value.length > 0);
+const filteredSourceIds = computed(() => {
+  if (!sourceFilterActive.value) return sourceIds.value;
+  const query = sourceFilterQuery.value;
+  return sourceIds.value.filter(id => id.toLowerCase().includes(query));
+});
+
+function clearSourceFilter() {
+  sourceFilter.value = "";
+}
+
+// 数据源较少时不需要筛选器；删除数据源后自动收起并清空筛选条件。
+watch(() => sourceIds.value.length, length => {
+  if (length <= 3) clearSourceFilter();
+});
 
 const protocol = typeof window !== "undefined" && ["http:", "https:"].includes(window.location.protocol)
   ? window.location.protocol
@@ -93,9 +111,51 @@ function removeSourceLabel(id: string): string {
 <template>
   <ModalShell title="Sources" data-wd-key="modal:sources" size="lg" @close="emit('close')">
     <section class="mut-modal-section">
-      <h3>{{ t("Active Sources") }}</h3>
+      <h3>
+        {{ t("Active Sources") }}
+        <span v-if="sourceIds.length" class="mut-modal-section__count">{{ sourceFilterActive ? `${filteredSourceIds.length} / ${sourceIds.length}` : sourceIds.length }}</span>
+      </h3>
+      <div v-if="sourceIds.length > 3" class="mut-list-filter mut-modal-section__filter">
+        <span class="mut-list-filter__icon" aria-hidden="true"><Icon name="search" :size="14" /></span>
+        <input
+          v-model="sourceFilter"
+          type="search"
+          class="mut-list-filter__input"
+          :placeholder="t('Filter sources…')"
+          :aria-label="t('Filter sources…')"
+          data-wd-key="modal:sources.filter"
+          autocomplete="off"
+          spellcheck="false"
+          @keydown.esc="clearSourceFilter"
+        />
+        <button
+          v-if="sourceFilter"
+          type="button"
+          class="mut-list-filter__clear"
+          :aria-label="t('Clear filter')"
+          :title="t('Clear filter')"
+          data-wd-key="modal:sources.filter-clear"
+          @click="clearSourceFilter"
+        >
+          <Icon name="x" :size="13" />
+        </button>
+      </div>
       <p v-if="sourceIds.length === 0" class="mut-empty">{{ t("No sources in this style") }}</p>
-      <article v-for="id in sourceIds" :key="id" class="mut-source-card" :data-wd-key="`source-item:${id}`">
+      <div
+        v-else-if="sourceFilterActive && filteredSourceIds.length === 0"
+        role="status"
+        class="mut-empty mut-empty--stacked mut-source-filter-empty"
+      >
+        <span class="mut-empty__icon" aria-hidden="true"><Icon name="search" :size="20" /></span>
+        <span>{{ t("No matching sources") }}</span>
+        <button
+          type="button"
+          class="mut-btn mut-btn--ghost"
+          data-wd-key="modal:sources.filter-reset"
+          @click="clearSourceFilter"
+        >{{ t("Clear filter") }}</button>
+      </div>
+      <article v-for="id in filteredSourceIds" :key="id" class="mut-source-card" :data-wd-key="`source-item:${id}`">
         <header class="mut-source-card__header">
           <strong class="mut-source-card__id">#{{ id }}</strong>
           <button

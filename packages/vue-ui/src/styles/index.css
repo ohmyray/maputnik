@@ -2331,3 +2331,219 @@
   justify-content: center;
   padding: 40px 24px;
 }
+
+/* ------------------------------ 大数据 / 多选项场景打磨 ------------------------------ */
+
+.mut-list-filter {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  border: 1px solid var(--mut-border);
+  border-radius: var(--mut-radius-sm);
+  background: var(--mut-bg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mut-list-filter:focus-within {
+  border-color: var(--mut-accent-fg);
+  box-shadow: 0 0 0 2px var(--mut-accent-soft);
+}
+
+.mut-list-filter__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  color: var(--mut-text-faint);
+  pointer-events: none;
+}
+
+.mut-list-filter__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--mut-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mut-list-filter__input::placeholder {
+  color: var(--mut-text-faint);
+}
+
+.mut-list-filter__input::-webkit-search-cancel-button,
+.mut-list-filter__input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.mut-list-filter__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-right: 3px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mut-text-muted);
+  cursor: pointer;
+}
+
+.mut-list-filter__clear:hover {
+  background: var(--mut-bg-muted);
+  color: var(--mut-text);
+}
+
+.mut-list-filter__clear:focus-visible {
+  outline: 2px solid var(--mut-accent-fg);
+  outline-offset: 1px;
+}
+
+.mut-layer-list__filter {
+  margin: 8px 10px 2px;
+}
+
+.mut-layer-editor__filter {
+  margin-top: 0;
+}
+
+.mut-layer-list__items .mut-layer-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
+}
+
+.mut-layer-item.is-filtered .mut-layer-item__drag {
+  display: none;
+}
+
+.mut-panel-header__title {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mut-panel-header__title .mut-badge {
+  white-space: nowrap;
+}
+
+.mut-layer-group__toggle--static {
+  cursor: default;
+}
+
+.mut-layer-group__toggle--static:hover {
+  border-color: transparent;
+  background: var(--mut-bg-subtle);
+}
+
+.mut-layer-list__no-matches,
+.mut-layer-editor__no-matches,
+.mut-source-filter-empty {
+  padding: 30px 18px;
+}
+
+.mut-layer-editor__no-matches {
+  margin-top: 8px;
+}
+
+.mut-layer-list__no-matches .mut-btn,
+.mut-layer-editor__no-matches .mut-btn,
+.mut-source-filter-empty .mut-btn {
+  margin-top: 2px;
+}
+
+.mut-group__toggle:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.mut-modal-section__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mut-accent-soft);
+  color: var(--mut-accent-fg);
+  font-family: var(--mut-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.mut-modal-section__filter {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 10px;
+  padding: 3px 0;
+  background: var(--mut-bg);
+}
+
+.mut-modal-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.mut-modal-footer-bar__summary {
+  color: var(--mut-text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mut-state-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 38px;
+}
+
+.mut-source-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+
+.maputnik-autocomplete-menu-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 26px;
+}
+
+.maputnik-autocomplete-menu-empty,
+.maputnik-autocomplete-menu-more,
+.mut-sprite-picker__more,
+.mut-sprite-picker__empty {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--mut-text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.maputnik-autocomplete-menu-empty,
+.mut-sprite-picker__empty {
+  text-align: center;
+}
+
+.maputnik-autocomplete-menu-more,
+.mut-sprite-picker__more {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--mut-border);
+  background: var(--mut-bg-subtle);
+  color: var(--mut-text-faint);
+}

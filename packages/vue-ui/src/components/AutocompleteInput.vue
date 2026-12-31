@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { t } from "../i18n";
 
 /**
  * 可自由输入的组合框（对应 React 版 InputAutocomplete / downshift useCombobox）：
@@ -26,6 +27,7 @@ const emit = defineEmits<{
 }>();
 
 const MAX_MENU_HEIGHT = 140;
+const MAX_RENDERED_OPTIONS = 200;
 
 const rootEl = ref<HTMLElement | null>(null);
 const inputEl = ref<HTMLInputElement | null>(null);
@@ -34,6 +36,7 @@ const isOpen = ref(false);
 const highlightedIndex = ref(-1);
 const menuStyle = ref<Record<string, string>>({});
 const listId = `mut-autocomplete-${Math.random().toString(36).slice(2, 9)}`;
+const optionEls = new Map<number, HTMLElement>();
 
 const normalizedOptions = computed(() => props.options.map(option => {
   if (Array.isArray(option)) {
@@ -47,6 +50,8 @@ const filteredOptions = computed(() => {
   const query = localText.value.toLowerCase();
   return normalizedOptions.value.filter(option => option.value.toLowerCase().includes(query));
 });
+const visibleOptions = computed(() => filteredOptions.value.slice(0, MAX_RENDERED_OPTIONS));
+const hiddenCount = computed(() => Math.max(0, filteredOptions.value.length - visibleOptions.value.length));
 
 watch(() => props.modelValue, value => {
   const next = typeof value === "string" ? value : "";
@@ -105,9 +110,17 @@ function chooseOption(option: { value: string; label: string }) {
   inputEl.value?.focus();
 }
 
+function setOptionEl(index: number, element: unknown) {
+  if (element instanceof HTMLElement) {
+    optionEls.set(index, element);
+  } else {
+    optionEls.delete(index);
+  }
+}
+
 function moveHighlight(delta: 1 | -1) {
   if (!isOpen.value) openMenu();
-  const count = filteredOptions.value.length;
+  const count = visibleOptions.value.length;
   if (count === 0) {
     highlightedIndex.value = -1;
     return;
@@ -130,9 +143,9 @@ function onKeydown(event: KeyboardEvent) {
       moveHighlight(-1);
       break;
     case "Enter":
-      if (isOpen.value && highlightedIndex.value >= 0 && filteredOptions.value[highlightedIndex.value]) {
+      if (isOpen.value && highlightedIndex.value >= 0 && visibleOptions.value[highlightedIndex.value]) {
         event.preventDefault();
-        chooseOption(filteredOptions.value[highlightedIndex.value]);
+        chooseOption(visibleOptions.value[highlightedIndex.value]);
       }
       break;
     case "Escape":
@@ -181,6 +194,16 @@ watch(isOpen, open => {
     nextTick(updateMenuPosition);
   } else {
     removeWindowListeners();
+    optionEls.clear();
+  }
+});
+
+watch([highlightedIndex, isOpen], async ([index, open]) => {
+  if (!open || index < 0) return;
+  await nextTick();
+  const element = optionEls.get(index);
+  if (element && typeof element.scrollIntoView === "function") {
+    element.scrollIntoView({ block: "nearest" });
   }
 });
 </script>
@@ -218,9 +241,10 @@ watch(isOpen, open => {
     >
       <template v-if="isOpen">
         <div
-          v-for="(option, index) in filteredOptions"
+          v-for="(option, index) in visibleOptions"
           :id="`${listId}-${index}`"
           :key="option.value"
+          :ref="element => setOptionEl(index, element)"
           role="option"
           :aria-selected="highlightedIndex === index"
           class="maputnik-autocomplete-menu-item"
@@ -228,6 +252,12 @@ watch(isOpen, open => {
           @mousedown.prevent="chooseOption(option)"
           @click="chooseOption(option)"
         >{{ option.label }}</div>
+        <p v-if="isOpen && visibleOptions.length === 0" class="maputnik-autocomplete-menu-empty" role="status">
+          {{ t("No matches") }}
+        </p>
+        <p v-else-if="hiddenCount > 0" class="maputnik-autocomplete-menu-more" role="status">
+          {{ t("More options available — keep typing to narrow the list") }} ({{ hiddenCount }})
+        </p>
       </template>
     </div>
   </div>

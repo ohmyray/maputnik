@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import ArrayInput from "./ArrayInput.vue";
 import DynamicArrayInput from "./DynamicArrayInput.vue";
 import VariableAnchorOffsetCollectionInput from "./VariableAnchorOffsetCollectionInput.vue";
@@ -106,6 +107,39 @@ describe("对齐 React InputSpec 的输入控件", () => {
 
     await input.setValue("custom");
     expect(wrapper.emitted("update:modelValue")![3]).toEqual(["custom"]);
+  });
+
+  it("AutocompleteInput：无匹配提示、超过 200 项只渲染前 200 项并提示继续输入，高亮项滚动可见", async () => {
+    const options = Array.from({ length: 250 }, (_, index) => `option-${String(index).padStart(3, "0")}`);
+    const scrollSpy = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollSpy;
+    try {
+      const wrapper = mount(AutocompleteInput, {
+        props: { modelValue: "", options, dataWdKey: "big-ac" },
+      });
+      const input = wrapper.find("[data-wd-key='big-ac']");
+      await input.trigger("focus");
+      expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(200);
+      const more = wrapper.find(".maputnik-autocomplete-menu-more");
+      expect(more.text()).toContain("还有更多选项");
+      expect(more.text()).toContain("50");
+
+      await input.trigger("keydown", { key: "ArrowDown" });
+      await nextTick();
+      await nextTick();
+      expect(scrollSpy).toHaveBeenCalled();
+
+      await input.setValue("no-such-option");
+      expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(0);
+      expect(wrapper.find(".maputnik-autocomplete-menu-empty").text()).toBe("没有匹配项");
+    } finally {
+      if (originalScrollIntoView) {
+        HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+      } else {
+        delete (HTMLElement.prototype as any).scrollIntoView;
+      }
+    }
   });
 
   it("UrlInput：输入时实时校验并派发 input，失焦或 Enter 才提交 update:modelValue", async () => {

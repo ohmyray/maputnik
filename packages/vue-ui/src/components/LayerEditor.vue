@@ -8,6 +8,7 @@ import {
   getLayerEditorGroups,
   getLayerPropertyNames,
   getLayerTypes,
+  labelFromFieldName,
   styleSpec,
 } from "@maputnik/core";
 import type { StyleLayer } from "@maputnik/core";
@@ -63,17 +64,27 @@ const rawComment = computed(() => {
 
 // 折叠状态（按分组 id 记录）
 const collapsed = ref<Record<string, boolean>>({});
+const propertyFilter = ref("");
+const propertyFilterQuery = computed(() => propertyFilter.value.trim().toLowerCase());
+const propertyFilterActive = computed(() => propertyFilterQuery.value.length > 0);
+
 function isOpen(id: string): boolean {
+  if (propertyFilterActive.value) return true;
   return !collapsed.value[id];
 }
 function toggleGroup(id: string) {
+  if (propertyFilterActive.value) return;
   collapsed.value = { ...collapsed.value, [id]: !collapsed.value[id] };
+}
+function clearPropertyFilter() {
+  propertyFilter.value = "";
 }
 
 // 对齐 React App.tsx 以 selectedLayerOriginalId 作为 LayerEditor key：
 // 用户显式切换选中图层时重建编辑器折叠状态；移动/重命名/复制等索引偏移不重置。
 watch(() => state.selectionRevision.value, () => {
   collapsed.value = {};
+  propertyFilter.value = "";
 });
 
 interface RenderedGroup {
@@ -105,6 +116,70 @@ const groups = computed<RenderedGroup[]>(() => {
   }));
 
   return [...builtin, ...custom];
+});
+
+interface BaseFieldDefinition {
+  key: string;
+  labelKey: string;
+  keywords?: string[];
+  available?: (current: StyleLayer) => boolean;
+}
+
+/** 基础信息字段的检索元数据：属性 key、本地化标签与常见别名。 */
+const baseFieldDefinitions: BaseFieldDefinition[] = [
+  { key: "id", labelKey: "ID", keywords: ["layer id"] },
+  { key: "type", labelKey: "Type" },
+  { key: "source", labelKey: "Source", available: current => current.type !== "background" },
+  {
+    key: "source-layer",
+    labelKey: "Source Layer",
+    available: current => !NON_SOURCE_LAYERS.includes(current.type),
+  },
+  { key: "minzoom", labelKey: "Min Zoom", keywords: ["zoom"] },
+  { key: "maxzoom", labelKey: "Max Zoom", keywords: ["zoom"] },
+  { key: "comment", labelKey: "Comments", keywords: ["comment", "comments", "maputnik:comment"] },
+];
+
+function queryMatches(query: string, values: Array<string | undefined>): boolean {
+  return values.some(value => (value ?? "").toLowerCase().includes(query));
+}
+
+function baseFieldVisible(key: string): boolean {
+  if (!propertyFilterActive.value) return true;
+  const definition = baseFieldDefinitions.find(item => item.key === key);
+  if (!definition) return true;
+  return queryMatches(propertyFilterQuery.value, [
+    definition.key,
+    t(definition.labelKey),
+    ...(definition.keywords ?? []),
+  ]);
+}
+
+/** 属性分组在筛选时只展示命中的属性；若匹配的是分组标题/ID 则保留整组。 */
+function visibleFieldsForGroup(group: RenderedGroup): string[] {
+  const fields = group.fields ?? [];
+  if (!propertyFilterActive.value) return fields;
+  const query = propertyFilterQuery.value;
+  if (queryMatches(query, [group.title, group.id])) return fields;
+  return fields.filter(field => queryMatches(query, [field, t(labelFromFieldName(field))]));
+}
+
+const visibleGroups = computed<RenderedGroup[]>(() => {
+  if (!propertyFilterActive.value) return groups.value;
+  const current = layer.value;
+  if (!current) return [];
+  const query = propertyFilterQuery.value;
+  return groups.value.filter(group => {
+    if (group.type === "layer") {
+      return baseFieldDefinitions.some(definition =>
+        (!definition.available || definition.available(current))
+        && queryMatches(query, [definition.key, t(definition.labelKey), ...(definition.keywords ?? [])]));
+    }
+    if (group.type === "properties" && group.fields) {
+      return visibleFieldsForGroup(group).length > 0;
+    }
+    return queryMatches(query, [group.title, group.id, group.type === "jsoneditor" ? "json" : ""]);
+  });
 });
 
 /* ------------------------------ 图层基础操作 ------------------------------ */
@@ -205,14 +280,55 @@ function onLayerJsonChange(value: unknown) {
           <h2 class="mut-layer-editor__title">{{ t("Layer") }}: {{ formatLayerId(layer.id) }}</h2>
           <LayerEditorMenu :items="menuItems" />
         </div>
+        <div class="mut-list-filter mut-layer-editor__filter">
+          <span class="mut-list-filter__icon" aria-hidden="true"><Icon name="search" :size="14" /></span>
+          <input
+            v-model="propertyFilter"
+            type="search"
+            class="mut-list-filter__input"
+            :placeholder="t('Filter properties…')"
+            :aria-label="t('Filter properties…')"
+            data-wd-key="layer-editor-property-filter"
+            autocomplete="off"
+            spellcheck="false"
+            @keydown.esc="clearPropertyFilter"
+          />
+          <button
+            v-if="propertyFilter"
+            type="button"
+            class="mut-list-filter__clear"
+            :aria-label="t('Clear filter')"
+            :title="t('Clear filter')"
+            data-wd-key="layer-editor-property-filter-clear"
+            @click="clearPropertyFilter"
+          >
+            <Icon name="x" :size="13" />
+          </button>
+        </div>
       </header>
 
-      <div v-for="group in groups" :key="group.id" class="mut-group" :class="{ 'is-open': isOpen(group.id) }">
+      <div
+        v-if="propertyFilterActive && visibleGroups.length === 0"
+        role="status"
+        class="mut-empty mut-empty--stacked mut-layer-editor__no-matches"
+      >
+        <span class="mut-empty__icon" aria-hidden="true"><Icon name="search" :size="20" /></span>
+        <span>{{ t("No matching properties") }}</span>
+        <button
+          type="button"
+          class="mut-btn mut-btn--ghost"
+          data-wd-key="layer-editor-property-filter-reset"
+          @click="clearPropertyFilter"
+        >{{ t("Clear filter") }}</button>
+      </div>
+
+      <div v-for="group in visibleGroups" :key="group.id" class="mut-group" :class="{ 'is-open': isOpen(group.id) }">
         <button
           type="button"
           class="mut-group__toggle"
           :data-wd-key="`layer-editor-group:${group.title}`"
           :aria-expanded="isOpen(group.id)"
+          :disabled="propertyFilterActive"
           @click="toggleGroup(group.id)"
         >
           <span class="mut-group__caret" aria-hidden="true">
@@ -224,7 +340,7 @@ function onLayerJsonChange(value: unknown) {
         <div v-show="isOpen(group.id)" class="mut-group__body">
           <!-- 图层基础信息 -->
           <template v-if="group.type === 'layer'">
-            <FieldBlock :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message" data-wd-key="layer-editor.layer-id">
+            <FieldBlock v-if="baseFieldVisible('id')" :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message" data-wd-key="layer-editor.layer-id">
               <input
                 class="mut-input mut-input--mono"
                 type="text"
@@ -235,7 +351,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message" data-wd-key="layer-editor.layer-type">
+            <FieldBlock v-if="baseFieldVisible('type')" :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message" data-wd-key="layer-editor.layer-type">
               <select
                 class="mut-select"
                 :value="layer.type"
@@ -248,7 +364,7 @@ function onLayerJsonChange(value: unknown) {
             </FieldBlock>
 
             <FieldBlock
-              v-if="layer.type !== 'background'"
+              v-if="layer.type !== 'background' && baseFieldVisible('source')"
               :label="t('Source')"
               :field-spec="styleSpec.layer?.source ?? {}"
               :error="layerErrors['source']?.message"
@@ -263,7 +379,7 @@ function onLayerJsonChange(value: unknown) {
             </FieldBlock>
 
             <FieldBlock
-              v-if="!NON_SOURCE_LAYERS.includes(layer.type)"
+              v-if="!NON_SOURCE_LAYERS.includes(layer.type) && baseFieldVisible('source-layer')"
               :label="t('Source Layer')"
               :field-spec="styleSpec.layer?.['source-layer'] ?? {}"
               :error="layerErrors['source-layer']?.message"
@@ -277,7 +393,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message" data-wd-key="min-zoom">
+            <FieldBlock v-if="baseFieldVisible('minzoom')" :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message" data-wd-key="min-zoom">
               <NumberInput
                 :model-value="typeof (layer as any).minzoom === 'number' ? (layer as any).minzoom : undefined"
                 :default-value="Number(minZoomSpec.default ?? 0)"
@@ -291,7 +407,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message" data-wd-key="max-zoom">
+            <FieldBlock v-if="baseFieldVisible('maxzoom')" :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message" data-wd-key="max-zoom">
               <NumberInput
                 :model-value="typeof (layer as any).maxzoom === 'number' ? (layer as any).maxzoom : undefined"
                 :default-value="Number(maxZoomSpec.default ?? 24)"
@@ -306,6 +422,7 @@ function onLayerJsonChange(value: unknown) {
             </FieldBlock>
 
             <FieldBlock
+              v-if="baseFieldVisible('comment')"
               :label="t('Comments')"
               :field-spec="{ doc: t('Comments for the current layer. This is non-standard and not in the spec.') }"
               :error="layerErrors['comment']?.message"
@@ -336,7 +453,7 @@ function onLayerJsonChange(value: unknown) {
           <PropertyGroup
             v-else-if="group.type === 'properties' && group.fields"
             :layer="layer"
-            :group-fields="group.fields"
+            :group-fields="visibleFieldsForGroup(group)"
             :errors="layerErrors"
             @change="onPropertyChange"
           />

@@ -23,6 +23,7 @@ const collapsed = ref<Record<string, boolean>>({});
 const dragSourceIndex = ref<number | null>(null);
 const dragTargetIndex = ref<number | null>(null);
 const addModalOpen = ref(false);
+const layerFilter = ref("");
 
 function layerPrefix(name: string): string {
   return name.replace(" ", "-").replace("_", "-").split("-")[0] || "(unnamed)";
@@ -63,6 +64,37 @@ function buildGroups(layerList: StyleLayer[]): Array<{ key: string; prefix: stri
 }
 
 const groups = computed(() => buildGroups(state.layers.value));
+const layerFilterQuery = computed(() => layerFilter.value.trim().toLowerCase());
+const layerFilterActive = computed(() => layerFilterQuery.value.length > 0);
+
+function matchesLayerFilter(layer: StyleLayer): boolean {
+  if (!layerFilterActive.value) return true;
+  const query = layerFilterQuery.value;
+  const fields = [layer.id, layer.type, (layer as any).source, (layer as any)["source-layer"]];
+  return fields.some(value => typeof value === "string" && value.toLowerCase().includes(query));
+}
+
+const filteredRows = computed(() => rows.value.filter(row => matchesLayerFilter(row.layer)));
+
+/** 筛选时按当前可见行重新按前缀分组，并使用固定的展示 key 避免与原分组折叠状态互相影响。 */
+const visibleGroups = computed(() => {
+  if (!layerFilterActive.value) return groups.value;
+  const result: Array<{ key: string; prefix: string; rows: typeof rows.value }> = [];
+  for (const row of filteredRows.value) {
+    const prefix = layerPrefix(row.layer.id);
+    const last = result[result.length - 1];
+    if (last && last.prefix === prefix) {
+      last.rows.push(row);
+    } else {
+      result.push({ key: `filter:${prefix}:${row.index}`, prefix, rows: [row] });
+    }
+  }
+  return result;
+});
+
+function clearLayerFilter() {
+  layerFilter.value = "";
+}
 
 // 对应 React preserveLayerGroupState：按存活的 layer id 延续折叠/展开状态，
 // 删除后相邻组合并时，只要有一边原本展开，合并后的组保持展开。
@@ -86,6 +118,7 @@ watch(() => state.layers.value, (nextLayers) => {
 const collapsibleGroups = computed(() => groups.value.filter(group => group.rows.length > 1));
 // 对应 React LayerList：collapsedGroups 中未记录的组默认视为折叠
 function isGroupCollapsed(groupKey: string): boolean {
+  if (layerFilterActive.value) return false;
   const value = collapsed.value[groupKey];
   return value === undefined ? true : value;
 }
@@ -97,7 +130,7 @@ function isHidden(layer: StyleLayer): boolean {
 }
 
 function isRowVisible(group: { key: string; rows: unknown[] }, index: number): boolean {
-  if (group.rows.length <= 1) return true;
+  if (layerFilterActive.value || group.rows.length <= 1) return true;
   return !isGroupCollapsed(group.key) || index === state.selectedLayerIndex.value;
 }
 
@@ -108,10 +141,12 @@ function showTypeBadge(layer: StyleLayer): boolean {
 }
 
 function toggleGroup(groupKey: string) {
+  if (layerFilterActive.value) return;
   collapsed.value = { ...collapsed.value, [groupKey]: !isGroupCollapsed(groupKey) };
 }
 
 function toggleAllGroups() {
+  if (layerFilterActive.value) return;
   const nextCollapsed = !allCollapsed.value;
   const map: Record<string, boolean> = {};
   for (const group of collapsibleGroups.value) map[group.key] = nextCollapsed;
@@ -141,6 +176,10 @@ function removeRow(index: number, event: MouseEvent) {
 }
 
 function onDragStart(index: number, event: DragEvent) {
+  if (layerFilterActive.value) {
+    event.preventDefault();
+    return;
+  }
   dragSourceIndex.value = index;
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = "move";
@@ -153,10 +192,12 @@ function onDragStart(index: number, event: DragEvent) {
 }
 
 function onDragOver(index: number) {
+  if (layerFilterActive.value) return;
   dragTargetIndex.value = index;
 }
 
 function onDrop(index: number) {
+  if (layerFilterActive.value) return;
   const from = dragSourceIndex.value;
   dragSourceIndex.value = null;
   dragTargetIndex.value = null;
@@ -188,13 +229,15 @@ watch(() => state.selectedLayerIndex.value, async () => {
     <header class="mut-panel-header" data-wd-key="layer-list.header">
       <h2 class="mut-panel-header__title">
         {{ t("Layers") }}
-        <span class="mut-badge">{{ rows.length }}</span>
+        <span class="mut-badge" :data-wd-key="layerFilterActive ? 'layer-list-filter-count' : undefined">{{ layerFilterActive ? `${filteredRows.length} / ${rows.length}` : rows.length }}</span>
       </h2>
       <button
         id="skip-target-layer-list"
         type="button"
         class="mut-btn mut-layer-list__collapse-all"
         :title="allCollapsed ? t('Expand') : t('Collapse')"
+        v-show="!layerFilterActive"
+        :disabled="layerFilterActive"
         data-wd-key="skip-target-layer-list"
         @click="toggleAllGroups"
       >{{ allCollapsed ? t("Expand") : t("Collapse") }}</button>
@@ -227,10 +270,44 @@ watch(() => state.selectedLayerIndex.value, async () => {
       </button>
     </div>
 
-    <div v-if="rows.length" ref="listEl" role="navigation" :aria-label="t('Layers list')" class="mut-layer-list__items">
-        <template v-for="group in groups" :key="group.key">
+    <div v-if="rows.length" class="mut-list-filter mut-layer-list__filter">
+      <span class="mut-list-filter__icon" aria-hidden="true"><Icon name="search" :size="14" /></span>
+      <input
+        v-model="layerFilter"
+        type="search"
+        class="mut-list-filter__input"
+        :placeholder="t('Filter layers…')"
+        :aria-label="t('Filter layers…')"
+        data-wd-key="layer-list-filter"
+        autocomplete="off"
+        spellcheck="false"
+        @keydown.esc="clearLayerFilter"
+      />
+      <button
+        v-if="layerFilter"
+        type="button"
+        class="mut-list-filter__clear"
+        :aria-label="t('Clear filter')"
+        :title="t('Clear filter')"
+        data-wd-key="layer-list-filter-clear"
+        @click="clearLayerFilter"
+      >
+        <Icon name="x" :size="13" />
+      </button>
+    </div>
+
+    <div v-if="rows.length && filteredRows.length" ref="listEl" role="navigation" :aria-label="t('Layers list')" class="mut-layer-list__items">
+        <template v-for="group in visibleGroups" :key="group.key">
           <div v-if="group.rows.length > 1" class="mut-layer-group">
+            <div
+              v-if="layerFilterActive"
+              class="mut-layer-group__toggle mut-layer-group__toggle--static"
+            >
+              <span>{{ group.prefix }}</span>
+              <span class="mut-layer-group__count">{{ group.rows.length }}</span>
+            </div>
             <button
+              v-else
               type="button"
               class="mut-layer-group__toggle"
               :aria-expanded="!isGroupCollapsed(group.key)"
@@ -243,7 +320,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
               <span class="mut-layer-group__count">{{ group.rows.length }}</span>
             </button>
           </div>
-          <ul v-show="group.rows.length === 1 || !isGroupCollapsed(group.key)" class="mut-layer-list__group-items">
+          <ul v-show="layerFilterActive || group.rows.length === 1 || !isGroupCollapsed(group.key)" class="mut-layer-list__group-items">
             <template v-for="row in group.rows" :key="`${row.index}:${row.layer.id}`">
               <li
                 v-if="isRowVisible(group, row.index)"
@@ -253,11 +330,12 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   'is-selected': row.index === state.selectedLayerIndex.value,
                   'is-dragging': dragSourceIndex === row.index,
                   'is-drop-target': dragTargetIndex === row.index && dragSourceIndex !== row.index,
+                  'is-filtered': layerFilterActive,
                 }"
                 :data-selected="row.index === state.selectedLayerIndex.value ? 'true' : undefined"
                 :data-wd-key="`layer-list-item:${row.layer.id}`"
                 :data-layer-index="row.index"
-                draggable="true"
+                :draggable="!layerFilterActive"
                 @click="selectRow(row.index)"
                 @dragstart="onDragStart(row.index, $event)"
                 @dragover.prevent="onDragOver(row.index)"
@@ -325,9 +403,19 @@ watch(() => state.selectedLayerIndex.value, async () => {
         </template>
       </div>
 
-      <div v-else role="navigation" :aria-label="t('Layers list')" class="mut-empty mut-empty--stacked">
+      <div v-else-if="!rows.length" role="navigation" :aria-label="t('Layers list')" class="mut-empty mut-empty--stacked">
         <span class="mut-empty__icon" aria-hidden="true"><Icon name="layers" :size="20" /></span>
         <span>{{ t("No layers") }}</span>
+      </div>
+      <div v-else role="status" class="mut-empty mut-empty--stacked mut-layer-list__no-matches">
+        <span class="mut-empty__icon" aria-hidden="true"><Icon name="search" :size="20" /></span>
+        <span>{{ t("No matching layers") }}</span>
+        <button
+          type="button"
+          class="mut-btn mut-btn--ghost"
+          data-wd-key="layer-list-filter-reset"
+          @click="clearLayerFilter"
+        >{{ t("Clear filter") }}</button>
       </div>
   </section>
 </template>

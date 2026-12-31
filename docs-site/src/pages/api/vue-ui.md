@@ -160,7 +160,7 @@ export interface ExpressionPresetContribution {
 | `JsonLiteralInput` | JSON 字面量编辑 |
 | `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件 |
 | `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`） |
-| `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览 |
+| `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览、最多渲染 80 项与空态/继续输入提示 |
 | `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType` 与语义诊断） |
 | `FunctionButtons` | 字面量右侧的函数/表达式转换按钮组 |
 | `ExpressionProperty` | 表达式属性编辑器（CodeMirror + 撤销/删除 + 预设按钮） |
@@ -171,16 +171,16 @@ export interface ExpressionPresetContribution {
 | `FilterEditor` | 完整过滤器编辑器（组合条件 + 简单条件） |
 | `SingleFilterEditor` | 单个条件编辑 |
 | `FilterBlock` | 图层过滤器折叠块 |
-| `LayerEditor` | 图层属性编辑器（基础字段、折叠分组、扩展分组） |
-| `LayerList` | 图层列表（分组、拖拽、行内操作） |
-| `ModalShell` | 弹窗外壳 |
+| `LayerEditor` | 图层属性编辑器（基础字段、折叠分组、属性筛选、扩展分组） |
+| `LayerList` | 图层列表（分组、筛选、拖拽、行内操作） |
+| `ModalShell` | 弹窗外壳（支持 `footer` 插槽固定底栏） |
 | `ModalSettings` | 样式设置弹窗 |
-| `ModalSources` | 数据源管理弹窗 |
+| `ModalSources` | 数据源管理弹窗（数据源较多时提供筛选与计数） |
 | `SourceTypeEditor` | 源类型与字段编辑 |
 | `ModalOpen` | 打开样式弹窗 |
 | `ModalExport` | 导出样式弹窗 |
 | `ModalAddLayer` | 添加图层弹窗 |
-| `ModalGlobalState` | 全局状态弹窗 |
+| `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮） |
 | `ModalShortcuts` | 快捷键帮助弹窗 |
 | `ModalDebug` | 调试选项弹窗 |
 | `ModalCodeEditor` | 整份样式代码编辑器弹窗 |
@@ -206,6 +206,15 @@ export interface ExpressionPresetContribution {
 
 业务组件通常不接收 `ctx`，而是通过 `useCordis()` 获取；`SpecValueInput` / `FontListInput` / `SpritePicker` / `JsonCodeEditor` 等底层输入组件声明 `modelValue` 与 `update:modelValue`（部分额外支持 `ariaLabel`、`dataWdKey`、`fieldSpec` 等）。完整声明以各 `.vue` 文件的 `<script setup>` 为准。
 
+### 大数据与多选项场景
+
+- `AutocompleteInput` 最多渲染 200 个匹配项（`MAX_RENDERED_OPTIONS`），超出时在菜单底部固定显示「还有更多选项，请继续输入以缩小范围」及剩余数量；无匹配时显示 `role="status"` 的空态「没有匹配项」；方向键高亮项通过 `scrollIntoView({ block: "nearest" })` 自动滚动到可见区域，已暴露的 `role="combobox"` / `aria-controls` / `aria-activedescendant` 保持不变。
+- `SpritePicker` 最多渲染 80 个匹配项（`MAX_VISIBLE_SPRITES`），同样提供剩余数量提示、无匹配空态与高亮项滚动可见，并补齐 `aria-autocomplete="list"`、`aria-controls`、`aria-activedescendant` 关联。
+- `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选；筛选时计数徽标显示 `匹配数 / 总数`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态；列表行启用 `content-visibility: auto`。
+- `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选；筛选时自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
+- `ModalGlobalState` 使用 `ModalShell` 的 `footer` 插槽固定展示变量数量（`global-state-count`）与添加按钮；`ModalSources` 在数据源超过 3 个时显示 `modal:sources.filter` 吸顶筛选器、`mut-modal-section__count` 数量徽标与 `modal:sources.filter-reset` 空态清除按钮。
+- `ModalGlobalState` 状态行、`ModalSources` 数据源卡片、图层行与自动补全菜单项使用 `content-visibility: auto`；工具栏溢出菜单 `.mut-toolbar__menu` 设置 `max-height` 与 `overflow-y: auto` 以适应窄屏或大量菜单项。
+
 ## 插件导出
 
 ```ts
@@ -227,7 +236,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 343 个 key）。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 353 个 key）。
 
 ## 样式入口
 

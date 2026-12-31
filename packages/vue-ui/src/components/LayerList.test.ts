@@ -225,6 +225,71 @@ describe("LayerList", () => {
     expect(ctx.style.selectedLayerIndex).toBe(2);
   });
 
+  it("支持按 id/type/source-layer 筛选图层，自动展开分组并在清空后恢复折叠", async () => {
+    const ctx = createTestContext(createEmptyStyle());
+    ctx.style.load({
+      version: 8,
+      id: "filter-style",
+      name: "Filter Style",
+      sources: {
+        places: {
+          type: "vector",
+          tiles: ["https://example.com/{z}/{x}/{y}.pbf"],
+          layers: ["water-polygons", "transport-roads"],
+        },
+      },
+      layers: [
+        { id: "water-a", type: "fill", source: "places", "source-layer": "water-polygons" },
+        { id: "water-b", type: "circle", source: "places", "source-layer": "water-polygons" },
+        { id: "roads-line", type: "line", source: "places", "source-layer": "transport-roads" },
+        { id: "background", type: "background" },
+      ],
+    } as any);
+    const wrapper = mountWithCordis(LayerList, ctx);
+    const filter = wrapper.find("[data-wd-key='layer-list-filter']");
+    expect(filter.exists()).toBe(true);
+    expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("4");
+    // 默认 water 分组折叠，只剩 roads-line 与 background 可见
+    expect(wrapper.find("[data-wd-key='layer-list-group:water-0']").attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("[data-layer-index='2']").exists()).toBe(true);
+    expect(wrapper.find("[data-layer-index='1']").exists()).toBe(false);
+
+    // 按 id 筛选：分组自动展开、显示静态分组标题、禁用折叠全部与拖拽
+    await filter.setValue("water");
+    expect(wrapper.find("[data-wd-key='layer-list-filter-count']").text()).toBe("2 / 4");
+    expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["water-b", "water-a"]);
+    expect(wrapper.find(".mut-layer-group__toggle--static").text()).toContain("water");
+    expect(wrapper.find(".mut-layer-group__toggle--static").text()).toContain("2");
+    expect(wrapper.find("[data-wd-key='skip-target-layer-list']").attributes("disabled")).toBeDefined();
+    expect(wrapper.find(".mut-layer-item").attributes("draggable")).toBe("false");
+
+    // 按 type 筛选
+    await filter.setValue("circle");
+    expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["water-b"]);
+    expect(wrapper.find("[data-wd-key='layer-list-filter-count']").text()).toBe("1 / 4");
+
+    // 按 source-layer 筛选
+    await filter.setValue("transport");
+    expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["roads-line"]);
+    expect(wrapper.find("[data-wd-key='layer-list-filter-count']").text()).toBe("1 / 4");
+
+    // 无匹配空态与清除
+    await filter.setValue("no-such-layer");
+    expect(wrapper.findAll(".mut-layer-item")).toHaveLength(0);
+    expect(wrapper.find(".mut-layer-list__no-matches").text()).toContain("没有匹配的图层");
+    await wrapper.find("[data-wd-key='layer-list-filter-reset']").trigger("click");
+    expect((filter.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("4");
+    expect(wrapper.find("[data-wd-key='layer-list-group:water-0']").attributes("aria-expanded")).toBe("false");
+
+    // Escape 也可清除筛选
+    await filter.setValue("roads");
+    expect(wrapper.find("[data-wd-key='layer-list-filter-clear']").exists()).toBe(true);
+    await filter.trigger("keydown", { key: "Escape" });
+    expect((filter.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("4");
+  });
+
   it("头部 Add Layer 按钮打开 ModalAddLayer 弹窗", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(LayerList, ctx);

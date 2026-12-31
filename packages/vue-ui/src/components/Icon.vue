@@ -23,6 +23,7 @@ type IconName =
   | "chevron-right"
   | "chevron-down"
   | "layers"
+  | "search"
   | "x";
 
 const props = withDefaults(defineProps<{
@@ -127,6 +128,10 @@ const pixels = computed(() => (typeof props.size === "number" ? `${props.size}px
       <path d="m12 2 10 5-10 5L2 7l10-5Z" />
       <path d="m2 17 10 5 10-5" />
       <path d="m2 12 10 5 10-5" />
+    </template>
+    <template v-else-if="name === 'search'">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
     </template>
     <template v-else-if="name === 'x'">
       <path d="M18 6 6 18M6 6l12 12" />

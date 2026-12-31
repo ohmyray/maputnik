@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
+import Icon from "./Icon.vue";
 import { t } from "../i18n";
 
 /**
@@ -68,8 +69,9 @@ function removeAt(index: number) {
         type="button"
         class="mut-icon-btn mut-icon-btn--danger"
         :aria-label="t('Remove')"
+        :title="t('Remove')"
         @click="removeAt(index)"
-      >×</button>
+      ><Icon name="x" :size="13" /></button>
     </li>
   </ul>
 </template>

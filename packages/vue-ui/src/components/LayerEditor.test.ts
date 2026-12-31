@@ -332,6 +332,54 @@ describe("LayerEditor", () => {
     expect(errors.length).toBeGreaterThan(0);
   });
 
+  it("支持按属性筛选：自动展开分组、只保留命中字段、无匹配提示并可清除", async () => {
+    const wrapper = mountEditor();
+    const input = wrapper.find("[data-wd-key='layer-editor-property-filter']");
+    expect(input.exists()).toBe(true);
+
+    // 先手动折叠绘制属性，筛选时应自动展开；清空后恢复原折叠状态
+    await wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").trigger("click");
+    expect(wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").attributes("aria-expanded")).toBe("false");
+
+    await input.setValue("fill-color");
+    expect(wrapper.find("[data-wd-key='layer-editor-group:过滤器']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-editor-group:布局属性']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").attributes("aria-expanded")).toBe("true");
+    expect(wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").attributes("disabled")).toBeDefined();
+    expect(wrapper.find("[data-wd-key='spec-field-input:fill-color']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").exists()).toBe(false);
+
+    // 中文标签匹配属性
+    await input.setValue("颜色");
+    expect(wrapper.find("[data-wd-key='spec-field-input:fill-color']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").exists()).toBe(false);
+
+    // 基础信息字段：按关键字 zoom 只保留 minzoom/maxzoom
+    await input.setValue("zoom");
+    expect(wrapper.findAll(".mut-group__title").map(node => node.text())).toEqual(["图层"]);
+    expect(wrapper.find("[data-wd-key='min-zoom']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='max-zoom']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-id']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-type']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='layer-comment']").exists()).toBe(false);
+
+    // 分组标题匹配时保留整组属性
+    await input.setValue("绘制");
+    expect(wrapper.findAll(".mut-group__title").map(node => node.text())).toEqual(["绘制属性"]);
+    expect(wrapper.find("[data-wd-key='spec-field-input:fill-color']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").exists()).toBe(true);
+
+    // 无匹配提示与清除
+    await input.setValue("zzz-no-such-property");
+    expect(wrapper.find(".mut-layer-editor__no-matches").text()).toContain("没有匹配的属性");
+    expect(wrapper.findAll(".mut-group")).toHaveLength(0);
+    await wrapper.find("[data-wd-key='layer-editor-property-filter-reset']").trigger("click");
+    expect((input.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.findAll(".mut-group__title").map(node => node.text())).toEqual(["图层", "过滤器", "绘制属性", "布局属性", "JSON编辑器"]);
+    expect(wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").attributes("aria-expanded")).toBe("false");
+  });
+
   it("支持通过 ctx.ui.registerEditorGroup 附加插件分组，并按 when 条件显示", async () => {
     const ctx = createTestContext();
     const ExtGroup = defineComponent({

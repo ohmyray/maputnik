@@ -90,10 +90,16 @@ function remove(index: number) {
         @click="remove(index)"
       ><Icon name="x" :size="14" /></button>
     </div>
-    <div class="mut-modal-actions">
-      <button type="button" class="mut-btn mut-btn--primary" data-wd-key="global-state-add-variable" @click="addVariable">
-        + {{ t("Add Variable") }}
-      </button>
-    </div>
+    <template #footer>
+      <div class="mut-modal-footer-bar">
+        <span class="mut-modal-footer-bar__summary" data-wd-key="global-state-count">
+          {{ variables.length }} {{ t("variables") }}
+        </span>
+        <button type="button" class="mut-btn mut-btn--primary" data-wd-key="global-state-add-variable" @click="addVariable">
+          <Icon name="plus" :size="14" />
+          {{ t("Add Variable") }}
+        </button>
+      </div>
+    </template>
   </ModalShell>
 </template>

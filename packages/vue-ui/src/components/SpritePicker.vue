@@ -37,12 +37,16 @@ const menuStyle = ref<{ maxHeight: number; top: string; bottom: string }>({
   bottom: "auto",
 });
 const canvases = new Map<string, HTMLCanvasElement>();
+const optionEls = new Map<string, HTMLElement>();
+const MAX_VISIBLE_SPRITES = 80;
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
-const items = computed(() => {
+const filteredItems = computed(() => {
   const query = input.value.toLowerCase();
   return props.sprites.filter(sprite => sprite.id.toLowerCase().includes(query));
 });
+const items = computed(() => filteredItems.value.slice(0, MAX_VISIBLE_SPRITES));
+const hiddenCount = computed(() => Math.max(0, filteredItems.value.length - items.value.length));
 
 const inputWdKey = computed(() => props.dataWdKey ?? "sprite-input");
 const listId = computed(() => `mut-sprite-options-${props.ariaLabel}`);
@@ -81,6 +85,14 @@ function setCanvas(id: string, element: unknown) {
     canvases.set(id, element);
   } else {
     canvases.delete(id);
+  }
+}
+
+function setOptionEl(id: string, element: unknown) {
+  if (element instanceof HTMLElement) {
+    optionEls.set(id, element);
+  } else {
+    optionEls.delete(id);
   }
 }
 
@@ -172,7 +184,8 @@ function updateMenuPosition() {
   if (!bounds || typeof window === "undefined") return;
   const below = window.innerHeight - bounds.bottom - 10;
   const above = bounds.top - 40; // keep the toolbar clear
-  const upwards = below < Math.min(240, items.value.length * 42 + 4) && above > below;
+  const estimatedHeight = Math.min(240, Math.max(1, items.value.length) * 42 + 4);
+  const upwards = below < estimatedHeight && above > below;
   menuStyle.value = {
     maxHeight: Math.max(36, Math.min(240, upwards ? above : below)),
     top: upwards ? "auto" : "100%",
@@ -180,7 +193,8 @@ function updateMenuPosition() {
   };
 }
 
-watch([open, () => items.value.length], ([isOpen, _length], _previous, onCleanup) => {
+watch([open, () => items.value.length], ([isOpen, length], _previous, onCleanup) => {
+  if (highlightedIndex.value >= length) highlightedIndex.value = -1;
   if (!isOpen) return;
   updateMenuPosition();
   if (typeof window === "undefined") return;
@@ -193,9 +207,20 @@ watch([open, () => items.value.length], ([isOpen, _length], _previous, onCleanup
   });
 }, { flush: "post" });
 
+watch([highlightedIndex, open], async ([index, isOpen]) => {
+  if (!isOpen || index < 0) return;
+  await nextTick();
+  const sprite = items.value[index];
+  const element = sprite ? optionEls.get(sprite.id) : undefined;
+  if (element && typeof element.scrollIntoView === "function") {
+    element.scrollIntoView({ block: "nearest" });
+  }
+});
+
 onBeforeUnmount(() => {
   if (closeTimer !== undefined) clearTimeout(closeTimer);
   canvases.clear();
+  optionEls.clear();
 });
 </script>
 
@@ -209,7 +234,10 @@ onBeforeUnmount(() => {
       :list="suggestions.length && !sprites.length ? listId : undefined"
       :placeholder="t('No value')"
       :aria-label="ariaLabel"
+      aria-autocomplete="list"
       :aria-expanded="open"
+      :aria-controls="sprites.length ? listId : undefined"
+      :aria-activedescendant="open && highlightedIndex >= 0 && items[highlightedIndex] ? `${listId}-${highlightedIndex}` : undefined"
       spellcheck="false"
       :data-wd-key="inputWdKey"
       @focus="onFocus"
@@ -221,33 +249,41 @@ onBeforeUnmount(() => {
       <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion"></option>
     </datalist>
     <div
-      v-if="open && items.length"
+      v-if="open && sprites.length"
       class="mut-sprite-picker__menu maputnik-autocomplete-menu"
       role="listbox"
       :style="menuStyle"
     >
-      <div
-        v-for="(sprite, index) in items"
-        :key="sprite.id"
-        class="mut-sprite-picker__option maputnik-autocomplete-menu-item maputnik-sprite-option"
-        :class="{ 'maputnik-autocomplete-menu-item-selected': highlightedIndex === index }"
-        role="option"
-        :aria-selected="highlightedIndex === index"
-        :data-wd-key="`sprite-option:${sprite.id}`"
-        @mousedown.prevent
-        @click="choose(sprite)"
-      >
-        <span class="mut-sprite-picker__preview maputnik-sprite-preview" aria-hidden="true">
-          <canvas
-            v-if="atlases[sprite.imageUrl]"
-            :ref="element => setCanvas(sprite.id, element)"
-            :data-sprite-id="sprite.id"
-            :data-wd-key="`sprite-preview:${sprite.id}`"
-            :style="{ width: '36px', height: '36px' }"
-          ></canvas>
-        </span>
-        <span class="mut-sprite-picker__name maputnik-sprite-name">{{ sprite.id }}</span>
-      </div>
+      <template v-if="items.length">
+        <div
+          v-for="(sprite, index) in items"
+          :id="`${listId}-${index}`"
+          :key="sprite.id"
+          :ref="element => setOptionEl(sprite.id, element)"
+          class="mut-sprite-picker__option maputnik-autocomplete-menu-item maputnik-sprite-option"
+          :class="{ 'maputnik-autocomplete-menu-item-selected': highlightedIndex === index }"
+          role="option"
+          :aria-selected="highlightedIndex === index"
+          :data-wd-key="`sprite-option:${sprite.id}`"
+          @mousedown.prevent
+          @click="choose(sprite)"
+        >
+          <span class="mut-sprite-picker__preview maputnik-sprite-preview" aria-hidden="true">
+            <canvas
+              v-if="atlases[sprite.imageUrl]"
+              :ref="element => setCanvas(sprite.id, element)"
+              :data-sprite-id="sprite.id"
+              :data-wd-key="`sprite-preview:${sprite.id}`"
+              :style="{ width: '36px', height: '36px' }"
+            ></canvas>
+          </span>
+          <span class="mut-sprite-picker__name maputnik-sprite-name">{{ sprite.id }}</span>
+        </div>
+        <p v-if="hiddenCount > 0" class="mut-sprite-picker__more" role="status">
+          {{ t("More options available — keep typing to narrow the list") }} ({{ hiddenCount }})
+        </p>
+      </template>
+      <p v-else class="mut-sprite-picker__empty" role="status">{{ t("No matches") }}</p>
     </div>
   </div>
 </template>

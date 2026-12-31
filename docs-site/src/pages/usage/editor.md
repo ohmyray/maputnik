@@ -130,9 +130,16 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 - `Escape` 关闭全部弹窗；输入框或 CodeMirror 聚焦时不会触发单键快捷键。
 - 完整快捷键、打开/导出流程见 [打开、导出与快捷键](/usage/import-export-shortcuts/)。
 
+## 大数据样式与筛选
+
+- 图层列表顶部筛选框 `layer-list-filter` 可按图层 id、类型、source 或 source-layer 不区分大小写筛选；筛选时图层计数显示 `匹配数 / 总数`，自动展开匹配分组并暂时禁用折叠全部与拖拽，按 `Esc` 或点击清除按钮恢复原来的分组折叠状态。
+- 图层编辑器头部属性筛选框 `layer-editor-property-filter` 可按字段名、中文标签或分组标题筛选；筛选时自动展开匹配分组，属性分组只保留命中的属性，基础字段只保留命中项，无匹配时显示空态与清除按钮，清空后恢复原来的折叠状态。
+- 自动补全下拉最多渲染 200 个候选、图标选择器最多渲染 80 个候选，超出时底部提示「还有更多选项，请继续输入以缩小范围」并显示剩余数量；无匹配时显示「没有匹配项」，方向键高亮项会自动滚动到可见区域。
+- 全局状态变量弹窗底栏固定显示变量数量与「添加变量」按钮，长列表滚动时仍可直接添加；数据源超过 3 个时弹窗顶部显示吸顶筛选框与数量徽标，支持 `Esc` 清除和无匹配空态。
+
 ## 语言与无障碍
 
-- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（343 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
+- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（353 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
 - 工具栏右侧 `toolbar-theme-toggle` 可在浅色与深色主题间切换，偏好保存在 `localStorage` 的 `maputnik:vue:theme`；首次访问跟随系统 `prefers-color-scheme`，深色主题同步覆盖弹窗、CodeMirror 代码编辑器与地图控件。
 - 工具栏提供键盘跳转链接：`root:skip:layer-list`、`root:skip:layer-editor`、`root:skip:map-view`，分别跳到图层列表、图层编辑器与地图预览。
 - 主要交互控件都有 `aria-label`、`aria-expanded`、`aria-current` 等属性；完整键名与语义见 [DOM 契约与 data-wd-key](/api/dom-contracts/)。

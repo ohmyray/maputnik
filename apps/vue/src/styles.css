@@ -1404,3 +1404,10 @@ body {
 .mut-app__pane--center .mut-app__panel {
   min-height: 100%;
 }
+
+/* 大数据场景：工具栏溢出菜单可滚动，避免窄屏或菜单项过多时超出视口 */
+.mut-toolbar__menu {
+  max-height: min(72vh, calc(100vh - 76px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

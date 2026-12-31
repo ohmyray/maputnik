@@ -773,6 +773,51 @@ describe("ModalGlobalState", () => {
   });
 });
 
+describe("ModalGlobalState / ModalSources 大数据场景", () => {
+  it("全局状态变量较多时数量摘要与添加操作固定在弹窗底栏", async () => {
+    const ctx = createTestContext();
+    ctx.style.setGlobalStateVariables(Array.from({ length: 25 }, (_, index) => ({ key: `var-${index}`, value: index })));
+    const wrapper = mountWithCordis(ModalGlobalState, ctx);
+    expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(25);
+    expect(wrapper.find("[data-wd-key='global-state-count']").text()).toBe("25 个变量");
+    expect(wrapper.find(".mut-modal__body [data-wd-key='global-state-add-variable']").exists()).toBe(false);
+    const footerButton = wrapper.find(".mut-modal__footer [data-wd-key='global-state-add-variable']");
+    expect(footerButton.exists()).toBe(true);
+    await footerButton.trigger("click");
+    expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(26);
+    expect(wrapper.find("[data-wd-key='global-state-count']").text()).toBe("26 个变量");
+  });
+
+  it("数据源较多时显示筛选器与数量徽标，支持无匹配空态与清除", async () => {
+    const ctx = createTestContext(createEmptyStyle());
+    for (let index = 0; index < 12; index++) {
+      ctx.style.addSource(`src-${index}`, {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      } as any);
+    }
+    const wrapper = mountWithCordis(ModalSources, ctx, {
+      stubs: { JsonCodeEditor: { template: "<div class='json-editor-stub' />" } },
+    });
+    const filter = wrapper.find("[data-wd-key='modal:sources.filter']");
+    expect(filter.exists()).toBe(true);
+    expect(wrapper.find(".mut-modal-section__count").text()).toBe("12");
+
+    await filter.setValue("src-1");
+    expect(wrapper.findAll("[data-wd-key^='source-item:']")).toHaveLength(3);
+    expect(wrapper.find(".mut-modal-section__count").text()).toBe("3 / 12");
+    expect(wrapper.find("[data-wd-key='source-item:src-1']").exists()).toBe(true);
+
+    await filter.setValue("no-such-source");
+    expect(wrapper.findAll("[data-wd-key^='source-item:']")).toHaveLength(0);
+    expect(wrapper.find(".mut-source-filter-empty").text()).toContain("没有匹配的数据源");
+    await wrapper.find("[data-wd-key='modal:sources.filter-reset']").trigger("click");
+    expect((filter.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.findAll("[data-wd-key^='source-item:']")).toHaveLength(12);
+    expect(wrapper.find(".mut-modal-section__count").text()).toBe("12");
+  });
+});
+
 describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
   it("ModalDebug 切换选项、maxZoom 并生成 OSM 链接", async () => {
     const wrapper = mount(ModalDebug, {

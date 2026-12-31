@@ -81,6 +81,33 @@ describe("SpritePicker 交互对齐", () => {
     expect((menu.element as HTMLElement).style.bottom).toBe("auto");
   });
 
+  it("大量精灵只渲染前 80 项并提示继续输入，无匹配时显示空态并补齐 ARIA 关联", async () => {
+    const many = Array.from({ length: 120 }, (_, index) => ({
+      id: `icon-${String(index).padStart(3, "0")}`,
+      imageUrl: "https://x/sprite.png",
+      x: index * 10,
+      y: 0,
+      width: 10,
+      height: 10,
+      pixelRatio: 1,
+    }));
+    const wrapper = mount(SpritePicker, { props: { modelValue: "", sprites: many } });
+    const input = wrapper.find("input");
+    expect(input.attributes("aria-autocomplete")).toBe("list");
+    expect(input.attributes("aria-controls")).toBe("mut-sprite-options-icon-image");
+
+    await input.trigger("focus");
+    expect(wrapper.findAll("[data-wd-key^='sprite-option:']")).toHaveLength(80);
+    expect(wrapper.find(".mut-sprite-picker__more").text()).toContain("40");
+
+    await input.trigger("keydown", { key: "ArrowDown" });
+    expect(input.attributes("aria-activedescendant")).toBe("mut-sprite-options-icon-image-0");
+
+    await input.setValue("does-not-exist");
+    expect(wrapper.findAll("[data-wd-key^='sprite-option:']")).toHaveLength(0);
+    expect(wrapper.find(".mut-sprite-picker__empty").text()).toBe("没有匹配项");
+  });
+
   it("图集加载完成后渲染 36px CSS 尺寸的预览 canvas", async () => {
     class FakeImage {
       crossOrigin = "";

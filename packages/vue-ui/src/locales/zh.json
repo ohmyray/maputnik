@@ -341,5 +341,15 @@
   "Mapbox GL JS 3.37.1 (npm)": "Mapbox GL JS 3.37.1（npm）",
   "Mapbox GL JS 1.13.3 (local fork)": "Mapbox GL JS 1.13.3（本地 fork）",
   "OpenLayers 10.11.0 (experimental)": "OpenLayers 10.11.0（实验）",
-  "Mapbox GL JS 1.13.3 WebGL2 (local fork)": "Mapbox GL JS 1.13.3 WebGL2（本地 fork）"
+  "Mapbox GL JS 1.13.3 WebGL2 (local fork)": "Mapbox GL JS 1.13.3 WebGL2（本地 fork）",
+  "No matches": "没有匹配项",
+  "More options available — keep typing to narrow the list": "还有更多选项，请继续输入以缩小范围",
+  "Filter layers…": "筛选图层…",
+  "No matching layers": "没有匹配的图层",
+  "Clear filter": "清除筛选",
+  "Filter properties…": "筛选属性…",
+  "No matching properties": "没有匹配的属性",
+  "Filter sources…": "筛选数据源…",
+  "No matching sources": "没有匹配的数据源",
+  "variables": "个变量"
 }

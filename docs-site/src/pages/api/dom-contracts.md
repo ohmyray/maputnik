@@ -60,6 +60,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `modal:settings.maputnik:renderer` / `.maputnik:renderer_version` / `.maputnik:mapbox_access_token` | 渲染器与令牌 |
 | `modal:settings.light-intensity` / `.transition-delay` / `.transition-duration` / `.atmosphere-blend` / `.fog-ground-blend` / `.horizon-fog-blend` / `.sky-horizon-blend` | 光照、转场、天空雾效 |
 | `modal:sources` | 数据源弹窗 |
+| `modal:sources.filter` / `modal:sources.filter-clear` / `modal:sources.filter-reset` | 数据源超过 3 个时的吸顶筛选输入、清除按钮与无匹配重置按钮 |
 | `modal:sources.add.*` | 新增数据源字段（`source_id`、`source_type`、`source_url`、`minzoom`、`maxzoom`、`scheme_type`、`tile_size`、`add_source`） |
 | `source-item:<id>` / `source-delete:<id>` | 已定义源列表项与删除按钮 |
 | `source-url` / `source-tile-url` / `source-tile-url-add` / `source-video-url` / `source-video-url-add` | 源 URL 与列表编辑 |
@@ -74,7 +75,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `modal:add-layer.error` / `modal:add-layer.error.close` | 顶部错误横幅与关闭按钮（横幅带 `maputnik-modal-error`） |
 | `add-layer.layer-id` / `.layer-id.input` / `.layer-type` / `.layer-type.select` / `.layer-source-block` | 添加图层字段 |
 | `add-layer` | 提交添加图层按钮 |
-| `modal:global-state` / `global-state-add-variable` / `global-state-remove-variable` | 全局状态弹窗与增删按钮 |
+| `modal:global-state` / `global-state-add-variable` / `global-state-remove-variable` / `global-state-count` | 全局状态弹窗、固定底栏的添加/删除按钮与变量数量摘要 |
 | `global-state-row:<index>` / `global-state-variable-key:<index>` / `global-state-variable-value:<index>` | 全局状态行字段 |
 | `modal:shortcuts` | 快捷键帮助弹窗 |
 | `modal:debug` / `modal:debug.max-zoom` / `modal:debug.debugToolbox` / `modal:debug.osm` | 调试弹窗及字段 |
@@ -86,6 +87,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | --- | --- |
 | `layer-list-panel` / `layer-list.header` / `layer-list` | 面板与列表容器 |
 | `layer-list:add-layer` | 列表顶部添加图层按钮 |
+| `layer-list-filter` / `layer-list-filter-clear` / `layer-list-filter-reset` / `layer-list-filter-count` | 图层筛选输入、清除按钮、无匹配重置按钮与 `匹配数 / 总数` 计数徽标 |
 | `layers-list-<id>-<occurrence>` | 图层行元素 id（重复 id 时用 occurrence 区分） |
 | `layer-list-item:<id>` | 图层行 |
 | `layer-list-item:<id>:name` | 图层名称按钮 |
@@ -95,14 +97,15 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `layer-list-group:<prefix>-<startIndex>` | 前缀分组头 |
 | `layer-type-select` / `layer-add` | 行内快速添加区（Vue 版便捷入口） |
 
-图层列表容器带 `role="navigation"` 与本地化 `aria-label`；分组头带 `aria-controls` 与 `aria-expanded`，选中行有选中态类名与可访问名称。
+图层列表容器带 `role="navigation"` 与本地化 `aria-label`；分组头带 `aria-controls` 与 `aria-expanded`，选中行有选中态类名与可访问名称。筛选激活时分组自动展开并显示为静态分组标题（`mut-layer-group__toggle--static`），行设置 `draggable="false"`，无匹配时显示 `role="status"` 空态与重置按钮。
 
 ## 图层编辑器
 
 | 键名 | 说明 |
 | --- | --- |
 | `layer-editor` | 编辑器根元素（`role="main"` + 本地化 `aria-label`） |
-| `layer-editor.header` | 头部 |
+| `layer-editor-property-filter` / `-clear` / `-reset` | 头部属性筛选输入、清除按钮与无匹配重置按钮（筛选时匹配分组自动展开并显示 `disabled` 分组头） |
+| `layer-editor.header` | 头部（含属性筛选框 `layer-editor-property-filter`、清除 `layer-editor-property-filter-clear` 与无匹配重置 `layer-editor-property-filter-reset`） |
 | `skip-target-layer-editor` | Layer options 菜单触发按钮 |
 | `layer-editor.layer-id` / `.layer-id.input` | 图层 ID 字段与输入框 |
 | `layer-editor.layer-type` / `.layer-type.select` | 图层类型字段与下拉 |
@@ -137,7 +140,8 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `array-input:<index>` / `dynamic-array-number:<index>` | 数组槽位 |
 | `anchor-offset-add` / `anchor-offset-row:<index>` / `anchor-offset-remove:<index>` | 锚点偏移集合 |
 | `font-input` | 字体列表输入 |
-| `sprite-option:<id>` / `sprite-preview:<id>` | SpritePicker 选项与预览 |
+| `sprite-option:<id>` / `sprite-preview:<id>` | SpritePicker 选项与预览（最多渲染 80 项，超出提示 `.mut-sprite-picker__more`，空态 `.mut-sprite-picker__empty`） |
+| `.maputnik-autocomplete-menu-empty` / `.maputnik-autocomplete-menu-more` | AutocompleteInput 无匹配空态与超过 200 项时的剩余数量提示 |
 
 ## 地图预览与要素弹窗
 

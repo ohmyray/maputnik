@@ -197,8 +197,8 @@ export const layerStatsPlugin: Plugin.Object = {
 - `SpecValueInput.vue`：按 `FieldSpec` 分派到 `NumberInput` / `EnumInput` / `ColorInput` / `ArrayInput` / `DynamicArrayInput` / `VariableAnchorOffsetCollectionInput` / `FontListInput` / `SpritePicker` / `AutocompleteInput` / `UrlInput` / `JsonLiteralInput` 等。
 - `NumberInput.vue`：草稿式数字输入（`type="text" inputmode="decimal"`），范围模式同时渲染滑块与文本框，`data-wd-key` 保留在容器并派生 `-range` / `-text`。
 - `ColorInput.vue`：色块 + 文本联动，颜色面板支持 HSV/Alpha 与 RGBA/HEX 通道、遮罩关闭、视口边界钳制与 RTL 定位。
-- `SpritePicker.vue`：搜索、键盘循环、空间不足向上翻转、36px 固定预览并适配 DPR 图集。
-- `AutocompleteInput.vue`：组合框输入，大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭、空间不足向上翻转。
+- `SpritePicker.vue`：搜索、键盘循环、空间不足向上翻转、36px 固定预览并适配 DPR 图集；最多渲染 80 个匹配项，超出时底部提示继续输入以缩小范围，无匹配显示空态，并补齐 `aria-activedescendant` / `aria-controls` / `aria-autocomplete` 与高亮项滚动可见。
+- `AutocompleteInput.vue`：组合框输入，大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭、空间不足向上翻转；最多渲染 200 个匹配项，超出时底部显示剩余数量提示，无匹配显示空态，高亮项通过 `scrollIntoView({ block: "nearest" })` 保持可见。
 - `UrlInput.vue`：输入过程中实时协议/CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue`，让打开弹窗可直接按 Enter 加载。
 - `JsonCodeEditor.vue`：CodeMirror 6 封装，支持 JSON 语法校验、`lintByType` 语义诊断与 lint gutter。
 
@@ -214,13 +214,13 @@ export const layerStatsPlugin: Plugin.Object = {
 
 ### 图层列表与图层编辑器
 
-- `LayerList.vue`：前缀分组折叠、倒序展示、选中高亮、错误徽标、拖拽排序、行内复制/删除/显隐、分组头 `aria-controls` 与稳定的行 id。
-- `LayerEditor.vue` + `LayerEditorMenu.vue`：基础字段、折叠分组、Layer options 菜单键盘交互、扩展分组渲染、字段文档与错误提示。
+- `LayerList.vue`：前缀分组折叠、倒序展示、选中高亮、错误徽标、拖拽排序、行内复制/删除/显隐、分组头 `aria-controls` 与稳定的行 id；头部筛选框 `layer-list-filter` 按 id/type/source/source-layer 不区分大小写筛选，筛选时计数显示 `匹配数 / 总数`、自动展开匹配分组并禁用折叠全部与拖拽，无匹配显示空态与清除按钮，`Escape` 清除；列表行使用 `content-visibility: auto` 降低大数据量绘制成本。
+- `LayerEditor.vue` + `LayerEditorMenu.vue`：基础字段、折叠分组、Layer options 菜单键盘交互、扩展分组渲染、字段文档与错误提示；头部筛选框 `layer-editor-property-filter` 按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选，自动展开匹配分组，属性分组仅渲染命中属性，无匹配显示空态与清除按钮，清空后恢复原折叠状态。
 - 当 `selectionRevision` 递增（显式切换选中图层）时重置所有折叠分组为展开；移动/重命名当前图层不会递增该值，折叠状态保持。
 
 ### 弹窗
 
-所有弹窗基于 `ModalShell.vue` 统一外壳（标题、关闭按钮、`data-wd-key` 与 `maputnik-modal-error` 错误样式），包括：打开、导出、数据源、源类型编辑器、样式设置、添加图层、全局状态、快捷键、调试弹窗与代码编辑器。
+所有弹窗基于 `ModalShell.vue` 统一外壳（标题、关闭按钮、`data-wd-key` 与 `maputnik-modal-error` 错误样式），包括：打开、导出、数据源、源类型编辑器、样式设置、添加图层、全局状态、快捷键、调试弹窗与代码编辑器。大数据场景下，`ModalGlobalState` 通过 `footer` 插槽固定展示变量数量与添加按钮；`ModalSources` 在数据源超过 3 个时显示吸顶筛选器 `modal:sources.filter`、匹配计数徽标与无匹配空态；状态行与数据源卡片使用 `content-visibility: auto`。
 
 错误交互约定：
 
@@ -238,7 +238,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 343 个 key）。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 353 个 key）。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。
 
