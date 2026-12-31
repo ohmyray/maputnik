@@ -193,9 +193,10 @@ function onLayerJsonChange(value: unknown) {
 </script>
 
 <template>
-  <section class="mut-layer-editor" role="main" :aria-label="t('Layer editor')" data-wd-key="layer-editor">
-    <div v-if="!layer" class="mut-empty">
-      {{ t("No layer selected") }}
+  <section class="mut-layer-editor" :class="{ 'is-empty': !layer }" role="main" :aria-label="t('Layer editor')" data-wd-key="layer-editor">
+    <div v-if="!layer" class="mut-empty mut-empty--stacked">
+      <span class="mut-empty__icon" aria-hidden="true"><Icon name="layers" :size="20" /></span>
+      <span>{{ t("No layer selected") }}</span>
     </div>
 
     <template v-else>

@@ -1349,3 +1349,58 @@ body {
   display: inline-flex;
   align-items: center;
 }
+
+/* ------------------------------ 二次打磨：轻量动效、空白地图底纹与地图控件统一 ------------------------------ */
+
+@keyframes mut-toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.mut-toolbar__toast {
+  animation: mut-toast-in 0.18s ease-out;
+}
+
+/* 空白样式或瓦片尚未加载时，地图画布后方展示柔和点阵底纹，而不是一整块纯色 */
+.mut-map-preview__map {
+  background-color: var(--mut-bg-subtle);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--mut-border-strong) 62%, transparent) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+/* 统一 MapLibre / Mapbox / OpenLayers 的缩放读数胶囊 */
+.mut-map-preview__canvas .maplibregl-ctrl-zoom,
+.mut-map-preview__canvas .mapboxgl-ctrl-zoom,
+.mut-map-preview__canvas .maputnik-ol-zoom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--mut-border);
+  border-radius: 999px;
+  background: var(--mut-overlay-surface);
+  color: var(--mut-text);
+  box-shadow: var(--mut-shadow-md);
+  font-family: var(--mut-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.mut-map-preview__canvas .maplibregl-ctrl-group button:focus-visible,
+.mut-map-preview__canvas .mapboxgl-ctrl-group button:focus-visible,
+.mut-map-preview__canvas .ol-control button:focus-visible {
+  outline: 2px solid var(--mut-accent-fg);
+  outline-offset: -2px;
+}
+
+/* 空编辑器状态下让中间面板铺满列高，避免白色空状态区域下方出现突兀的色块断差 */
+.mut-app__pane--center .mut-app__panel {
+  min-height: 100%;
+}

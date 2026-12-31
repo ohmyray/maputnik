@@ -22,6 +22,7 @@ type IconName =
   | "grip-vertical"
   | "chevron-right"
   | "chevron-down"
+  | "layers"
   | "x";
 
 const props = withDefaults(defineProps<{
@@ -121,6 +122,11 @@ const pixels = computed(() => (typeof props.size === "number" ? `${props.size}px
     </template>
     <template v-else-if="name === 'chevron-down'">
       <path d="m6 9 6 6 6-6" />
+    </template>
+    <template v-else-if="name === 'layers'">
+      <path d="m12 2 10 5-10 5L2 7l10-5Z" />
+      <path d="m2 17 10 5 10-5" />
+      <path d="m2 12 10 5 10-5" />
     </template>
     <template v-else-if="name === 'x'">
       <path d="M18 6 6 18M6 6l12 12" />

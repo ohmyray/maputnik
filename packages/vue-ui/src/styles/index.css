@@ -2180,3 +2180,154 @@
     animation: none;
   }
 }
+
+/* ------------------------------ 二次打磨：空状态、画廊回退与细节一致性 ------------------------------ */
+
+.mut-empty--stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 280px;
+  margin: 0 auto;
+  padding: 32px 18px;
+  line-height: 1.55;
+}
+
+.mut-empty__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--mut-border);
+  border-radius: 12px;
+  background: var(--mut-bg-muted);
+  color: var(--mut-text-muted);
+  box-shadow: var(--mut-shadow);
+}
+
+.mut-layer-list > .mut-empty--stacked {
+  padding: 36px 18px;
+}
+
+.mut-layer-editor > .mut-empty--stacked {
+  padding: 48px 24px;
+}
+
+.mut-layer-item__id {
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+
+.mut-layer-item__type {
+  font-size: 10px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+.mut-modal-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mut-modal-error__close {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.mut-modal-error__close:hover:not(:disabled) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+}
+
+.mut-gallery__item {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.mut-gallery__item:hover:not(:disabled) {
+  border-color: var(--mut-accent-fg);
+  box-shadow: var(--mut-shadow-md);
+  transform: translateY(-1px);
+}
+
+.mut-gallery__item:focus-visible {
+  outline: 2px solid var(--mut-accent-fg);
+  outline-offset: 2px;
+}
+
+.mut-gallery__thumbwrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 88px;
+  overflow: hidden;
+  background-color: var(--mut-bg-muted);
+  background-image:
+    radial-gradient(circle at 22% 24%, color-mix(in srgb, var(--mut-accent-fg) 22%, transparent), transparent 46%),
+    linear-gradient(135deg, var(--mut-bg-muted), var(--mut-bg-subtle));
+}
+
+.mut-gallery__thumbwrap.is-fallback {
+  background-image:
+    radial-gradient(circle at 22% 24%, color-mix(in srgb, var(--mut-accent-fg) 26%, transparent), transparent 50%),
+    linear-gradient(135deg, var(--mut-bg-muted), var(--mut-bg-subtle));
+}
+
+.mut-gallery__thumb {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 88px;
+  object-fit: cover;
+  transition: opacity 0.2s ease;
+}
+
+.mut-gallery__item:hover:not(:disabled) .mut-gallery__thumb {
+  opacity: 0.94;
+}
+
+.mut-gallery__thumb-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--mut-border);
+  border-radius: 10px;
+  background: var(--mut-overlay-surface);
+  color: var(--mut-accent-fg);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: var(--mut-shadow);
+}
+
+.mut-gallery__title {
+  padding: 8px 10px;
+  color: var(--mut-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mut-layer-editor.is-empty {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.mut-layer-editor.is-empty > .mut-empty--stacked {
+  flex: 1;
+  justify-content: center;
+  padding: 40px 24px;
+}

@@ -67,6 +67,14 @@ describe("LayerList", () => {
     expect((ctx.style.layers[4] as any).source).toBe("places");
   });
 
+  it("图层 id 与类型同名时隐藏重复类型徽标，其他图层保留类型提示", () => {
+    const wrapper = mountWithCordis(LayerList, createTestContext());
+    expect(wrapper.find("[data-layer-index='0'] .mut-layer-item__type").exists()).toBe(false);
+    const buildings = wrapper.find("[data-layer-index='1'] .mut-layer-item__type");
+    expect(buildings.exists()).toBe(true);
+    expect(buildings.text()).toBe("fill");
+  });
+
   it("图层存在校验错误时显示错误数量徽标", async () => {
     const ctx = createTestContext();
     ctx.style.changeLayerProperty(1, "paint", "fill-color", "not-a-color");
@@ -83,6 +91,7 @@ describe("LayerList", () => {
     const wrapper = mountWithCordis(LayerList, ctx);
     expect(wrapper.find(".mut-layer-list__items").exists()).toBe(false);
     expect(wrapper.find(".mut-empty").text()).toContain("还没有图层");
+    expect(wrapper.find(".mut-empty [data-icon='layers']").exists()).toBe(true);
     expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("0");
   });
 

@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { PUBLIC_STYLES, ensureStyleValidity, type StyleSpecificationWithId } from "@maputnik/core";
 import ModalShell from "./ModalShell.vue";
 import UrlInput from "../UrlInput.vue";
+import Icon from "../Icon.vue";
 import { t } from "../../i18n";
 
 /**
@@ -34,7 +35,17 @@ const loading = ref(false);
 const loadingLabel = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const isDragOver = ref(false);
+const brokenThumbs = ref<Record<string, boolean>>({});
 let requestId = 0;
+
+function markThumbBroken(id: string) {
+  brokenThumbs.value = { ...brokenThumbs.value, [id]: true };
+}
+
+function galleryInitial(title: string): string {
+  const trimmed = title.trim();
+  return trimmed ? trimmed[0]!.toUpperCase() : "?";
+}
 
 function parseStyle(value: unknown): StyleSpecificationWithId {
   if (!value || typeof value !== "object") throw new Error(t("Style must be a JSON object"));
@@ -238,7 +249,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
 
     <p v-if="error" class="mut-modal-error maputnik-modal-error" role="alert" data-wd-key="modal:open.error">
       {{ error }}
-      <button type="button" class="mut-icon-btn mut-modal-error__close" aria-label="Close error" @click="error = ''">×</button>
+      <button type="button" class="mut-icon-btn mut-modal-error__close" aria-label="Close error" @click="error = ''"><Icon name="x" :size="14" /></button>
     </p>
 
     <section class="mut-modal-section">
@@ -253,7 +264,18 @@ function onDropzoneKeydown(event: KeyboardEvent) {
           :disabled="loading"
           @click="loadFromUrl(item.url)"
         >
-          <img class="mut-gallery__thumb" :src="item.thumbnail" :alt="item.title" loading="lazy" />
+          <span class="mut-gallery__thumbwrap" :class="{ 'is-fallback': brokenThumbs[item.id] }" aria-hidden="true">
+            <span class="mut-gallery__thumb-mark">{{ galleryInitial(item.title) }}</span>
+            <img
+              v-if="!brokenThumbs[item.id]"
+              class="mut-gallery__thumb"
+              :src="item.thumbnail"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              @error="markThumbBroken(item.id)"
+            />
+          </span>
           <span class="mut-gallery__title">{{ item.title }}</span>
         </button>
       </div>

@@ -101,6 +101,12 @@ function isRowVisible(group: { key: string; rows: unknown[] }, index: number): b
   return !isGroupCollapsed(group.key) || index === state.selectedLayerIndex.value;
 }
 
+/** 图层 id 与类型同名（如 background/background）时不再重复显示类型徽标，给图层名留出宽度。 */
+function showTypeBadge(layer: StyleLayer): boolean {
+  const id = (layer.id ?? "").toLowerCase();
+  return id !== (layer.type ?? "").toLowerCase();
+}
+
 function toggleGroup(groupKey: string) {
   collapsed.value = { ...collapsed.value, [groupKey]: !isGroupCollapsed(groupKey) };
 }
@@ -284,7 +290,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 >
                   <span class="mut-layer-item__id">{{ row.layer.id || "[empty_string]" }}</span>
                   <span class="mut-layer-item__meta">
-                    <span class="mut-layer-item__type">{{ row.layer.type }}</span>
+                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type">{{ row.layer.type }}</span>
                     <span
                       v-if="row.errorCount > 0"
                       class="mut-layer-item__errors"
@@ -319,6 +325,9 @@ watch(() => state.selectedLayerIndex.value, async () => {
         </template>
       </div>
 
-      <div v-else role="navigation" :aria-label="t('Layers list')" class="mut-empty">{{ t("No layers") }}</div>
+      <div v-else role="navigation" :aria-label="t('Layers list')" class="mut-empty mut-empty--stacked">
+        <span class="mut-empty__icon" aria-hidden="true"><Icon name="layers" :size="20" /></span>
+        <span>{{ t("No layers") }}</span>
+      </div>
   </section>
 </template>

@@ -4,6 +4,7 @@ import { NON_SOURCE_LAYERS, getLayerTypes, getSourcesForLayerType, styleSpec } f
 import { useCordis, useStyleState } from "../../context";
 import AutocompleteInput from "../AutocompleteInput.vue";
 import FieldBlock from "../FieldBlock.vue";
+import Icon from "../Icon.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
 
@@ -116,7 +117,7 @@ function add() {
         aria-label="Close error"
         data-wd-key="modal:add-layer.error.close"
         @click="error = ''"
-      >×</button>
+      ><Icon name="x" :size="14" /></button>
     </p>
     <div class="mut-form-grid">
       <FieldBlock :label="t('ID')" :field-spec="idSpec" data-wd-key="add-layer.layer-id">

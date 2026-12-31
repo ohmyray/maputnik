@@ -486,6 +486,26 @@ describe("ModalOpen", () => {
     expect((wrapper.find("[data-wd-key='modal:open.url.input']").element as HTMLInputElement).value).toBe("");
   });
 
+  it("画廊缩略图加载中/失败时降级为字母占位，错误关闭按钮使用图标", async () => {
+    const wrapper = mount(ModalOpen);
+    const card = wrapper.find("[data-wd-key='open:gallery:americana']");
+    const img = card.find("img.mut-gallery__thumb");
+    expect(img.exists()).toBe(true);
+    expect(img.attributes("loading")).toBe("lazy");
+    // 加载中也能看到渐变底与字母占位（图片覆盖在其上）
+    expect(card.find(".mut-gallery__thumb-mark").text()).toBe("A");
+    expect(card.find(".mut-gallery__thumbwrap").classes()).not.toContain("is-fallback");
+    await img.trigger("error");
+    expect(card.find("img").exists()).toBe(false);
+    expect(card.find(".mut-gallery__thumbwrap").classes()).toContain("is-fallback");
+    expect(card.find(".mut-gallery__thumb-mark").text()).toBe("A");
+
+    await wrapper.find("[data-wd-key='modal:open.url.input']").trigger("keydown", { key: "Enter" });
+    const close = wrapper.find("[data-wd-key='modal:open.error'] .mut-modal-error__close");
+    expect(close.exists()).toBe(true);
+    expect(close.find("[data-icon='x']").exists()).toBe(true);
+  });
+
   it("空 URL 禁用加载按钮但 Enter 仍提示；加载中可取消；支持本地文件和公共画廊", async () => {
     const wrapper = mount(ModalOpen);
     const loadButton = wrapper.find("[data-wd-key='modal:open.url.button']");

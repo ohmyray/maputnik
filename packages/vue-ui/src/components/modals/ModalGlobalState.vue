@@ -8,6 +8,7 @@ import {
   type GlobalStateVariable,
 } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
+import Icon from "../Icon.vue";
 import SpecDoc from "../SpecDoc.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
@@ -87,7 +88,7 @@ function remove(index: number) {
         :title="t('Remove variable')"
         data-wd-key="global-state-remove-variable"
         @click="remove(index)"
-      >×</button>
+      ><Icon name="x" :size="14" /></button>
     </div>
     <div class="mut-modal-actions">
       <button type="button" class="mut-btn mut-btn--primary" data-wd-key="global-state-add-variable" @click="addVariable">

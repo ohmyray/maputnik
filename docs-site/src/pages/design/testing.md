@@ -26,9 +26,9 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 | `@maputnik/core` | 11 | 85 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、source 模式识别、引擎目录与版本解析 |
 | `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录合并/diff infos、SpecService、sourceCatalogPlugin、assetCatalogPlugin |
 | `@maputnik/map` | 6 | 68 | MapService 生命周期、预览样式同步、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎、OpenLayers |
-| `@maputnik/vue-ui` | 25 | 164 | 全部输入控件、函数面板、过滤器、图层列表、图层编辑器、Layer options 菜单、全部弹窗与数据源编辑器、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
+| `@maputnik/vue-ui` | 25 | 166 | 全部输入控件、函数面板、过滤器、图层列表（含同名类型徽标去重与空状态）、图层编辑器、Layer options 菜单、全部弹窗与数据源编辑器（含画廊缩略图降级占位）、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
 | `@maputnik/vue-app` | 7 | 42 | 演示样式、App 外壳（分栏/快捷键/URL/多弹窗/消息面板）、工具栏与溢出（含主题切换与持久化）、MapPreview、useSidebarLayout、toolbar-layout、useMapState |
-| **合计** | **51** | **379** | 全部通过 |
+| **合计** | **51** | **381** | 全部通过 |
 
 新增测试后请同步更新本表与 `packages/README.md` 的测试统计。
 
