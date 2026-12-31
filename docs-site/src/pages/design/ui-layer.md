@@ -222,6 +222,8 @@ export const layerStatsPlugin: Plugin.Object = {
 
 所有弹窗基于 `ModalShell.vue` 统一外壳（标题、关闭按钮、`data-wd-key` 与 `maputnik-modal-error` 错误样式），包括：打开、导出、数据源、源类型编辑器、样式设置、添加图层、全局状态、快捷键、调试弹窗与代码编辑器。大数据场景下，`ModalGlobalState` 通过 `footer` 插槽固定展示变量数量与添加按钮；`ModalSources` 在数据源超过 3 个时显示吸顶筛选器 `modal:sources.filter`、匹配计数徽标与无匹配空态；状态行与数据源卡片使用 `content-visibility: auto`。
 
+紧凑密度约定：界面默认采用高密度桌面排版，相关覆盖集中放在 `packages/vue-ui/src/styles/index.css` 与 `apps/vue/src/styles.css` 末尾的「紧凑密度」段落中，保留既有浅/深主题 token、焦点环与可访问名称。工具栏高 44px；输入/选择框 27px、多行文本 44px、按钮 26px、图标按钮 24px；图层列表头部/新增/筛选行约 39/38/28px，图层行 28px（`content-visibility` 固有高度同步为 28px）；图层编辑器头部 72px、分组标题 27px、字段块 61px；弹窗正文内边距 12/14px、最大高度 90vh，数据源卡片约 315px、样式画廊卡片约 92px（缩略图 64px）；地图 HUD/搜索框/地图控件分别为 26/34/28px。新增组件应沿用这些尺寸；如需调整，优先在紧凑段落内覆盖并复用现有 token。
+
 错误交互约定：
 
 - `ModalAddLayer` 的错误显示在顶部 `.mut-modal-error.maputnik-modal-error` 横幅中，带关闭按钮，修改 ID 时自动清除。

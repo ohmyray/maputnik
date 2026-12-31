@@ -1411,3 +1411,254 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* ------------------------------ 紧凑密度：工具栏与地图浮层 ------------------------------ */
+
+.mut-toolbar {
+  height: 44px;
+  padding: 0 10px;
+}
+
+.mut-toolbar__inner {
+  gap: 6px;
+}
+
+.mut-toolbar__brand,
+.mut-toolbar__logo-link {
+  gap: 5px;
+}
+
+.mut-toolbar__logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.mut-toolbar__brand-text {
+  gap: 3px;
+  font-size: 13px;
+}
+
+.mut-toolbar__name {
+  font-size: 13px;
+}
+
+.mut-toolbar__version {
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.mut-toolbar__controls {
+  gap: 5px;
+}
+
+.mut-toolbar__style {
+  gap: 4px;
+  max-width: 170px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+}
+
+.mut-toolbar__group {
+  gap: 1px;
+  padding-left: 6px;
+}
+
+.mut-toolbar__btn {
+  height: 26px;
+  min-height: 26px;
+}
+
+.mut-toolbar__icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.mut-toolbar__action {
+  height: 27px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+.mut-toolbar__menu-button {
+  width: 28px;
+  height: 26px;
+}
+
+.mut-toolbar__menu {
+  top: calc(100% + 5px);
+  min-width: 184px;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.mut-toolbar__menu .mut-toolbar__action {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.mut-toolbar__select-label {
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+.mut-toolbar__select {
+  height: 25px;
+  min-height: 25px;
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+.mut-toolbar__status {
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+}
+
+.mut-toolbar__theme {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+}
+
+.mut-toolbar__toast {
+  top: 50px;
+  right: 10px;
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+}
+
+.mut-toolbar__skip {
+  padding: 4px 8px;
+}
+
+.mut-app__status {
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+
+/* 地图预览浮层与控件 */
+.mut-map-preview__hud {
+  top: 8px;
+  left: 8px;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+}
+
+.mut-map-preview__title {
+  gap: 4px;
+  font-size: 11px;
+}
+
+.mut-map-preview__zoom {
+  padding: 1px 5px;
+  font-size: 10px;
+}
+
+.mut-map-preview__badge {
+  padding: 1px 5px;
+}
+
+.mut-map-preview__search {
+  top: 40px;
+  left: 8px;
+  gap: 3px;
+  width: min(300px, calc(100% - 76px));
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.mut-map-preview__search-input {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px 0 25px;
+  background-position: 7px center;
+  background-size: 13px 13px;
+  font-size: 11.5px;
+}
+
+.mut-map-preview__search-btn {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.mut-map-preview__search .mut-link-btn {
+  font-size: 10.5px;
+}
+
+.mut-map-preview__search-results {
+  top: calc(100% + 4px);
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.mut-map-preview__search-item {
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+}
+
+.mut-map-preview__search-empty {
+  margin: 4px 6px;
+  font-size: 11px;
+}
+
+.mut-map-preview__error {
+  gap: 6px;
+  max-height: 92px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.mut-map-preview__error-text {
+  font-size: 10.5px;
+}
+
+.mut-map-popup {
+  padding: 7px 24px 7px 8px;
+  border-radius: 8px;
+  font-size: 10.5px;
+}
+
+.mut-map-popup__close {
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+}
+
+.mut-map-popup__layer {
+  padding: 4px 5px;
+  border-radius: 5px;
+}
+
+.mut-map-popup__table td {
+  padding: 2px 4px;
+}
+
+.mut-map-preview__canvas .maplibregl-ctrl-group,
+.mut-map-preview__canvas .mapboxgl-ctrl-group {
+  border-radius: 8px;
+}
+
+.mut-map-preview__canvas .maplibregl-ctrl-group button,
+.mut-map-preview__canvas .mapboxgl-ctrl-group button,
+.mut-map-preview__canvas .ol-control button {
+  width: 28px;
+  height: 28px;
+}
+
+.mut-map-preview__canvas .maplibregl-ctrl-zoom,
+.mut-map-preview__canvas .mapboxgl-ctrl-zoom,
+.mut-map-preview__canvas .maputnik-ol-zoom {
+  gap: 3px;
+  padding: 4px 8px;
+  font-size: 10px;
+}

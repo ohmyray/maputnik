@@ -2547,3 +2547,623 @@
   background: var(--mut-bg-subtle);
   color: var(--mut-text-faint);
 }
+
+/* ------------------------------ 紧凑密度：高密度选项与数据排版 ------------------------------ */
+
+/* 基础控件：桌面端紧凑尺寸，保持 26–28px 可点击高度与 24px 图标按钮 */
+.mut-btn {
+  min-height: 26px;
+  padding: 3px 9px;
+  gap: 3px;
+  font-size: 11.5px;
+}
+
+.mut-icon-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  font-size: 11.5px;
+}
+
+.mut-input,
+.mut-select {
+  min-height: 27px;
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mut-input--mono,
+.mut-input--number {
+  font-size: 11.5px;
+}
+
+.mut-textarea {
+  min-height: 44px;
+  padding: 4px 7px;
+  line-height: 1.4;
+}
+
+.mut-checkbox {
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+.mut-checkbox input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+}
+
+.mut-empty {
+  padding: 14px 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.mut-empty--stacked {
+  gap: 7px;
+  max-width: 260px;
+  padding: 24px 14px;
+}
+
+.mut-empty__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.mut-layer-list > .mut-empty--stacked {
+  padding: 24px 14px;
+}
+
+.mut-layer-editor > .mut-empty--stacked {
+  padding: 30px 16px;
+}
+
+.mut-layer-editor.is-empty > .mut-empty--stacked {
+  padding: 28px 16px;
+}
+
+/* 字段与表单 */
+.mut-field {
+  gap: 3px;
+  padding: 5px 0;
+}
+
+.mut-field__head {
+  gap: 4px;
+  min-height: 20px;
+}
+
+.mut-field__label {
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.mut-field__doc-btn {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.mut-field__actions,
+.mut-field__body {
+  gap: 3px;
+}
+
+.mut-field__error {
+  padding: 3px 5px;
+  font-size: 10.5px;
+}
+
+.mut-field__doc {
+  padding: 4px 6px;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.mut-field__doc p {
+  margin-bottom: 3px;
+}
+
+.mut-field__doc ul {
+  margin-top: 3px;
+  padding-left: 14px;
+}
+
+.mut-field__default {
+  font-size: 10px;
+}
+
+.mut-number-container {
+  gap: 5px;
+}
+
+.mut-number-container .mut-input--number {
+  width: 60px;
+}
+
+.mut-color-input {
+  gap: 3px;
+}
+
+.mut-color-input__swatch {
+  width: 24px;
+  height: 24px;
+}
+
+.mut-enum-radio {
+  gap: 4px;
+}
+
+.mut-enum-radio__option {
+  padding: 2px 6px;
+}
+
+.mut-dynamic-array {
+  gap: 4px;
+}
+
+/* 过滤器、表达式与函数面板 */
+.mut-filter-editor {
+  gap: 5px;
+}
+
+.mut-filter-block {
+  gap: 4px;
+  padding: 5px;
+}
+
+.mut-filter-part,
+.mut-single-filter {
+  gap: 3px;
+}
+
+.mut-filter-unsupported {
+  gap: 5px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.mut-expr-infobox {
+  gap: 4px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.mut-expression-presets {
+  gap: 3px;
+}
+
+.mut-function {
+  gap: 5px;
+  padding: 6px;
+}
+
+.mut-function > legend {
+  font-size: 11px;
+}
+
+.mut-function__row {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px;
+}
+
+.mut-function__label {
+  font-size: 10.5px;
+}
+
+.mut-stops-table {
+  font-size: 11px;
+}
+
+.mut-stops-table caption {
+  padding: 1px 0 3px;
+  font-size: 10.5px;
+}
+
+.mut-stops-table th,
+.mut-stops-table td {
+  padding: 1px 2px;
+}
+
+.mut-function__toolbox {
+  gap: 4px;
+}
+
+.mut-json-editor__host .cm-scroller {
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.mut-more-menu__button {
+  width: 24px;
+  height: 24px;
+  font-size: 16px;
+}
+
+.mut-more-menu__menu {
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.mut-more-menu__menu__item {
+  padding: 5px 7px;
+  font-size: 11.5px;
+}
+
+/* 图层面板 */
+.mut-panel-header {
+  gap: 4px;
+  padding: 6px 8px 6px 10px;
+}
+
+.mut-panel-header__title {
+  gap: 5px;
+  font-size: 12px;
+}
+
+.mut-layer-list__collapse-all {
+  height: 20px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.mut-layer-list__add-layer {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.mut-layer-list__add {
+  gap: 5px;
+  padding: 5px 8px 6px;
+}
+
+.mut-layer-list__add .mut-select {
+  height: 26px;
+  min-height: 26px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.mut-layer-list__quick-add {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+
+.mut-layer-list__filter {
+  margin: 5px 8px 1px;
+}
+
+.mut-list-filter__icon {
+  width: 22px;
+}
+
+.mut-list-filter__input {
+  height: 26px;
+  font-size: 11.5px;
+}
+
+.mut-list-filter__clear {
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+}
+
+.mut-layer-list__items {
+  padding: 4px;
+}
+
+.mut-layer-item {
+  margin-bottom: 1px;
+  border-radius: 5px;
+}
+
+.mut-layer-list__items .mut-layer-item {
+  contain-intrinsic-size: auto 28px;
+}
+
+.mut-layer-item__drag {
+  flex: 0 0 14px;
+  width: 14px;
+}
+
+.mut-layer-item__vis {
+  width: 24px;
+  min-height: 26px;
+  border-radius: 5px;
+}
+
+.mut-layer-item__main {
+  min-height: 26px;
+  gap: 4px;
+  padding: 4px 4px 4px 1px;
+}
+
+.mut-layer-item__id {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.mut-layer-item__type {
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.mut-layer-group {
+  margin: 3px 1px 1px;
+}
+
+.mut-layer-group__toggle {
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+/* 图层编辑器 */
+.mut-layer-editor__header {
+  gap: 5px;
+  padding: 7px 10px;
+}
+
+.mut-layer-editor__header-row {
+  gap: 5px;
+}
+
+.mut-layer-editor__title {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mut-group__toggle {
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.mut-group__caret {
+  width: 12px;
+  height: 12px;
+}
+
+.mut-group__body {
+  padding: 2px 10px 8px;
+}
+
+.mut-layer-editor__no-matches {
+  margin-top: 5px;
+}
+
+.mut-layer-list__no-matches,
+.mut-layer-editor__no-matches,
+.mut-source-filter-empty {
+  padding: 20px 14px;
+}
+
+/* 自动补全与精灵菜单 */
+.maputnik-autocomplete-menu-item {
+  padding: 4px 7px;
+  contain-intrinsic-size: auto 23px;
+}
+
+.maputnik-autocomplete-menu-empty,
+.maputnik-autocomplete-menu-more,
+.mut-sprite-picker__more,
+.mut-sprite-picker__empty {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.mut-sprite-picker__menu {
+  max-height: 200px;
+}
+
+.mut-sprite-picker__option {
+  gap: 6px;
+  padding: 3px 5px;
+}
+
+/* 弹窗与大型表单 */
+.mut-modal-overlay {
+  padding: 16px;
+}
+
+.mut-modal {
+  max-height: 90vh;
+  border-radius: 12px;
+}
+
+.mut-modal__header {
+  gap: 8px;
+  padding: 9px 14px;
+}
+
+.mut-modal__title {
+  font-size: 13.5px;
+}
+
+.mut-modal__close {
+  width: 26px;
+  height: 26px;
+}
+
+.mut-modal__body {
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mut-modal__footer {
+  gap: 6px;
+  padding: 8px 14px;
+}
+
+.mut-modal-section {
+  margin-bottom: 10px;
+}
+
+.mut-modal-section > h3 {
+  margin-bottom: 6px;
+  font-size: 10.5px;
+}
+
+.mut-modal-actions {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mut-modal-error {
+  margin: 6px 0;
+  padding: 6px 8px;
+}
+
+.mut-modal-status,
+.mut-modal-hint {
+  margin: 5px 0 0;
+}
+
+.mut-modal-loading {
+  gap: 8px;
+  padding: 8px;
+}
+
+.mut-form-grid {
+  gap: 6px 10px;
+}
+
+.mut-inline-fields,
+.mut-list-editor,
+.mut-list-editor__row {
+  gap: 4px;
+}
+
+.mut-source-card {
+  margin-bottom: 6px;
+  padding: 8px;
+  contain-intrinsic-size: auto 210px;
+}
+
+.mut-source-card--draft {
+  margin: 6px 0 8px;
+}
+
+.mut-source-card__header {
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.mut-source-card__id {
+  font-size: 11.5px;
+}
+
+.mut-state-row {
+  gap: 4px;
+  margin-bottom: 4px;
+  contain-intrinsic-size: auto 30px;
+}
+
+.mut-check-list {
+  margin-bottom: 6px;
+}
+
+.mut-check-list li {
+  margin-bottom: 4px;
+}
+
+.mut-dropzone {
+  gap: 8px;
+  padding: 8px;
+}
+
+.mut-gallery {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.mut-gallery__thumbwrap,
+.mut-gallery__thumb {
+  height: 64px;
+}
+
+.mut-gallery__thumb-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.mut-gallery__title {
+  padding: 5px 7px;
+  font-size: 11px;
+}
+
+.mut-shortcuts {
+  margin-bottom: 8px;
+}
+
+.mut-shortcuts__row {
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.mut-shortcuts__row dt {
+  min-width: 84px;
+}
+
+.mut-shortcuts kbd,
+.mut-shortcuts__keys kbd {
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+.mut-shortcuts__list li {
+  margin-bottom: 2px;
+}
+
+.mut-modal-section__filter {
+  margin-bottom: 6px;
+  padding: 2px 0;
+}
+
+.mut-modal-section__count {
+  min-width: 16px;
+  height: 15px;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 9.5px;
+}
+
+.mut-modal-footer-bar {
+  gap: 8px;
+}
+
+.mut-modal-footer-bar__summary {
+  font-size: 11px;
+}
+
+.mut-spec-doc {
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.mut-spec-doc__values li + li {
+  margin-top: 3px;
+}
+
+.mut-spec-doc__sdk-support__table th,
+.mut-spec-doc__sdk-support__table td {
+  padding: 2px 4px;
+}
+
+.mut-doc-inline {
+  margin-top: 6px;
+  padding: 6px;
+}
