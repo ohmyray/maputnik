@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { TransactionSpec } from "@codemirror/state";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
+import { oneDark } from "@codemirror/theme-one-dark";
 import { formatJsonForEditor, lintByType } from "@maputnik/core";
 import type { FieldSpec, LintType, TextDiagnostic } from "@maputnik/core";
 
@@ -36,6 +37,19 @@ let view: EditorView | undefined;
 let prevValue = "";
 let editing = false;
 let cancelNextChange = false;
+const highlightCompartment = new Compartment();
+let themeObserver: MutationObserver | undefined;
+
+function isDarkTheme(): boolean {
+  return typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+}
+
+function syncHighlightTheme() {
+  if (!view) return;
+  view.dispatch({
+    effects: highlightCompartment.reconfigure(isDarkTheme() ? oneDark : []),
+  });
+}
 
 function toDiagnostics(list: TextDiagnostic[]): Diagnostic[] {
   return list.map(item => ({
@@ -84,13 +98,23 @@ onMounted(() => {
       json(),
       EditorState.tabSize.of(2),
       EditorView.theme({
-        "&": { fontSize: "12px", backgroundColor: "#ffffff", color: "#1f2933" },
+        "&": { fontSize: "12px", backgroundColor: "var(--mut-bg)", color: "var(--mut-text)" },
         ".cm-editor": { height: "100%" },
-        ".cm-gutters": { backgroundColor: "#f6f8fa", color: "#8c959f", border: "none" },
-        ".cm-activeLine": { backgroundColor: "#f2f6ff" },
-        ".cm-activeLineGutter": { backgroundColor: "#e8efff" },
+        ".cm-gutters": {
+          backgroundColor: "var(--mut-bg-subtle)",
+          color: "var(--mut-text-faint)",
+          border: "none",
+          borderRight: "1px solid var(--mut-border)",
+        },
+        ".cm-activeLine": { backgroundColor: "var(--mut-bg-muted)" },
+        ".cm-activeLineGutter": { backgroundColor: "var(--mut-bg-muted)" },
+        ".cm-content": { caretColor: "var(--mut-accent-fg)" },
+        "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+          backgroundColor: "var(--mut-selection)",
+        },
         "&.cm-focused": { outline: "none" },
       }),
+      highlightCompartment.of(isDarkTheme() ? oneDark : []),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           handleDocChanged(update.state.doc.toString());
@@ -106,6 +130,10 @@ onMounted(() => {
     ],
     parent: host.value,
   });
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    themeObserver = new MutationObserver(() => syncHighlightTheme());
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
 });
 
 watch(() => props.modelValue, (next) => {
@@ -124,6 +152,8 @@ watch(() => props.modelValue, (next) => {
 });
 
 onBeforeUnmount(() => {
+  themeObserver?.disconnect();
+  themeObserver = undefined;
   view?.destroy();
   view = undefined;
 });

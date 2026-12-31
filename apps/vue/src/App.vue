@@ -18,6 +18,7 @@ import { formatLayerId, hashStyle, type MappedError, type StyleSpecificationWith
 import AppToolbar from "./components/AppToolbar.vue";
 import { useMapState } from "./composables/useMapState";
 import { useSidebarLayout } from "./composables/useSidebarLayout";
+import { useTheme } from "./composables/useTheme";
 import { filterNameForView, isMapViewMode, type MapViewMode, type ModalName } from "./map-view";
 
 /**
@@ -27,6 +28,7 @@ import { filterNameForView, isMapViewMode, type MapViewMode, type ModalName } fr
  */
 const ctx = useCordis();
 const state = useStyleState(ctx);
+useTheme();
 const { center, zoom, bearing, pitch, debug } = useMapState(ctx);
 const {
   listWidth,

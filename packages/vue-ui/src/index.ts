@@ -26,6 +26,7 @@ export { getLanguage, locale, setLanguage, supportedLanguages, t, zh } from "./i
 export type { SupportedLanguage } from "./i18n";
 
 // 组件
+export { default as Icon } from "./components/Icon.vue";
 export { default as FieldBlock } from "./components/FieldBlock.vue";
 export { default as SpecDoc } from "./components/SpecDoc.vue";
 export { default as JsonLiteralInput } from "./components/JsonLiteralInput.vue";

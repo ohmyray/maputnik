@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import Icon from "./Icon.vue";
 
 /**
  * 图层编辑器头部选项菜单（对应 React LayerEditorMenu/downshift useSelect）：
@@ -157,7 +158,7 @@ watch(() => props.items, () => {
       @click="toggleMenu"
       @keydown="onToggleKeydown"
     >
-      <span aria-hidden="true">⋮</span>
+      <Icon name="more-vertical" :size="16" />
     </button>
     <ul
       v-if="open"

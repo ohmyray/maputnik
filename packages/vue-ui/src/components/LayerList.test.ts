@@ -34,16 +34,16 @@ describe("LayerList", () => {
     const wrapper = mountWithCordis(LayerList, ctx);
     const backgroundRow = wrapper.find("[data-layer-index='0']");
     const visButton = backgroundRow.find(".mut-layer-item__vis");
-    expect(visButton.text()).toBe("◉");
+    expect(visButton.find("[data-icon='eye']").exists()).toBe(true);
 
     await visButton.trigger("click");
     expect((ctx.style.layers[0] as any).layout.visibility).toBe("none");
-    expect(visButton.text()).toBe("◌");
+    expect(visButton.find("[data-icon='eye-off']").exists()).toBe(true);
     expect(visButton.classes()).toContain("is-hidden");
 
     await visButton.trigger("click");
     expect((ctx.style.layers[0] as any).layout.visibility).toBe("visible");
-    expect(visButton.text()).toBe("◉");
+    expect(visButton.find("[data-icon='eye']").exists()).toBe(true);
   });
 
   it("通过类型下拉添加图层并自动选中新图层", async () => {

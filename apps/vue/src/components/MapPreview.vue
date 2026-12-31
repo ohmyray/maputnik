@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { Icon, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { featureColor, MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR } from "@maputnik/map";
 import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
 import { useMapState } from "../composables/useMapState";
@@ -270,7 +270,9 @@ function closeMapError() {
       :style="popupStyle"
       :data-wd-key="popup.kind === 'layer' ? 'feature-layer-popup' : 'feature-property-popup'"
     >
-      <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="resetPopup">×</button>
+      <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="resetPopup">
+        <Icon name="x" :size="14" />
+      </button>
 
       <template v-if="popup.kind === 'layer'">
         <div v-for="group in layerGroups" :key="group.sourceLayer" class="mut-map-popup__group">
@@ -308,8 +310,9 @@ function closeMapError() {
       </table>
     </div>
 
-    <div v-if="mapError" class="mut-map-preview__error">
-      {{ mapErrorText }}
+    <div v-if="mapError" class="mut-map-preview__error" role="alert">
+      <Icon name="alert-triangle" :size="16" class="mut-map-preview__error-icon" />
+      <span class="mut-map-preview__error-text">{{ mapErrorText }}</span>
       <button type="button" class="mut-link-btn" @click="closeMapError">关闭</button>
     </div>
   </div>

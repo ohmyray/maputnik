@@ -37,6 +37,8 @@
   "Upgrade to expression": "升级为表达式",
   "You've entered an old style filter.": "您输入了一个旧风格的过滤器。",
   "Switch to filter editor.": "切换到过滤器编辑器。",
+  "Switch to light theme": "切换到浅色主题",
+  "Switch to dark theme": "切换到深色主题",
   "Add Layer": "添加图层",
   "Layer ID already exists": "图层ID已存在",
   "Type": "类型",

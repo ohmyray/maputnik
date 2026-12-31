@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { Icon, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import pkg from "../../../../package.json";
 import logoUrl from "../assets/maputnik-logo.svg";
+import { useTheme } from "../composables/useTheme";
 import { createBlankStyle, createDemoStyle } from "../demo-style";
 import { calculateVisibleToolbarCount } from "../toolbar-layout";
 import type { ToolbarItem } from "../toolbar";
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 
 const ctx = useCordis();
 const state = useStyleState(ctx);
+const { theme, toggleTheme } = useTheme();
 
 const appName = pkg.name;
 const appVersion = pkg.version;
@@ -45,6 +47,9 @@ const toastKind = ref<"info" | "error">("info");
 let toastTimer: number | undefined;
 
 const errorCount = computed(() => state.errors.value.length);
+const themeToggleLabel = computed(() => (
+  theme.value === "dark" ? t("Switch to light theme") : t("Switch to dark theme")
+));
 const styleName = computed(() => state.style.value.name || state.style.value.id || "未命名样式");
 const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 
@@ -373,24 +378,32 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="mut-toolbar__controls">
-        <span class="mut-toolbar__style" :title="styleName">{{ styleName }}</span>
+        <span class="mut-toolbar__style" :title="styleName">
+          <span class="mut-toolbar__style-name">{{ styleName }}</span>
+        </span>
         <div class="mut-toolbar__group">
           <button
             type="button"
-            class="mut-btn mut-toolbar__btn"
+            class="mut-btn mut-toolbar__btn mut-toolbar__icon-btn"
             :disabled="!state.canUndo.value"
-            title="撤销 (Ctrl/⌘+Z)"
+            :aria-label="t('Undo')"
+            :title="`${t('Undo')} (Ctrl/⌘+Z)`"
             data-wd-key="toolbar-undo"
             @click="undo"
-          >↶ {{ t("Undo") }}</button>
+          >
+            <Icon name="undo" :size="16" />
+          </button>
           <button
             type="button"
-            class="mut-btn mut-toolbar__btn"
+            class="mut-btn mut-toolbar__btn mut-toolbar__icon-btn"
             :disabled="!state.canRedo.value"
-            title="重做 (Ctrl/⌘+Shift+Z)"
+            :aria-label="t('Redo')"
+            :title="`${t('Redo')} (Ctrl/⌘+Shift+Z)`"
             data-wd-key="toolbar-redo"
             @click="redo"
-          >↷ {{ t("Redo") }}</button>
+          >
+            <Icon name="redo" :size="16" />
+          </button>
         </div>
       </div>
 
@@ -405,7 +418,9 @@ onBeforeUnmount(() => {
             aria-haspopup="menu"
             :aria-expanded="menuOpen"
             @click="menuOpen = !menuOpen"
-          >⋯</button>
+          >
+            <Icon name="more-horizontal" :size="18" />
+          </button>
           <div v-if="menuOpen" class="mut-toolbar__menu" role="menu" data-wd-key="nav:menu-dropdown">
             <ToolbarItemView
               v-for="item in overflowItems"
@@ -436,8 +451,25 @@ onBeforeUnmount(() => {
       <span
         class="mut-toolbar__status"
         :class="errorCount > 0 ? 'has-errors' : 'is-ok'"
+        role="status"
+        aria-live="polite"
         data-wd-key="toolbar-validation"
-      >{{ errorCount > 0 ? `⚠ ${errorCount} 个校验错误` : `✓ ${t("Validation passed")}` }}</span>
+      >
+        <Icon :name="errorCount > 0 ? 'alert-triangle' : 'check-circle'" :size="14" />
+        <span>{{ errorCount > 0 ? `${errorCount} 个校验错误` : t("Validation passed") }}</span>
+      </span>
+
+      <button
+        type="button"
+        class="mut-icon-btn mut-toolbar__theme"
+        :aria-label="themeToggleLabel"
+        :title="themeToggleLabel"
+        :aria-pressed="theme === 'dark'"
+        data-wd-key="toolbar-theme-toggle"
+        @click="toggleTheme"
+      >
+        <Icon :name="theme === 'dark' ? 'sun' : 'moon'" :size="16" />
+      </button>
 
       <div ref="measureRef" class="mut-toolbar__measure" aria-hidden="true">
         <ToolbarItemView
@@ -460,7 +492,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div v-if="toast" class="mut-toolbar__toast" :class="`is-${toastKind}`" data-wd-key="toolbar-toast">
+    <div v-if="toast" class="mut-toolbar__toast" :class="`is-${toastKind}`" role="status" aria-live="polite" data-wd-key="toolbar-toast">
       {{ toast }}
     </div>
   </nav>

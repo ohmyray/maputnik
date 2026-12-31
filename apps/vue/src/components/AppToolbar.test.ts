@@ -8,6 +8,7 @@ import { SpecService, StyleService } from "@maputnik/cordis";
 import { UiService, vueCordisPlugin } from "@maputnik/vue-ui";
 import AppToolbar from "./AppToolbar.vue";
 import { createDemoStyle } from "../demo-style";
+import { resetThemeForTests, THEME_STORAGE_KEY } from "../composables/useTheme";
 
 function createCtx() {
   const ctx = new Context();
@@ -32,9 +33,34 @@ describe("AppToolbar", () => {
   it("展示样式名与校验状态，初始撤销/重做均禁用", () => {
     const wrapper = mountToolbar();
     expect(wrapper.find(".mut-toolbar__style").text()).toBe("Maputnik Vue 演示样式");
-    expect(wrapper.find("[data-wd-key='toolbar-validation']").text()).toBe("✓ 校验通过");
+    expect(wrapper.find("[data-wd-key='toolbar-validation']").text()).toBe("校验通过");
     expect((wrapper.find("[data-wd-key='toolbar-undo']").element as HTMLButtonElement).disabled).toBe(true);
     expect((wrapper.find("[data-wd-key='toolbar-redo']").element as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("可切换浅色/深色主题并持久化到 localStorage", async () => {
+    localStorage.removeItem(THEME_STORAGE_KEY);
+    resetThemeForTests();
+    const wrapper = mountToolbar();
+    const toggle = wrapper.find("[data-wd-key='toolbar-theme-toggle']");
+    expect(toggle.exists()).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(toggle.find("[data-icon='moon']").exists()).toBe(true);
+    expect(toggle.attributes("aria-label")).toBe("切换到深色主题");
+
+    await toggle.trigger("click");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(toggle.attributes("aria-pressed")).toBe("true");
+    expect(toggle.find("[data-icon='sun']").exists()).toBe(true);
+    expect(toggle.attributes("aria-label")).toBe("切换到浅色主题");
+
+    await toggle.trigger("click");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
+    expect(toggle.find("[data-icon='moon']").exists()).toBe(true);
+    wrapper.unmount();
   });
 
   it("样式变化后撤销 / 重做按钮可用，点击分别调用 StyleService.undo / redo", async () => {

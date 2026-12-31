@@ -41,6 +41,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `toolbar-undo` / `toolbar-redo` | 撤销 / 重做按钮 |
 | `toolbar-validation` / `validation-status` | 校验状态徽标 |
 | `toolbar-file-input` | 工具栏隐藏文件输入 |
+| `toolbar-theme-toggle` | 浅色 / 深色主题切换按钮（`aria-pressed` 表示当前是否为深色） |
 | `toolbar-toast` | 操作反馈 toast |
 | `nav:open`、`nav:export`、`nav:code-editor`、`nav:sources`、`nav:settings`、`nav:global-state`、`nav:inspect`、`nav:language`、`nav:maplibre-settings`、`nav:help` | 工具栏入口（React 兼容键名） |
 | `nav:menu` / `nav:menu-dropdown` | 溢出菜单按钮与菜单 |

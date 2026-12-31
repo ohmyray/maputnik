@@ -19,6 +19,7 @@ import JsonCodeEditor from "./JsonCodeEditor.vue";
 import PropertyGroup from "./PropertyGroup.vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
 import LayerEditorMenu, { type LayerEditorMenuItem } from "./LayerEditorMenu.vue";
+import Icon from "./Icon.vue";
 import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
 
@@ -213,7 +214,9 @@ function onLayerJsonChange(value: unknown) {
           :aria-expanded="isOpen(group.id)"
           @click="toggleGroup(group.id)"
         >
-          <span class="mut-group__caret">{{ isOpen(group.id) ? "▾" : "▸" }}</span>
+          <span class="mut-group__caret" aria-hidden="true">
+            <Icon :name="isOpen(group.id) ? 'chevron-down' : 'chevron-right'" :size="12" />
+          </span>
           <span class="mut-group__title">{{ group.title }}</span>
         </button>
 

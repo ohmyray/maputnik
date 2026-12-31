@@ -4,28 +4,83 @@
  */
 
 :root {
+  color-scheme: light;
   --mut-bg: #ffffff;
-  --mut-bg-subtle: #f6f8fa;
-  --mut-bg-muted: #eef1f5;
-  --mut-border: #d5dbe3;
-  --mut-border-strong: #b8c2ce;
-  --mut-text: #1f2933;
-  --mut-text-muted: #616e7c;
-  --mut-text-faint: #8c959f;
+  --mut-bg-subtle: #f7f9fc;
+  --mut-bg-muted: #eef2f7;
+  --mut-border: #d7dee9;
+  --mut-border-strong: #b6c2d2;
+  --mut-text: #172130;
+  --mut-text-muted: #526078;
+  --mut-text-faint: #6f7d92;
   --mut-accent: #2563eb;
-  --mut-accent-soft: #e8efff;
-  --mut-danger: #d64545;
-  --mut-danger-soft: #fdecec;
-  --mut-warning: #b7791f;
-  --mut-warning-soft: #fff7e6;
-  --mut-success: #2f8132;
-  --mut-radius: 6px;
-  --mut-radius-sm: 4px;
-  --mut-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --mut-accent-hover: #1d4ed8;
+  --mut-accent-fg: #1d4ed8;
+  --mut-accent-soft: #eaf1ff;
+  --mut-accent-border: #bfd4ff;
+  --mut-danger: #c53030;
+  --mut-danger-solid: #c62828;
+  --mut-danger-soft: #fef2f2;
+  --mut-danger-border: #f2c6c6;
+  --mut-warning: #9a5b0b;
+  --mut-warning-soft: #fff8e8;
+  --mut-warning-border: #f1dbb0;
+  --mut-success: #247a3f;
+  --mut-success-soft: #e9f7ee;
+  --mut-success-border: #bfe3cb;
+  --mut-overlay: rgba(15, 23, 42, 0.44);
+  --mut-overlay-surface: rgba(255, 255, 255, 0.92);
+  --mut-toast-bg: #1b2432;
+  --mut-toast-text: #ffffff;
+  --mut-canvas-bg: #e3e9f1;
+  --mut-selection: rgba(37, 99, 235, 0.18);
+  --mut-focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.24);
+  --mut-radius: 8px;
+  --mut-radius-sm: 6px;
+  --mut-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 6px rgba(15, 23, 42, 0.04);
+  --mut-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.14);
+  --mut-shadow-lg: 0 20px 55px rgba(15, 23, 42, 0.24);
   --mut-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --mut-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --mut-bg: #111927;
+  --mut-bg-subtle: #0c1422;
+  --mut-bg-muted: #1b283b;
+  --mut-border: #26364d;
+  --mut-border-strong: #3c4f6a;
+  --mut-text: #e7edf6;
+  --mut-text-muted: #a8b7cc;
+  --mut-text-faint: #8b9bb2;
+  --mut-accent: #2563eb;
+  --mut-accent-hover: #3b82f6;
+  --mut-accent-fg: #8ab8ff;
+  --mut-accent-soft: rgba(59, 130, 246, 0.16);
+  --mut-accent-border: rgba(96, 165, 250, 0.42);
+  --mut-danger: #fca5a5;
+  --mut-danger-solid: #b91c1c;
+  --mut-danger-soft: rgba(248, 113, 113, 0.12);
+  --mut-danger-border: rgba(248, 113, 113, 0.34);
+  --mut-warning: #fbbf24;
+  --mut-warning-soft: rgba(251, 191, 36, 0.12);
+  --mut-warning-border: rgba(251, 191, 36, 0.34);
+  --mut-success: #6ee7a0;
+  --mut-success-soft: rgba(74, 222, 128, 0.12);
+  --mut-success-border: rgba(74, 222, 128, 0.3);
+  --mut-overlay: rgba(2, 6, 23, 0.68);
+  --mut-overlay-surface: rgba(15, 23, 39, 0.9);
+  --mut-toast-bg: #1e2a3d;
+  --mut-toast-text: #f3f6fb;
+  --mut-canvas-bg: #0a111e;
+  --mut-selection: rgba(96, 165, 250, 0.26);
+  --mut-focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.32);
+  --mut-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --mut-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --mut-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 
 /* ------------------------------ 基础控件 ------------------------------ */
@@ -59,24 +114,24 @@
 
 .mut-btn--primary {
   background: var(--mut-accent);
-  border-color: var(--mut-accent);
+  border-color: var(--mut-accent-fg);
   color: #ffffff;
 }
 
 .mut-btn--primary:hover:not(:disabled) {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: var(--mut-accent-hover);
+  border-color: var(--mut-accent-hover);
 }
 
 .mut-btn--ghost {
   background: transparent;
   border-style: dashed;
-  color: var(--mut-accent);
+  color: var(--mut-accent-fg);
 }
 
 .mut-btn--danger {
   color: var(--mut-danger);
-  border-color: #f0c2c2;
+  border-color: var(--mut-danger-border);
 }
 
 .mut-btn--danger:hover:not(:disabled) {
@@ -122,7 +177,7 @@
   border: none;
   background: none;
   padding: 0;
-  color: var(--mut-accent);
+  color: var(--mut-accent-fg);
   font: inherit;
   font-size: 12px;
   text-decoration: underline;
@@ -147,7 +202,7 @@
 .mut-input:focus,
 .mut-select:focus {
   outline: none;
-  border-color: var(--mut-accent);
+  border-color: var(--mut-accent-fg);
   box-shadow: 0 0 0 2px var(--mut-accent-soft);
 }
 
@@ -174,7 +229,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--mut-accent);
+  accent-color: var(--mut-accent-fg);
 }
 
 .mut-spec-field {
@@ -327,8 +382,8 @@
 }
 
 .mut-chip:hover {
-  color: var(--mut-accent);
-  border-color: var(--mut-accent);
+  color: var(--mut-accent-fg);
+  border-color: var(--mut-accent-fg);
   background: var(--mut-accent-soft);
 }
 
@@ -400,8 +455,8 @@
 
 .mut-field__doc-btn:hover,
 .mut-field__doc-btn[aria-expanded="true"] {
-  color: var(--mut-accent);
-  border-color: var(--mut-accent);
+  color: var(--mut-accent-fg);
+  border-color: var(--mut-accent-fg);
 }
 
 .mut-field__actions {
@@ -460,7 +515,7 @@
 
 .mut-field-function.is-modified .mut-field__label::after {
   content: " •";
-  color: var(--mut-accent);
+  color: var(--mut-accent-fg);
 }
 
 .mut-fn-buttons {
@@ -796,7 +851,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  border: 1px solid #f0d9a8;
+  border: 1px solid var(--mut-warning-border);
   border-radius: var(--mut-radius);
   background: var(--mut-warning-soft);
   color: var(--mut-warning);
@@ -864,7 +919,7 @@
 }
 
 .mut-layer-item.is-selected {
-  border-color: var(--mut-accent);
+  border-color: var(--mut-accent-fg);
   background: var(--mut-accent-soft);
 }
 
@@ -874,7 +929,7 @@
   border: none;
   border-radius: var(--mut-radius-sm);
   background: transparent;
-  color: var(--mut-accent);
+  color: var(--mut-accent-fg);
   font-size: 12px;
   cursor: pointer;
 }
@@ -928,7 +983,7 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--mut-danger);
+  background: var(--mut-danger-solid);
   color: #ffffff;
   font-size: 10px;
   font-weight: 600;
@@ -944,7 +999,8 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(15, 23, 42, 0.48);
+  background: var(--mut-overlay);
+  backdrop-filter: blur(3px);
 }
 
 .mut-modal {
@@ -955,7 +1011,7 @@
   border: 1px solid var(--mut-border);
   border-radius: 10px;
   background: var(--mut-bg);
-  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
+  box-shadow: var(--mut-shadow-lg);
   overflow: hidden;
 }
 
@@ -1021,7 +1077,7 @@
 .mut-modal-error {
   margin: 8px 0;
   padding: 8px 10px;
-  border: 1px solid #f0c2c2;
+  border: 1px solid var(--mut-danger-border);
   border-radius: var(--mut-radius-sm);
   background: var(--mut-danger-soft);
   color: var(--mut-danger);
@@ -1155,7 +1211,7 @@
 }
 
 .mut-gallery__item:hover:not(:disabled) {
-  border-color: var(--mut-accent);
+  border-color: var(--mut-accent-fg);
 }
 
 .mut-gallery__thumb {
@@ -1402,7 +1458,7 @@
 
 .mut-layer-item__action--danger:hover {
   color: var(--mut-danger);
-  background: #fee2e2;
+  background: var(--mut-danger-soft);
 }
 
 /* ------------------------------ 对齐 React 的输入控件补充样式 ------------------------------ */
@@ -1417,7 +1473,7 @@
 .mut-number-container .mut-input-range {
   flex: 1;
   min-width: 0;
-  accent-color: var(--mut-accent);
+  accent-color: var(--mut-accent-fg);
 }
 
 .mut-number-container .mut-input--number {
@@ -1437,7 +1493,7 @@
 }
 
 .mut-dropzone--active {
-  border-color: var(--mut-accent);
+  border-color: var(--mut-accent-fg);
   background: var(--mut-accent-soft);
 }
 
@@ -1462,9 +1518,9 @@
 }
 
 .mut-enum-radio__option.is-selected {
-  border-color: var(--mut-accent);
+  border-color: var(--mut-accent-fg);
   background: var(--mut-accent-soft);
-  color: var(--mut-accent);
+  color: var(--mut-accent-fg);
 }
 
 .mut-dynamic-array {
@@ -1550,7 +1606,7 @@
 }
 
 .mut-spec-doc a {
-  color: var(--mut-accent);
+  color: var(--mut-accent-fg);
   text-decoration: underline;
 }
 
@@ -1605,4 +1661,522 @@
 
 .mut-state-empty .mut-empty {
   margin-top: 0;
+}
+
+/* ------------------------------ UI/UX Pro Max 视觉与无障碍打磨 ------------------------------ */
+
+.mut-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* 统一 150ms 级别微交互，避免布局抖动（只过渡颜色/边框/阴影/透明度） */
+.mut-btn,
+.mut-icon-btn,
+.mut-link-btn,
+.mut-more-menu__button,
+.mut-group__toggle,
+.mut-layer-group__toggle,
+.mut-layer-item,
+.mut-layer-item__vis,
+.mut-layer-item__main,
+.mut-layer-item__action,
+.mut-field__doc-btn {
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease,
+    box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+/* 明确的键盘焦点环（鼠标点击不出现，键盘 Tab 时高对比可见） */
+.mut-btn:focus-visible,
+.mut-icon-btn:focus-visible,
+.mut-link-btn:focus-visible,
+.mut-more-menu__button:focus-visible,
+.mut-group__toggle:focus-visible,
+.mut-layer-group__toggle:focus-visible,
+.mut-layer-item__vis:focus-visible,
+.mut-layer-item__main:focus-visible,
+.mut-layer-item__action:focus-visible,
+.mut-field__doc-btn:focus-visible,
+.maputnik-autocomplete-menu-item:focus-visible,
+.mut-enum-radio__option:focus-within {
+  outline: 2px solid var(--mut-accent-fg);
+  outline-offset: 2px;
+}
+
+.mut-btn {
+  min-height: 30px;
+  padding: 5px 11px;
+  border-radius: var(--mut-radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mut-btn--primary {
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.22);
+}
+
+.mut-btn--primary:hover:not(:disabled) {
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+}
+
+.mut-btn--ghost {
+  border-color: var(--mut-accent-border);
+  color: var(--mut-accent-fg);
+}
+
+.mut-btn--ghost:hover:not(:disabled) {
+  background: var(--mut-accent-soft);
+  border-color: var(--mut-accent-border);
+}
+
+.mut-icon-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--mut-radius-sm);
+  font-family: var(--mut-font);
+  font-size: 12px;
+}
+
+.mut-link-btn {
+  border-radius: 4px;
+  text-underline-offset: 2px;
+}
+
+.mut-link-btn:hover {
+  color: var(--mut-accent);
+}
+
+/* 表单控件：更大的点击区域与清晰焦点 */
+.mut-input,
+.mut-select {
+  min-height: 32px;
+  padding: 6px 9px;
+  border-radius: var(--mut-radius-sm);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mut-input--mono,
+.mut-input--number {
+  font-size: 12px;
+}
+
+.mut-textarea {
+  min-height: 64px;
+}
+
+.mut-input:focus,
+.mut-select:focus,
+.mut-textarea:focus {
+  border-color: var(--mut-accent-fg);
+  box-shadow: var(--mut-focus-ring);
+}
+
+.mut-checkbox input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+}
+
+.mut-field {
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.mut-field__label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.mut-field__doc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.mut-field__doc-btn:hover,
+.mut-field__doc-btn[aria-expanded="true"] {
+  background: var(--mut-accent-soft);
+  border-color: var(--mut-accent-border);
+}
+
+.mut-field__doc {
+  border-left-color: var(--mut-accent-border);
+  border-radius: 0 6px 6px 0;
+  line-height: 1.55;
+}
+
+.mut-field__default {
+  font-size: 10.5px;
+}
+
+/* 图层面板 */
+.mut-panel-header {
+  gap: 6px;
+  padding: 11px 10px 10px 12px;
+  border-bottom: 1px solid var(--mut-border);
+  background: var(--mut-bg-subtle);
+}
+
+.mut-panel-header__title {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.mut-badge {
+  background: var(--mut-accent-soft);
+  color: var(--mut-accent-fg);
+  font-family: var(--mut-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.mut-layer-list {
+  background: var(--mut-bg);
+}
+
+.mut-layer-list__collapse-all {
+  padding: 4px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--mut-text-muted);
+  font-size: 11px;
+}
+
+.mut-layer-list__collapse-all:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--mut-bg-muted);
+}
+
+.mut-layer-list__add-layer {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.mut-layer-list__add {
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 9px;
+  background: var(--mut-bg-subtle);
+  border-bottom: 1px solid var(--mut-border);
+}
+
+.mut-layer-list__add .mut-select {
+  min-height: 32px;
+  height: 32px;
+  flex: 1;
+  font-size: 12px;
+}
+
+.mut-layer-list__quick-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+.mut-layer-list__items {
+  padding: 6px;
+}
+
+.mut-layer-item {
+  position: relative;
+  align-items: stretch;
+  gap: 0;
+  margin-bottom: 3px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.mut-layer-item:hover {
+  background: var(--mut-bg-subtle);
+}
+
+.mut-layer-item.is-selected {
+  border-color: var(--mut-accent-border);
+  background: var(--mut-accent-soft);
+  box-shadow: inset 2px 0 0 var(--mut-accent-fg);
+}
+
+.mut-layer-item__drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  color: var(--mut-text-faint);
+  opacity: 0.65;
+  cursor: grab;
+}
+
+.mut-layer-item:hover .mut-layer-item__drag,
+.mut-layer-item:focus-within .mut-layer-item__drag {
+  opacity: 1;
+}
+
+.mut-layer-item__vis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--mut-accent-fg);
+}
+
+.mut-layer-item__vis:hover {
+  background: var(--mut-bg-muted);
+}
+
+.mut-layer-item__vis.is-hidden {
+  color: var(--mut-text-faint);
+}
+
+.mut-layer-item__main {
+  min-height: 32px;
+  gap: 6px;
+  padding: 6px 4px 6px 2px;
+}
+
+.mut-layer-item__id {
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.mut-layer-item__meta {
+  gap: 5px;
+}
+
+.mut-layer-item__type {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--mut-bg-muted);
+  color: var(--mut-text-faint);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.mut-layer-item.is-selected .mut-layer-item__type {
+  background: color-mix(in srgb, var(--mut-bg) 62%, transparent);
+}
+
+.mut-layer-item__action {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  opacity: 0;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+
+.mut-layer-item__action--danger {
+  right: 4px;
+}
+
+.mut-layer-item:hover .mut-layer-item__action,
+.mut-layer-item:focus-within .mut-layer-item__action {
+  opacity: 1;
+  background: var(--mut-bg-subtle);
+}
+
+.mut-layer-item.is-selected:hover .mut-layer-item__action,
+.mut-layer-item.is-selected:focus-within .mut-layer-item__action {
+  background: var(--mut-accent-soft);
+}
+
+.mut-layer-item__action:hover {
+  background: var(--mut-bg-muted);
+}
+
+.mut-layer-item__action--danger:hover {
+  color: var(--mut-danger);
+  background: var(--mut-danger-soft);
+}
+
+.mut-layer-group {
+  margin: 6px 2px 2px;
+}
+
+.mut-layer-group__toggle {
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.mut-layer-group__toggle:hover {
+  border-color: var(--mut-border);
+  background: var(--mut-bg-muted);
+}
+
+@media (hover: none) {
+  .mut-layer-item__action {
+    opacity: 1;
+  }
+
+  .mut-layer-item__main {
+    padding-right: 54px;
+  }
+}
+
+/* 图层编辑器 */
+.mut-layer-editor__header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 13px 14px;
+  background: var(--mut-bg);
+}
+
+.mut-layer-editor__title {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.mut-more-menu__button {
+  width: 30px;
+  height: 30px;
+}
+
+.mut-more-menu__menu {
+  padding: 6px;
+  border-radius: 10px;
+  box-shadow: var(--mut-shadow-md);
+}
+
+.mut-more-menu__menu__item {
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+
+.mut-group {
+  border-bottom-color: var(--mut-border);
+}
+
+.mut-group__toggle {
+  gap: 7px;
+  padding: 10px 14px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.mut-group__caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--mut-text-faint);
+}
+
+.mut-group__body {
+  padding: 8px 14px 14px;
+}
+
+/* 弹窗 */
+@keyframes mut-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mut-modal-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mut-modal-overlay {
+  animation: mut-modal-fade 0.14s ease-out;
+}
+
+.mut-modal {
+  border-radius: 14px;
+  outline: none;
+  animation: mut-modal-pop 0.16s ease-out;
+}
+
+.mut-modal__header {
+  padding: 13px 18px;
+}
+
+.mut-modal__title {
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
+.mut-modal__close {
+  width: 30px;
+  height: 30px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.mut-modal__body {
+  padding: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.mut-modal__footer {
+  padding: 12px 18px;
+}
+
+.mut-modal-section > h3 {
+  margin-bottom: 10px;
+  letter-spacing: 0.06em;
+}
+
+.mut-modal-error {
+  padding: 10px 12px;
+  line-height: 1.45;
+}
+
+.mut-form-grid {
+  gap: 12px 16px;
+}
+
+.mut-json-editor {
+  border-radius: 8px;
+}
+
+.mut-json-editor:focus-within {
+  border-color: var(--mut-accent-fg);
+  box-shadow: var(--mut-focus-ring);
+}
+
+.maputnik-autocomplete-menu,
+.mut-sprite-picker__menu {
+  border-radius: 8px;
+  box-shadow: var(--mut-shadow-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mut-modal-overlay,
+  .mut-modal {
+    animation: none;
+  }
 }

@@ -3,7 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Maputnik Vue · Cordis Workspace</title>
+    <script>
+      // 在首帧渲染前恢复主题偏好，避免深色模式下的白屏闪烁。
+      (function () {
+        try {
+          var stored = localStorage.getItem("maputnik:vue:theme");
+          var mode = stored === "light" || stored === "dark"
+            ? stored
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          document.documentElement.dataset.theme = mode;
+          document.documentElement.style.colorScheme = mode;
+        } catch (error) {}
+      })();
+    </script>
   </head>
   <body>
     <!-- From <https://github.com/hail2u/color-blindness-emulation> -->

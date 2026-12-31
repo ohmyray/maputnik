@@ -5,6 +5,7 @@ import type { StyleLayer } from "@maputnik/core";
 import { useCordis } from "../context";
 import { useStyleState } from "../composables/useStyleState";
 import ModalAddLayer from "./modals/ModalAddLayer.vue";
+import Icon from "./Icon.vue";
 import { t } from "../i18n";
 
 /**
@@ -196,7 +197,10 @@ watch(() => state.selectedLayerIndex.value, async () => {
         class="mut-btn mut-btn--primary mut-layer-list__add-layer"
         data-wd-key="layer-list:add-layer"
         @click="addModalOpen = true"
-      >＋ {{ t("Add Layer") }}</button>
+      >
+        <Icon name="plus" :size="14" />
+        {{ t("Add Layer") }}
+      </button>
     </header>
 
     <ModalAddLayer v-if="addModalOpen" @close="addModalOpen = false" />
@@ -207,10 +211,14 @@ watch(() => state.selectedLayerIndex.value, async () => {
       </select>
       <button
         type="button"
-        class="mut-btn mut-btn--primary"
+        class="mut-btn mut-btn--primary mut-layer-list__quick-add"
+        :aria-label="t('Add layer')"
+        :title="t('Add layer')"
         data-wd-key="layer-add"
         @click="addLayer"
-      >＋ {{ t("Add layer") }}</button>
+      >
+        <Icon name="plus" :size="15" />
+      </button>
     </div>
 
     <div v-if="rows.length" ref="listEl" role="navigation" :aria-label="t('Layers list')" class="mut-layer-list__items">
@@ -224,7 +232,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
               :data-wd-key="`layer-list-group:${group.key}`"
               @click="toggleGroup(group.key)"
             >
-              <span class="mut-layer-group__caret">{{ isGroupCollapsed(group.key) ? "▸" : "▾" }}</span>
+              <Icon :name="isGroupCollapsed(group.key) ? 'chevron-right' : 'chevron-down'" :size="12" />
               <span>{{ group.prefix }}</span>
               <span class="mut-layer-group__count">{{ group.rows.length }}</span>
             </button>
@@ -250,7 +258,9 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 @drop.prevent="onDrop(row.index)"
                 @dragend="onDragEnd"
               >
-                <span class="mut-layer-item__drag" title="拖动排序" aria-hidden="true">⋮⋮</span>
+                <span class="mut-layer-item__drag" title="拖动排序" aria-hidden="true">
+                  <Icon name="grip-vertical" :size="12" />
+                </span>
                 <button
                   type="button"
                   class="mut-layer-item__vis"
@@ -260,7 +270,9 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   :aria-pressed="isHidden(row.layer)"
                   :data-wd-key="`layer-list-item:${row.layer.id}:toggle-visibility`"
                   @click="ctx.style.toggleLayerVisibility(row.index)"
-                >{{ isHidden(row.layer) ? "◌" : "◉" }}</button>
+                >
+                  <Icon :name="isHidden(row.layer) ? 'eye-off' : 'eye'" :size="15" />
+                </button>
 
                 <button
                   type="button"
@@ -288,7 +300,9 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   :aria-label="`复制图层 ${row.layer.id}`"
                   :data-wd-key="`layer-list-item:${row.layer.id}:copy`"
                   @click="duplicateRow(row.index, $event)"
-                >⧉</button>
+                >
+                  <Icon name="copy" :size="14" />
+                </button>
                 <button
                   type="button"
                   class="mut-layer-item__action mut-layer-item__action--danger"
@@ -296,7 +310,9 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   :aria-label="`删除图层 ${row.layer.id}`"
                   :data-wd-key="`layer-list-item:${row.layer.id}:delete`"
                   @click="removeRow(row.index, $event)"
-                >✕</button>
+                >
+                  <Icon name="trash" :size="14" />
+                </button>
               </li>
             </template>
           </ul>

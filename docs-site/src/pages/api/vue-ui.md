@@ -154,6 +154,7 @@ export interface ExpressionPresetContribution {
 
 | 组件 | 说明 |
 | --- | --- |
+| `Icon` | 统一内联 SVG 图标组件（Lucide 风格 24×24 线性图标，`name` 选择图标，`size` 控制尺寸，默认 `aria-hidden="true"`） |
 | `FieldBlock` | 属性字段包装：标签、文档折叠按钮、操作插槽、错误与主体插槽 |
 | `SpecDoc` | 字段说明文档（Markdown 内联、枚举说明、SDK 支持表、Learn more） |
 | `JsonLiteralInput` | JSON 字面量编辑 |
@@ -226,7 +227,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 341 个 key）。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 343 个 key）。
 
 ## 样式入口
 
