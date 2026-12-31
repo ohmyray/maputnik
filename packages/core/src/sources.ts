@@ -1,4 +1,4 @@
-import { setFetchAccessToken } from "./style";
+import { replaceAccessTokens } from "./style";
 import { isPmtilesSourceUrl } from "./source";
 import type { SourceWithLayers, StyleSpecificationWithId } from "./types";
 
@@ -53,6 +53,15 @@ export async function fetchSourceCatalog(
 ): Promise<Record<string, SourceWithLayers>> {
   const sourceList: Record<string, SourceWithLayers> = {};
 
+  // 与地图预览一致：解析 metadata 中的访问令牌（含 Stadia 的 api_key 查询参数），
+  // 只用于抓取 TileJSON，不修改传入样式。
+  let resolvedStyle: StyleSpecificationWithId = style;
+  try {
+    resolvedStyle = replaceAccessTokens(style, { allowFallback: true }) as StyleSpecificationWithId;
+  } catch (err) {
+    console.warn("Failed to replaceAccessTokens: ", err);
+  }
+
   for (const key of Object.keys(style.sources)) {
     const source = style.sources[key] as any;
     if (!source) continue;
@@ -65,12 +74,8 @@ export async function fetchSourceCatalog(
     let layers: string[] = [];
     let fields: Record<string, string[]> = {};
     let catalogLoaded = false;
-    let url = source.url;
-    try {
-      url = setFetchAccessToken(url, style);
-    } catch (err) {
-      console.warn("Failed to setFetchAccessToken: ", err);
-    }
+    const resolvedSource = resolvedStyle.sources[key] as any;
+    const url = typeof resolvedSource?.url === "string" ? resolvedSource.url : source.url;
 
     if (isPmtilesSourceUrl(url)) {
       // 与 React 版一致：通过 PMTiles 读取 TileJSON（vector_layers）用于 source-layer / 字段补全

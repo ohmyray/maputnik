@@ -65,6 +65,14 @@ export function getAccessToken(
   return accessToken;
 }
 
+/** 给 URL 追加或替换 Stadia 的 `api_key` 查询参数（保留已有查询串，重复调用保持幂等）。 */
+function appendApiKey(url: string, accessToken: string): string {
+  if (/[?&]api_key=/.test(url)) {
+    return url.replace(/([?&]api_key=)[^&#]*/, `$1${accessToken}`);
+  }
+  return `${url}${url.includes("?") ? "&" : "?"}api_key=${accessToken}`;
+}
+
 function replaceSourceAccessToken(
   mapStyle: StyleSpecification,
   sourceName: string,
@@ -90,7 +98,7 @@ function replaceSourceAccessToken(
 
   let sourceUrl: string;
   if (authSourceName === "stadia") {
-    sourceUrl = `${source.url}?api_key=${accessToken}`;
+    sourceUrl = appendApiKey(source.url, accessToken);
   } else {
     sourceUrl = source.url.replace("{key}", accessToken);
   }

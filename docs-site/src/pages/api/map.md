@@ -120,7 +120,7 @@ refreshStyle(): void;
 ```
 
 - `attach` 按当前样式引擎惰性创建并挂载后端；同一容器且引擎不变时幂等；切换容器或引擎会先卸载旧后端；创建期间 `detach` 会销毁迟到实例。
-- `getPreviewStyle` 基于当前 `ctx.style`（优先 `dirtyStyle`，否则 `style`，都没有时为空样式）经 `buildPreviewStyle` 补齐空图层背景层；`getActiveStyle` 在普通模式返回预览样式，检查器模式改用 `buildInspectStyle` 并高亮当前选中图层。两者都返回副本，不修改原始样式。
+- `getPreviewStyle` 基于当前 `ctx.style`（优先 `dirtyStyle`，否则 `style`，都没有时为空样式）经 `buildPreviewStyle` 补齐空图层背景层；`getActiveStyle` 在普通模式返回预览样式，检查器模式改用 `buildInspectStyle` 并高亮当前选中图层。两者都会先对样式副本执行 `replaceAccessTokens(style, { allowFallback: true })`（MapTiler / Thunderforest / LocationIQ 替换 `{key}`，Stadia 追加或更新 `api_key` 查询参数，与 React 版传给地图的样式一致），且都不修改原始样式或 `ctx.style`。
 - `refreshStyle` 手动重新应用当前样式；源定义变化时先清空运行时源目录探测结果，并处理缺少 Mapbox 令牌后补齐令牌的重新挂载。
 
 ### 模式、调试与错误

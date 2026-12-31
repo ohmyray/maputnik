@@ -87,6 +87,22 @@ maputnik:renderer 内联版本后缀
 - 使用与 React 版一致的 `.maputnik-ol-zoom` 缩放文本浮层与 `.maputnik-ol-debug` 调试浮层（`debugToolbox`: cursor / center / rotation）。
 - 检查器模式在 OpenLayers 下禁用，并自动回到普通地图视图。
 
+## 数据源访问令牌（OpenMapTiles / MapTiler、Thunderforest、Stadia、LocationIQ）
+
+除 Mapbox GL JS 专属的 `maputnik:mapbox_access_token` 外，样式 `metadata` 还支持四个数据源访问令牌，作用于**所有渲染器与引擎版本**：
+
+| metadata 字段 | 注入方式 |
+| --- | --- |
+| `maputnik:openmaptiles_access_token` | 替换 `*.tilehosting.com` / `*.maptiler.com` / `api.maptiler.com` 的 glyphs、sprite 与 source URL 中的 `{key}`（无 metadata 时回退 `tokens.openmaptiles`） |
+| `maputnik:thunderforest_access_token` | 替换 `*.thunderforest.com`（含 `thunderforest_transport` / `thunderforest_outdoors` 源名）URL 中的 `{key}`（回退 `tokens.thunderforest`） |
+| `maputnik:locationiq_access_token` | 替换 `*.locationiq.com` URL 中的 `{key}`（回退 `tokens.locationiq`） |
+| `maputnik:stadia_access_token` | 给 `*.stadiamaps.com` 数据源 URL 追加 `api_key=<token>` 查询参数（URL 已有查询串时用 `&`，已有 `api_key` 时替换其值；重复解析保持幂等） |
+
+- `StyleService` 在提交样式时解析 `{key}` 占位符；`MapService` 在把样式交给 `getPreviewStyle()` / `getActiveStyle()` 对应的渲染器之前再对样式副本统一执行 `replaceAccessTokens(..., { allowFallback: true })`，因此 Stadia 的 `api_key` 会出现在地图请求中，同时不修改 `ctx.style` 与本地存储里的原始 URL。
+- `fetchSourceCatalog()` 抓取矢量源 TileJSON 时使用相同的令牌解析（包括 Stadia 的 `api_key`），让 `source-layer` 与字段补全在受保护数据源上也能加载；解析只作用于请求 URL，不写回样式。
+- 在 **样式设置** 或 **保存样式** 弹窗修改令牌后，地图预览与源目录会随 `style/changed` 自动刷新；导出 JSON / HTML 时 `serializeExportStyle()` 会把令牌写回 URL 并移除 `metadata` 中的四个令牌字段。
+- 四个字段在样式设置与导出弹窗中按 2×2 排布；React 版同款的 Thunderforest / LocationIQ / Stadia 请求行为在浏览器回归中验证（Stadia `?api_key=`、Thunderforest `apikey=`、LocationIQ `key=`）。
+
 ## 本地 fork 资源的构建与提供
 
 `apps/vue/vite.config.ts` 的 `mapboxGl113AssetsPlugin` 负责在开发、预览与生产构建中提供两套 fork 资源：

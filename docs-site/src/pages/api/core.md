@@ -28,7 +28,7 @@ import {
 | 工具函数 | `helpers.ts` | `capitalize`、`labelFromFieldName`、`sortNumerically`、`formatLayerId`、`isDeepEqual`、`cloneJson`、`stringHash`、`hashStyle`、`generateUid` |
 | 样式规范 | `spec.ts` | `styleSpec`、`ICON_PROPERTIES`、`getFieldSpec`、`getGroupName`、`getPropertyValue`、`updateRootSpec`、`getLayoutGroupsForType`、`getLayerEditorGroups`、`getLayerTypes`、`getFilterOperators` |
 | 图层操作 | `layer.ts` | `NON_SOURCE_LAYERS`、`changeType`、`changeProperty`、`layerPrefix`、`findClosestCommonPrefix`、`moveLayer`、`removeLayer`、`duplicateLayer`、`toggleLayerVisibility`、`renameLayer`、`getSourcesForLayerType`、`nextLayerId`、`createLayer` |
-| 样式与 token | `style.ts` | `ensureStyleValidity`、`createEmptyStyle`、`emptyStyle`、`getAccessToken`、`replaceAccessTokens`、`stripAccessTokens`、`setFetchAccessToken`、`applyFetchAccessTokens`、`setDefaultValues`、`generateId` |
+| 样式与 token | `style.ts` | `ensureStyleValidity`、`createEmptyStyle`、`emptyStyle`、`getAccessToken`、`replaceAccessTokens`、`stripAccessTokens`、`setFetchAccessToken`、`applyFetchAccessTokens`、`setDefaultValues`、`generateId`（`replaceAccessTokens` 对 Stadia URL 追加/替换 `api_key`：已有查询串用 `&`、旧值替换、重复调用幂等） |
 | 规范辅助 | `spec-helper.ts` | `VariableAnchorOffsetCollection`、`isVariableAnchorOffsetCollection`、`findDefaultFromSpec` |
 | 属性函数 | `field-function.ts` | `isLiteralExpression`、`isGetExpression`、`isZoomField`、`isIdentityProperty`、`isDataStopProperty`、`isDataField`、`getDataType`、`getFieldFunctionType`、`getDataFunctionTypes`、`getZoomFunctionTypes`、`canUndoExpression`、`undoExpression`、`deleteExpression`、`makeExpression`、`makeElevationFunction`、`addStop`、`deleteStop`、`makeZoomFunction`、`makeDataFunction`、`normalizeDataFunction`、`changeDataFunctionType`、`changeFunctionBase`、`changeDataProperty`、`sortDataStops`、`sortZoomStops`、`setDataStop`、`setZoomStop` |
 | 过滤器 | `filter.ts` | `StyleFilter`、`combiningFilterOps`、`setFilterOps`、`otherFilterOps`、`defaultFilter`、`combiningFilter`、`migrateFilter`、`checkIfSimpleFilter`、`hasCombiningFilter`、`hasNestedCombiningFilter`、`setFilterPart`、`deleteFilterItem`、`addFilterItem`、`parseFilterValue`、`buildSingleFilter` |
@@ -268,7 +268,7 @@ detachSourceFromLayers(
 ): StyleSpecificationWithId["layers"];
 ```
 
-`fetchSourceCatalog` 支持 TileJSON URL、PMTiles URL（`pmtiles://` 与 `.pmtiles`）以及内联 GeoJSON，返回每个源可用的 `layers` 与 `fields`；矢量 TileJSON 读取 `vector_layers`，PMTiles 读取归档的 TileJSON，失败与非矢量源返回空目录并标记 `catalogLoaded`。`createDefaultSource` 在切换新建源类型时只复用同类模式的字段（`url`、`tiles`、缩放、`scheme`、`tileSize`、`cluster`），避免把 `url` 与 `tiles` 混在一起。`detachSourceFromLayers` 只清理图层上的 `source` / `source-layer`，不删除图层。
+`fetchSourceCatalog` 支持 TileJSON URL、PMTiles URL（`pmtiles://` 与 `.pmtiles`）以及内联 GeoJSON，返回每个源可用的 `layers` 与 `fields`；矢量 TileJSON 读取 `vector_layers`，PMTiles 读取归档的 TileJSON，失败与非矢量源返回空目录并标记 `catalogLoaded`。抓取矢量源前会先用 `replaceAccessTokens(style, { allowFallback: true })` 解析 metadata 中的访问令牌（包括 Stadia 的 `api_key` 查询参数），只影响请求 URL 而不修改传入的样式对象。`createDefaultSource` 在切换新建源类型时只复用同类模式的字段（`url`、`tiles`、缩放、`scheme`、`tileSize`、`cluster`），避免把 `url` 与 `tiles` 混在一起。`detachSourceFromLayers` 只清理图层上的 `source` / `source-layer`，不删除图层。
 
 ## 存储
 

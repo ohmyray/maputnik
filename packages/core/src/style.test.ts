@@ -92,9 +92,34 @@ describe("style 纯逻辑", () => {
     expect((replaced.sources.stadia as any).url).toBe("https://tiles.stadiamaps.com/x.json?api_key=STADIA");
     expect((replaced.sources.openmaptiles as any).url).toBe("https://example.com/OMT.json");
 
+    // 重复调用不重复追加 api_key
+    const replacedAgain = replaceAccessTokens(replaced, { allowFallback: true });
+    expect((replacedAgain.sources.stadia as any).url).toBe("https://tiles.stadiamaps.com/x.json?api_key=STADIA");
+
     const stripped = stripAccessTokens(replaced) as any;
     expect(stripped.metadata["maputnik:stadia_access_token"]).toBeUndefined();
     expect(stripped.metadata["maputnik:openmaptiles_access_token"]).toBeUndefined();
+  });
+
+  it("replaceAccessTokens 正确拼接已有查询串的 Stadia URL，并替换旧 api_key", () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      sources: {
+        stadia_query: { type: "vector", url: "https://tiles.stadiamaps.com/data/openmaptiles.json?style=outdoors" },
+        stadia_old_key: { type: "vector", url: "https://tiles.stadiamaps.com/data/openmaptiles.json?api_key=OLD&style=outdoors" },
+      },
+      layers: [],
+      metadata: { "maputnik:stadia_access_token": "NEW" },
+    } as any);
+
+    const replaced = replaceAccessTokens(style, { allowFallback: true });
+    expect((replaced.sources.stadia_query as any).url).toBe(
+      "https://tiles.stadiamaps.com/data/openmaptiles.json?style=outdoors&api_key=NEW",
+    );
+    expect((replaced.sources.stadia_old_key as any).url).toBe(
+      "https://tiles.stadiamaps.com/data/openmaptiles.json?api_key=NEW&style=outdoors",
+    );
   });
 
   it("setDefaultValues 补默认渲染器", () => {
@@ -154,6 +179,36 @@ describe("fetchSourceCatalog", () => {
     expect(catalog.vec.layers).toEqual(["water", "road"]);
     expect(catalog.geo.layers).toEqual([]);
     expect(catalog.broken.layers).toEqual([]);
+  });
+
+  it("抓取矢量源 TileJSON 时解析 metadata 访问令牌（含 Stadia api_key），且不修改原样式", async () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      sources: {
+        stadia_outdoors: { type: "vector", url: "https://tiles.stadiamaps.com/data/openmaptiles.json" },
+        thunderforest_transport: { type: "vector", url: "https://tile.thunderforest.com/thunderforest.transport-v2.json?apikey={key}" },
+        locationiq: { type: "vector", url: "https://tiles.locationiq.com/v3/pbf/tiles.json?key={key}" },
+      },
+      layers: [],
+      metadata: {
+        "maputnik:stadia_access_token": "stadia-test-token",
+        "maputnik:thunderforest_access_token": "tf-token",
+        "maputnik:locationiq_access_token": "liq-token",
+      },
+    } as any);
+    const urls: string[] = [];
+    const fakeFetch = (async (url: string) => {
+      urls.push(url);
+      return { json: async () => ({ vector_layers: [{ id: "water" }] }) };
+    }) as unknown as typeof fetch;
+
+    const catalog = await fetchSourceCatalog(style, fakeFetch);
+    expect(urls).toContain("https://tiles.stadiamaps.com/data/openmaptiles.json?api_key=stadia-test-token");
+    expect(urls).toContain("https://tile.thunderforest.com/thunderforest.transport-v2.json?apikey=tf-token");
+    expect(urls).toContain("https://tiles.locationiq.com/v3/pbf/tiles.json?key=liq-token");
+    expect(catalog.stadia_outdoors.layers).toEqual(["water"]);
+    expect((style.sources.stadia_outdoors as any).url).toBe("https://tiles.stadiamaps.com/data/openmaptiles.json");
   });
 });
 

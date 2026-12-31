@@ -26,12 +26,12 @@ npm run vue:build
 
 | 包 | 测试文件 | 用例数 |
 | --- | --- | --- |
-| `@maputnik/core` | 11 | 85 |
+| `@maputnik/core` | 11 | 87 |
 | `@maputnik/cordis` | 2 | 20 |
-| `@maputnik/map` | 6 | 68 |
-| `@maputnik/vue-ui` | 25 | 172 |
-| `@maputnik/vue-app` | 7 | 42 |
-| **合计** | **51** | **387** |
+| `@maputnik/map` | 6 | 69 |
+| `@maputnik/vue-ui` | 26 | 179 |
+| `@maputnik/vue-app` | 7 | 47 |
+| **合计** | **52** | **402** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 
@@ -84,6 +84,7 @@ npm run typecheck -w @maputnik/vue-app
 | 工具栏与快捷键 | 溢出菜单、视图/语言下拉、单键快捷键在输入框聚焦时抑制、撤销重做 |
 | URL 与打开导出 | `modal` / `view` / `layer` 参数恢复与哈希校验、`?style=`、保存/另存为/HTML 导出 |
 | 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全 |
+| 访问令牌 | `metadata` 四个 token 在地图请求（含 Stadia `?api_key=`）与源目录请求中的注入、设置内更新令牌即时生效、不写回原始样式、导出写回与剥离 |
 | 文档站 | 导航、搜索、深浅色主题、窄屏侧栏、代码块复制、404、构建产物（见下节） |
 
 ### 文档站验证

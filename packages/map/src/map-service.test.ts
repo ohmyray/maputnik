@@ -284,6 +284,43 @@ describe("MapService（ctx.map）", () => {
     expect((ctx.style.style.layers[1] as any).paint["fill-color"]).toBe(123);
   });
 
+  it("应用样式前解析 metadata 访问令牌（含 Stadia api_key），不污染原始样式并随令牌更新刷新", async () => {
+    const tokenStyle = makeStyle([
+      { id: "water", type: "fill", source: "stadia_outdoors", "source-layer": "water", paint: { "fill-color": "#00f" } },
+    ], {
+      metadata: {
+        "maputnik:stadia_access_token": "stadia-test-token",
+        "maputnik:openmaptiles_access_token": "omt-token",
+      },
+      glyphs: "https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key={key}",
+      sources: {
+        stadia_outdoors: { type: "vector", url: "https://tiles.stadiamaps.com/data/openmaptiles.json" },
+        openmaptiles: { type: "vector", url: "https://api.maptiler.com/tiles/v3-openmaptiles/tiles.json?key={key}" },
+      },
+    });
+    const { ctx, maps, receivedOptions } = makeCtx({ initialStyle: tokenStyle });
+    expect((ctx.style.style.sources.stadia_outdoors as any).url).toBe("https://tiles.stadiamaps.com/data/openmaptiles.json");
+
+    await ctx.map.attach(container());
+    const map = maps[0];
+    const initial = receivedOptions[0].style as any;
+    expect(initial.sources.stadia_outdoors.url).toBe("https://tiles.stadiamaps.com/data/openmaptiles.json?api_key=stadia-test-token");
+    expect(initial.sources.openmaptiles.url).toBe("https://api.maptiler.com/tiles/v3-openmaptiles/tiles.json?key=omt-token");
+    expect(initial.glyphs).toBe("https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key=omt-token");
+    // 仅影响传给地图的副本，原始样式仍需保留占位/无 key 状态
+    expect((ctx.style.style.sources.stadia_outdoors as any).url).toBe("https://tiles.stadiamaps.com/data/openmaptiles.json");
+
+    ctx.style.setStyleMetadataProperty("maputnik:stadia_access_token", "new-stadia-token");
+    const updated = map.styleCalls.at(-1) as any;
+    expect(updated.sources.stadia_outdoors.url).toBe("https://tiles.stadiamaps.com/data/openmaptiles.json?api_key=new-stadia-token");
+    expect(updated.sources.stadia_outdoors.url).not.toContain("api_key=stadia-test-token&");
+
+    // 检查器模式同样基于带令牌的样式副本
+    ctx.map.setInspectMode(true);
+    const inspectStyle = ctx.map.getActiveStyle();
+    expect((inspectStyle.sources.stadia_outdoors as any).url).toContain("api_key=new-stadia-token");
+  });
+
   it("空样式在样式设置中修改 center/zoom 时立即 jumpTo；非空样式不移动视口", async () => {
     const { ctx, maps } = makeCtx({ initialStyle: createEmptyStyle() });
     await ctx.map.attach(container());

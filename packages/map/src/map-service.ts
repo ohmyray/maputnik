@@ -32,6 +32,7 @@ import {
   createEmptyStyle,
   engineFromMetadata,
   rendererFromMetadata,
+  replaceAccessTokens,
 } from "@maputnik/core";
 import { buildPreviewStyle, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "./preview-style";
 import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
@@ -496,21 +497,35 @@ export class MapService extends Service<MapServiceConfig> {
 
   /* ------------------------------ 样式 ------------------------------ */
 
+  /**
+   * 把 metadata 中的访问令牌解析到实际发给渲染器的样式副本（对应 React 版地图组件中的
+   * `replaceAccessTokens(mapStyle)`）：MapTiler / Thunderforest / LocationIQ 替换 `{key}` 占位符，
+   * Stadia 追加 `api_key` 查询参数。只修改副本，不回写 `ctx.style` 或持久化存储。
+   */
+  private resolveStyleAccessTokens(style: StyleSpecificationWithId): StyleSpecificationWithId {
+    try {
+      return replaceAccessTokens(style, { allowFallback: true }) as StyleSpecificationWithId;
+    } catch {
+      return style;
+    }
+  }
+
   /** 基于当前 `ctx.style`（优先 dirtyStyle）生成普通预览样式副本。 */
   getPreviewStyle(style?: StyleSpecificationWithId): StyleSpecificationWithId {
     const styleService = this.ctx.style;
     const source = style ?? styleService?.dirtyStyle ?? styleService?.style ?? createEmptyStyle();
-    return buildPreviewStyle(source, this.config.previewBackgroundColor);
+    return buildPreviewStyle(this.resolveStyleAccessTokens(source), this.config.previewBackgroundColor);
   }
 
   /** 根据当前模式返回真正应用到地图的样式（inspect 时换用检查器配色并高亮选中图层）。 */
   getActiveStyle(style?: StyleSpecificationWithId): StyleSpecificationWithId {
     const styleService = this.ctx.style;
     const source = style ?? styleService?.dirtyStyle ?? styleService?.style ?? createEmptyStyle();
+    const tokenized = this.resolveStyleAccessTokens(source);
     if (this.mode === "inspect") {
-      return buildInspectStyle(source, styleService?.selectedLayer);
+      return buildInspectStyle(tokenized, styleService?.selectedLayer);
     }
-    return buildPreviewStyle(source, this.config.previewBackgroundColor);
+    return buildPreviewStyle(tokenized, this.config.previewBackgroundColor);
   }
 
   /** 手动把当前样式重新应用到地图（一般由 style/changed 自动触发）。 */
