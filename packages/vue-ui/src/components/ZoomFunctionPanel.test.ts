@@ -69,6 +69,8 @@ describe("ZoomFunctionPanel", () => {
   it("添加停靠点、删除停靠点（只剩一个时退化为输出值）", async () => {
     const wrapper = mountPanel();
     const addButton = wrapper.findAll(".mut-function__toolbox .mut-btn")[0];
+    expect(addButton.find("[data-icon='plus']").exists()).toBe(true);
+    expect(wrapper.findAll(".mut-stops-table tbody tr")[0].find("button [data-icon='x']").exists()).toBe(true);
     await addButton.trigger("click");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ base: 1.5, stops: [[0, 1], [10, 5], [11, 5]] }]);
 

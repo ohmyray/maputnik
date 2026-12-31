@@ -4,6 +4,7 @@ import { labelFromFieldName } from "@maputnik/core";
 import type { FieldSpec, MappedLayerErrors } from "@maputnik/core";
 import FieldBlock from "./FieldBlock.vue";
 import JsonCodeEditor from "./JsonCodeEditor.vue";
+import Icon from "./Icon.vue";
 import { useCordis } from "../context";
 import { t } from "../i18n";
 
@@ -68,7 +69,7 @@ function applyPreset(build: (fieldSpec: FieldSpec) => unknown) {
         :aria-label="t('Revert from expression')"
         data-wd-key="undo-expression"
         @click="emit('undo')"
-      >↩</button>
+      ><Icon name="rotate-ccw" :size="14" /></button>
       <button
         type="button"
         class="mut-icon-btn"
@@ -76,7 +77,7 @@ function applyPreset(build: (fieldSpec: FieldSpec) => unknown) {
         :aria-label="t('Delete expression')"
         data-wd-key="delete-expression"
         @click="emit('delete')"
-      >✕</button>
+      ><Icon name="x" :size="14" /></button>
     </template>
 
     <JsonCodeEditor

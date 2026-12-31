@@ -8,6 +8,7 @@ import { computed } from "vue";
 type IconName =
   | "undo"
   | "redo"
+  | "rotate-ccw"
   | "more-horizontal"
   | "more-vertical"
   | "sun"
@@ -62,6 +63,10 @@ const pixels = computed(() => (typeof props.size === "number" ? `${props.size}px
     <template v-else-if="name === 'redo'">
       <path d="m15 14 5-5-5-5" />
       <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </template>
+    <template v-else-if="name === 'rotate-ccw'">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
     </template>
     <template v-else-if="name === 'more-horizontal'">
       <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />

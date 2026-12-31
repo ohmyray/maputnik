@@ -15,6 +15,7 @@ import type { MappedLayerErrors, StyleFilter } from "@maputnik/core";
 import FieldBlock from "./FieldBlock.vue";
 import ExpressionProperty from "./ExpressionProperty.vue";
 import FilterBlock from "./FilterBlock.vue";
+import Icon from "./Icon.vue";
 import SingleFilterEditor from "./SingleFilterEditor.vue";
 import { t } from "../i18n";
 
@@ -165,7 +166,7 @@ function onDeleteExpression() {
           class="mut-btn mut-btn--ghost"
           data-wd-key="layer-filter-button"
           @click="onAddPart"
-        >＋ {{ t("Add filter") }}</button>
+        ><Icon name="plus" :size="14" /> {{ t("Add filter") }}</button>
       </div>
     </template>
 

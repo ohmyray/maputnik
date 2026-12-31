@@ -54,7 +54,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 | 样式设置 | `s` | `nav:settings` / `modal:settings` | 样式元信息、视图、光照、投影、渲染器与引擎版本、Mapbox 令牌 |
 | 全局状态 | `g` | `nav:global-state` / `modal:global-state` | 管理样式根级 `state` 全局状态变量 |
 | 调试 | `!` | `modal:debug` | 瓦片边界、碰撞框、overdraw、maxZoom / OpenLayers debugToolbox |
-| 快捷键帮助 | `?` | `nav:help` / `modal:shortcuts` | 快捷键列表 |
+| 快捷键帮助 | `?` | `nav:help` / `modal:shortcuts` | 快捷键列表（含 `g` 全局状态） |
 
 弹窗标题与关闭按钮均带本地化文案与 `data-wd-key`（如 `modal:settings`、关闭按钮 `modal:*` 前缀）。
 
@@ -97,7 +97,7 @@ Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
 | `m` | 聚焦地图画布（`.maplibregl-canvas` 或 `.mapboxgl-canvas`） |
 | `!` | 打开/关闭调试弹窗 |
 
-单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略；快捷键帮助弹窗（`modal:shortcuts`）打开期间不做该编辑态抑制。`Cmd/Ctrl + Z` 系列在编辑控件聚焦时交给浏览器/控件自身处理，单键快捷键与 `Escape` 在 `keyup` 触发。
+单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略；其他弹窗打开时也会忽略后台单键快捷键（但仍可用 `?` 叠加打开快捷键帮助或按 `Escape` 关闭），快捷键帮助弹窗（`modal:shortcuts`）打开期间不做该编辑态抑制。`Cmd/Ctrl + Z` 系列在编辑控件聚焦时交给浏览器/控件自身处理，单键快捷键与 `Escape` 在 `keyup` 触发。
 
 ### 图层编辑器菜单
 

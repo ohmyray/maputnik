@@ -965,8 +965,9 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
 
   it("ModalShortcuts 列出全部应用与地图快捷键", () => {
     const wrapper = mount(ModalShortcuts);
-    expect(wrapper.findAll(".mut-shortcuts__row")).toHaveLength(8);
+    expect(wrapper.findAll(".mut-shortcuts__row")).toHaveLength(9);
     expect(wrapper.findAll(".mut-shortcuts__list li")).toHaveLength(12);
+    expect(wrapper.text()).toContain("全局状态弹窗");
     expect(wrapper.text()).toContain("切换检查");
     expect(wrapper.text()).toContain("将旋转角度增加15度。");
   });

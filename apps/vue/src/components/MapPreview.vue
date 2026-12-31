@@ -53,8 +53,8 @@ const activeSearchOptionId = computed(() => (
   activeSearchIndex.value >= 0 ? `map-search-option-${activeSearchIndex.value}` : undefined
 ));
 const searchStatusText = computed(() => {
-  if (searching.value) return "正在搜索地点…";
-  if (results.value.length > 0) return `找到 ${results.value.length} 个地点`;
+  if (searching.value) return t("Searching places…");
+  if (results.value.length > 0) return t("Found {count} places", { count: results.value.length });
   if (searchTouched.value && searchError.value) return searchError.value;
   return "";
 });
@@ -85,7 +85,7 @@ async function runSearch() {
     if (requestId !== searchRequestId) return;
     results.value = nextResults;
     activeSearchIndex.value = nextResults.length > 0 ? 0 : -1;
-    if (nextResults.length === 0) searchError.value = "未找到匹配地点";
+    if (nextResults.length === 0) searchError.value = t("No matching places");
   } finally {
     if (requestId === searchRequestId) searching.value = false;
   }
@@ -314,11 +314,11 @@ function closeMapError() {
     </div>
 
     <div class="mut-map-preview__hud">
-      <span class="mut-map-preview__title">地图预览</span>
+      <span class="mut-map-preview__title">{{ t("Map preview") }}</span>
       <span class="mut-map-preview__zoom">z {{ zoom.toFixed(1) }}</span>
-      <span v-if="inspect" class="mut-map-preview__badge" data-wd-key="map-inspect-badge">检查器模式</span>
+      <span v-if="inspect" class="mut-map-preview__badge" data-wd-key="map-inspect-badge">{{ t("Inspector mode") }}</span>
       <span v-if="errorCount > 0" class="mut-map-preview__warn">
-        {{ errorCount }} 个校验错误 · 预览已忽略无效属性
+        {{ t("{count} validation errors · preview ignores invalid properties", { count: errorCount }) }}
       </span>
     </div>
 
@@ -334,18 +334,18 @@ function closeMapError() {
         :aria-activedescendant="activeSearchOptionId"
         autocomplete="off"
         spellcheck="false"
-        placeholder="搜索地点…"
-        aria-label="搜索地点"
+        :placeholder="t('Search places…')"
+        :aria-label="t('Search places')"
         data-wd-key="map-search-input"
         @keydown="onSearchKeydown"
       />
       <button type="submit" class="mut-btn mut-map-preview__search-btn" data-wd-key="map-search-submit">
-        {{ searching ? "…" : "搜索" }}
+        {{ searching ? "…" : t("Search") }}
       </button>
-      <button v-if="query || results.length" type="button" class="mut-link-btn" aria-label="清除搜索" @click="clearSearch">清除</button>
+      <button v-if="query || results.length" type="button" class="mut-link-btn" :aria-label="t('Clear search')" @click="clearSearch">{{ t("Clear") }}</button>
       <span class="mut-visually-hidden" role="status" aria-live="polite" data-wd-key="map-search-status">{{ searchStatusText }}</span>
       <div v-if="showSearchResults" class="mut-map-preview__search-results" data-wd-key="map-search-results">
-        <div v-if="results.length > 1" class="mut-map-preview__search-count">找到 {{ results.length }} 个地点</div>
+        <div v-if="results.length > 1" class="mut-map-preview__search-count">{{ t("Found {count} places", { count: results.length }) }}</div>
         <p v-if="searchError" class="mut-map-preview__search-empty">{{ searchError }}</p>
         <div
           v-if="results.length"
@@ -353,7 +353,7 @@ function closeMapError() {
           ref="searchResultsEl"
           class="mut-map-preview__search-list"
           role="listbox"
-          aria-label="地点搜索结果"
+          :aria-label="t('Place search results')"
         >
           <button
             v-for="(result, index) in results"
@@ -383,7 +383,7 @@ function closeMapError() {
       :style="popupStyle"
       :data-wd-key="popup.kind === 'layer' ? 'feature-layer-popup' : 'feature-property-popup'"
     >
-      <button type="button" class="mut-map-popup__close" aria-label="关闭" @click="resetPopup">
+      <button type="button" class="mut-map-popup__close" :aria-label="t('Close popup')" @click="resetPopup">
         <Icon name="x" :size="14" />
       </button>
 
@@ -426,7 +426,7 @@ function closeMapError() {
     <div v-if="mapError" class="mut-map-preview__error" role="alert">
       <Icon name="alert-triangle" :size="16" class="mut-map-preview__error-icon" />
       <span class="mut-map-preview__error-text">{{ mapErrorText }}</span>
-      <button type="button" class="mut-link-btn" @click="closeMapError">关闭</button>
+      <button type="button" class="mut-link-btn" @click="closeMapError">{{ t("Close") }}</button>
     </div>
   </div>
 </template>

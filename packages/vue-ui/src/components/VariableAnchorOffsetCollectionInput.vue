@@ -3,6 +3,7 @@ import { computed } from "vue";
 import EnumInput from "./EnumInput.vue";
 import { t } from "../i18n";
 import NumberInput from "./NumberInput.vue";
+import Icon from "./Icon.vue";
 
 /**
  * variableAnchorOffsetCollection 输入（对应 React InputVariableAnchorOffsetCollection）：
@@ -91,10 +92,10 @@ function deleteValue(rowIndex: number) {
         :aria-label="t('Remove array item')"
         :data-wd-key="`anchor-offset-remove:${index}`"
         @click="deleteValue(index)"
-      >×</button>
+      ><Icon name="x" :size="14" /></button>
     </div>
     <button type="button" class="mut-btn" data-wd-key="anchor-offset-add" @click="addValue">
-      + {{ t("Add value") }}
+      <Icon name="plus" :size="14" /> {{ t("Add value") }}
     </button>
   </div>
 </template>

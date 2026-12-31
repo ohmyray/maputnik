@@ -5,6 +5,7 @@ import EnumInput from "./EnumInput.vue";
 import ColorInput from "./ColorInput.vue";
 import UrlInput from "./UrlInput.vue";
 import NumberInput from "./NumberInput.vue";
+import Icon from "./Icon.vue";
 import { t } from "../i18n";
 
 /**
@@ -137,7 +138,7 @@ function deleteValue(index: number) {
         :aria-label="t('Remove array item')"
         :data-wd-key="`dynamic-array-remove:${index}`"
         @click="deleteValue(index)"
-      >×</button>
+      ><Icon name="x" :size="14" /></button>
     </div>
     <button
       v-if="maxLength === undefined || values.length < maxLength"
@@ -145,6 +146,6 @@ function deleteValue(index: number) {
       class="mut-btn mut-dynamic-array__add"
       :data-wd-key="addDataWdKey ?? 'dynamic-array-add'"
       @click="addValue"
-    >+ {{ t("Add value") }}</button>
+    ><Icon name="plus" :size="14" /> {{ t("Add value") }}</button>
   </div>
 </template>

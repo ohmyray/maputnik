@@ -110,6 +110,8 @@ describe("DataFunctionPanel", () => {
       ],
     }]);
 
+    expect(wrapper.findAll(".mut-function__toolbox .mut-btn")[0].find("[data-icon='plus']").exists()).toBe(true);
+    expect(wrapper.findAll(".mut-stops-table tbody tr")[0].find("button [data-icon='x']").exists()).toBe(true);
     await wrapper.findAll(".mut-function__toolbox .mut-btn")[0].trigger("click");
     expect(wrapper.emitted("update:modelValue")![3]).toEqual([{
       ...categoricalValue,

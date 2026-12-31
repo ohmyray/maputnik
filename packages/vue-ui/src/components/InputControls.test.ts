@@ -37,6 +37,8 @@ describe("对齐 React InputSpec 的输入控件", () => {
     const wrapper = mount(DynamicArrayInput, {
       props: { modelValue: [1, 2], type: "number" },
     });
+    expect(wrapper.find("[data-wd-key='dynamic-array-remove:0'] [data-icon='x']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='dynamic-array-add'] [data-icon='plus']").exists()).toBe(true);
     await wrapper.find("[data-wd-key='dynamic-array-add']").trigger("click");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([[1, 2, 0]]);
 
@@ -68,6 +70,8 @@ describe("对齐 React InputSpec 的输入控件", () => {
     await offsets[0].setValue("5");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([["top", [5, 2]]]);
 
+    expect(wrapper.find("[data-wd-key='anchor-offset-remove:0'] [data-icon='x']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='anchor-offset-add'] [data-icon='plus']").exists()).toBe(true);
     await wrapper.find("[data-wd-key='anchor-offset-add']").trigger("click");
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["top", [1, 2], "center", [0, 0]]]);
 

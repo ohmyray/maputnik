@@ -11,6 +11,7 @@ import {
 } from "@maputnik/core";
 import type { FieldSpec, ZoomFunctionValue } from "@maputnik/core";
 import SpecValueInput from "./SpecValueInput.vue";
+import Icon from "./Icon.vue";
 import NumberInput from "./NumberInput.vue";
 import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
@@ -131,7 +132,7 @@ function onAddStop() {
                 :title="t('Delete stop')"
                 :aria-label="`${t('Delete stop')} ${idx + 1}`"
                 @click="onDeleteStop(idx)"
-              >✕</button>
+              ><Icon name="x" :size="14" /></button>
             </td>
           </tr>
         </tbody>
@@ -139,7 +140,7 @@ function onAddStop() {
     </div>
 
     <div class="mut-function__toolbox">
-      <button type="button" class="mut-btn" @click="onAddStop">＋ {{ t("Add stop") }}</button>
+      <button type="button" class="mut-btn" @click="onAddStop"><Icon name="plus" :size="14" /> {{ t("Add stop") }}</button>
       <button
         type="button"
         class="mut-btn"

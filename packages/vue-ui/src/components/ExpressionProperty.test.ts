@@ -23,7 +23,7 @@ describe("ExpressionProperty", () => {
     const wrapper = mountExpression();
     expect(wrapper.find(".mut-field__label").text()).toContain("颜色");
     expect(wrapper.find(".json-editor-stub").exists()).toBe(true);
-    expect(wrapper.find("[data-wd-key='delete-expression']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='delete-expression'] [data-icon='x']").exists()).toBe(true);
     // 未开启 undoable 时不展示撤销按钮
     expect(wrapper.find("[data-wd-key='undo-expression']").exists()).toBe(false);
   });
@@ -37,6 +37,7 @@ describe("ExpressionProperty", () => {
   it("点击删除 / 撤销按钮派发对应事件，undoable 且 canUndo=false 时撤销按钮禁用", async () => {
     const wrapper = mountExpression(createTestContext(), { undoable: true, canUndo: false });
     const undo = wrapper.find("[data-wd-key='undo-expression']");
+    expect(undo.find("[data-icon='rotate-ccw']").exists()).toBe(true);
     expect((undo.element as HTMLButtonElement).disabled).toBe(true);
 
     await wrapper.find("[data-wd-key='delete-expression']").trigger("click");

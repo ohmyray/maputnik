@@ -27,6 +27,7 @@ describe("FilterEditor", () => {
     expect((part.findAll("input")[0].element as HTMLInputElement).value).toBe("kind");
     expect((part.findAll("input")[1].element as HTMLInputElement).value).toBe("city");
     expect(wrapper.find("[data-wd-key='layer-filter-button']").text()).toContain("添加过滤器");
+    expect(wrapper.find("[data-wd-key='layer-filter-button'] [data-icon='plus']").exists()).toBe(true);
   });
 
   it("切换组合运算符、修改子过滤器、删除子过滤器与添加子过滤器", async () => {

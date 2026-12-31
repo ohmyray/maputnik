@@ -11,6 +11,7 @@ const help = [
   { keys: ["e"], text: "Export modal" },
   { keys: ["d"], text: "Data Sources modal" },
   { keys: ["s"], text: "Style Settings modal" },
+  { keys: ["g"], text: "Global State modal" },
   { keys: ["i"], text: "Toggle inspect" },
   { keys: ["m"], text: "Focus map" },
   { keys: ["!"], text: "Debug modal" },

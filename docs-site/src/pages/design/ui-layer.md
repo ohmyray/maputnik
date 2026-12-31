@@ -239,11 +239,12 @@ export const supportedLanguages = { zh: "简体中文" } as const;
 export const locale: Ref<SupportedLanguage>;
 export function getLanguage(): SupportedLanguage;
 export function setLanguage(language: string): boolean;
-export function t(key: string): string;
+export function t(key: string, params?: Record<string, string | number>): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 353 个 key）。
-- 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 383 个 key）。
+- 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染；`params` 支持 `{name}` 占位符插值（例如 `{count} validation errors`、`Imported {name}`）。
+- 界面操作控件统一使用内联 SVG `Icon`（包含新增的 `rotate-ccw`），不再使用 `✕`/`＋`/`↩`/`×` 等依赖系统字体的字形符号。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。
 
 ## 样式

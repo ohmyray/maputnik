@@ -32,7 +32,14 @@ export function setLanguage(language: string): boolean {
   return true;
 }
 
-/** 按当前语言读取文案；缺省回退为 key 本身（与 React 版 i18next fallback 行为一致）。 */
-export function t(key: string): string {
-  return locales[locale.value]?.[key] ?? zh[key] ?? key;
+/**
+ * 按当前语言读取文案；缺省回退为 key 本身（与 React 版 i18next fallback 行为一致）。
+ * 可选 params 会把文案中的 `{name}` 占位符替换为对应值（用于计数类动态文案）。
+ */
+export function t(key: string, params?: Record<string, string | number>): string {
+  const template = locales[locale.value]?.[key] ?? zh[key] ?? key;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => (
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : placeholder
+  ));
 }

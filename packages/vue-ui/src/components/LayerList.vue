@@ -411,7 +411,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 @drop.prevent="onDrop(row.index)"
                 @dragend="onDragEnd"
               >
-                <span class="mut-layer-item__drag" title="拖动排序" aria-hidden="true">
+                <span class="mut-layer-item__drag" :title="t('Drag to reorder')" aria-hidden="true">
                   <Icon name="grip-vertical" :size="12" />
                 </span>
                 <button
@@ -449,8 +449,8 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 <button
                   type="button"
                   class="mut-layer-item__action"
-                  title="复制图层"
-                  :aria-label="`复制图层 ${row.layer.id}`"
+                  :title="t('Duplicate layer')"
+                  :aria-label="`${t('Duplicate layer')} ${row.layer.id}`"
                   :data-wd-key="`layer-list-item:${row.layer.id}:copy`"
                   @click="duplicateRow(row.index, $event)"
                 >
@@ -459,8 +459,8 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 <button
                   type="button"
                   class="mut-layer-item__action mut-layer-item__action--danger"
-                  title="删除图层"
-                  :aria-label="`删除图层 ${row.layer.id}`"
+                  :title="t('Delete layer')"
+                  :aria-label="`${t('Delete layer')} ${row.layer.id}`"
                   :data-wd-key="`layer-list-item:${row.layer.id}:delete`"
                   @click="removeRow(row.index, $event)"
                 >

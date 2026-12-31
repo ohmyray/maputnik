@@ -181,7 +181,7 @@ export interface ExpressionPresetContribution {
 | `ModalExport` | 导出样式弹窗 |
 | `ModalAddLayer` | 添加图层弹窗 |
 | `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮） |
-| `ModalShortcuts` | 快捷键帮助弹窗 |
+| `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键） |
 | `ModalDebug` | 调试选项弹窗 |
 | `ModalCodeEditor` | 整份样式代码编辑器弹窗 |
 
@@ -232,13 +232,13 @@ export type SupportedLanguage = "zh";
 export const locale: Ref<SupportedLanguage>;
 export function getLanguage(): SupportedLanguage;
 export function setLanguage(language: string): boolean;
-export function t(key: string): string;
+export function t(key: string, params?: Record<string, string | number>): string;
 export const zh: Record<string, string>;
 ```
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
-- `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 356 个 key）。
+- `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身；传入 `params` 时会把文案中的 `{name}` 占位符替换为对应值（缺失参数保留原占位符），用于「找到 2 个地点」「3 个校验错误」等动态文案。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 383 个 key）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）。
 
 ## 样式入口
 

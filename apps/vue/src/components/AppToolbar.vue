@@ -51,7 +51,7 @@ const errorCount = computed(() => state.errors.value.length);
 const themeToggleLabel = computed(() => (
   theme.value === "dark" ? t("Switch to light theme") : t("Switch to dark theme")
 ));
-const styleName = computed(() => state.style.value.name || state.style.value.id || "未命名样式");
+const styleName = computed(() => state.style.value.name || state.style.value.id || t("Untitled style"));
 const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
 
 function flash(text: string, kind: "info" | "error" = "info") {
@@ -80,12 +80,12 @@ function skipTo(target: "layer-list" | "layer-editor" | "map") {
 
 function loadDemo() {
   ctx.style.load(createDemoStyle());
-  flash("已载入演示样式");
+  flash(t("Demo style loaded"));
 }
 
 function newBlank() {
   ctx.style.load(createBlankStyle());
-  flash("已新建空白样式");
+  flash(t("Blank style created"));
 }
 
 function undo() {
@@ -109,12 +109,12 @@ async function onFileChange(event: Event) {
     const text = await file.text();
     const parsed = JSON.parse(text);
     if (!parsed || parsed.version !== 8 || !Array.isArray(parsed.layers)) {
-      throw new Error("不是有效的 MapLibre style（需要 version: 8 与 layers 数组）");
+      throw new Error(t("Not a valid MapLibre style (requires version: 8 and a layers array)"));
     }
     ctx.style.load(parsed);
-    flash(`已导入 ${file.name}`);
+    flash(t("Imported {name}", { name: file.name }));
   } catch (err) {
-    flash(`导入失败：${err instanceof Error ? err.message : String(err)}`, "error");
+    flash(t("Import failed: {message}", { message: err instanceof Error ? err.message : String(err) }), "error");
   }
 }
 
@@ -129,7 +129,7 @@ function exportStyle() {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
-  flash("已导出 JSON");
+  flash(t("Exported JSON"));
 }
 
 /**
@@ -234,30 +234,30 @@ const toolbarItems = computed<ToolbarItem[]>(() => [
     id: "loadDemo",
     kind: "action",
     wdKey: "toolbar-load-demo",
-    label: "载入演示样式",
+    label: t("Load demo style"),
     run: loadDemo,
   },
   {
     id: "newBlank",
     kind: "action",
     wdKey: "toolbar-new-blank",
-    label: "新建空白样式",
+    label: t("New blank style"),
     run: newBlank,
   },
   {
     id: "importJson",
     kind: "action",
     wdKey: "toolbar-import",
-    label: "导入 JSON",
-    title: "导入 JSON 样式文件",
+    label: t("Import JSON"),
+    title: t("Import a JSON style file"),
     run: pickFile,
   },
   {
     id: "downloadJson",
     kind: "action",
     wdKey: "toolbar-download-json",
-    label: "下载 JSON",
-    title: "下载当前样式 JSON",
+    label: t("Download JSON"),
+    title: t("Download current style JSON"),
     run: exportStyle,
   },
 ]);
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
         data-wd-key="toolbar-validation"
       >
         <Icon :name="errorCount > 0 ? 'alert-triangle' : 'check-circle'" :size="14" />
-        <span>{{ errorCount > 0 ? `${errorCount} 个校验错误` : t("Validation passed") }}</span>
+        <span>{{ errorCount > 0 ? t("{count} validation errors", { count: errorCount }) : t("Validation passed") }}</span>
       </span>
 
       <button

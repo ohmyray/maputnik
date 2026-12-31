@@ -10,6 +10,7 @@ describe("FilterBlock", () => {
     expect(wrapper.find(".inner").text()).toBe("子过滤器");
     const button = wrapper.find("button.mut-icon-btn--danger");
     expect(button.attributes("title")).toBe("删除过滤器块");
+    expect(button.find("[data-icon='x']").exists()).toBe(true);
     await button.trigger("click");
     expect(wrapper.emitted("delete")).toHaveLength(1);
   });

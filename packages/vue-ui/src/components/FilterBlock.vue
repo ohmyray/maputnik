@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icon from "./Icon.vue";
 import { t } from "../i18n";
 
 defineEmits<{
@@ -17,6 +18,6 @@ defineEmits<{
       :title="t('Delete filter block')"
       :aria-label="t('Delete filter block')"
       @click="$emit('delete')"
-    >✕</button>
+    ><Icon name="x" :size="14" /></button>
   </div>
 </template>
