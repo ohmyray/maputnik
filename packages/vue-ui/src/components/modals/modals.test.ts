@@ -808,6 +808,46 @@ describe("ModalGlobalState", () => {
     await rows2[0].find("[data-wd-key='global-state-remove-variable']").trigger("click");
     expect(getGlobalStateVariables(ctx.style.style)).toEqual([{ key: "key1", value: 3 }]);
   });
+
+  it("全局状态变量拒绝空 key 与重复 key，避免静默丢失变量，并保留字符串类型展示", async () => {
+    const ctx = createTestContext();
+    ctx.style.setGlobalStateVariables([
+      { key: "numeric", value: "123" },
+      { key: "flag", value: true },
+    ]);
+    const wrapper = mountWithCordis(ModalGlobalState, ctx);
+    const value0 = wrapper.find("[data-wd-key='global-state-variable-value:0']");
+    expect((value0.element as HTMLInputElement).value).toBe('"123"');
+    expect((wrapper.find("[data-wd-key='global-state-variable-value:1']").element as HTMLInputElement).value).toBe("true");
+
+    // 重复 key：拒绝提交、恢复原值并显示错误提示，两个变量均保留
+    const key1 = wrapper.find("[data-wd-key='global-state-variable-key:1']");
+    await key1.setValue("numeric");
+    expect(getGlobalStateVariables(ctx.style.style)).toEqual([
+      { key: "numeric", value: "123" },
+      { key: "flag", value: true },
+    ]);
+    expect((key1.element as HTMLInputElement).value).toBe("flag");
+    expect(wrapper.find("[data-wd-key='global-state-error']").text()).toContain("已存在相同 key");
+
+    // 空 key：拒绝提交并恢复原值
+    await key1.setValue("   ");
+    expect(getGlobalStateVariables(ctx.style.style)).toEqual([
+      { key: "numeric", value: "123" },
+      { key: "flag", value: true },
+    ]);
+    expect((key1.element as HTMLInputElement).value).toBe("flag");
+    expect(wrapper.find("[data-wd-key='global-state-error']").text()).toContain("不能为空");
+
+    // 合法重命名：清除错误并真正更新
+    await key1.setValue("enabled");
+    expect(wrapper.find("[data-wd-key='global-state-error']").exists()).toBe(false);
+    expect(getGlobalStateVariables(ctx.style.style)).toEqual([
+      { key: "numeric", value: "123" },
+      { key: "enabled", value: true },
+    ]);
+    wrapper.unmount();
+  });
 });
 
 describe("ModalGlobalState / ModalSources 大数据场景", () => {
@@ -879,6 +919,16 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
       await wrapper.find("[data-wd-key='modal:debug.max-zoom']").setValue("");
       vi.advanceTimersByTime(500);
       expect(wrapper.emitted("update:debug")!.at(-1)).toEqual([{ maxZoom: undefined }]);
+
+      // 在 500ms 防抖窗口内关闭弹窗：立即提交待生效的 maxZoom，不丢失修改
+      const onUpdate = vi.fn();
+      const quick = mount(ModalDebug, { props: { debugOptions: {}, "onUpdate:debug": onUpdate } as any });
+      await quick.find("[data-wd-key='modal:debug.max-zoom']").setValue("18");
+      expect(onUpdate).not.toHaveBeenCalled();
+      quick.unmount();
+      expect(onUpdate).toHaveBeenCalledWith({ maxZoom: 18 });
+      vi.advanceTimersByTime(600);
+      expect(onUpdate).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

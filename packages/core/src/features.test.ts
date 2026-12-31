@@ -63,6 +63,10 @@ describe("样式根属性与全局变量", () => {
     expect(setGlobalStateVariables(style, [])).not.toHaveProperty("state");
     expect(formatGlobalStateValue("plain")).toBe("plain");
     expect(formatGlobalStateValue(5)).toBe("5");
+    // 可被 JSON.parse 解析的字符串加引号展示，避免与数字/布尔值混淆
+    expect(formatGlobalStateValue("123")).toBe('"123"');
+    expect(formatGlobalStateValue("true")).toBe('"true"');
+    expect(parseGlobalStateValue(formatGlobalStateValue("123"))).toBe("123");
     expect(parseGlobalStateValue("true")).toBe(true);
     expect(parseGlobalStateValue("not-json")).toBe("not-json");
   });

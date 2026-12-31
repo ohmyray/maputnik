@@ -228,6 +228,35 @@ describe("App 外壳", () => {
     wrapper.unmount();
   });
 
+  it("弹窗打开时忽略后台字母快捷键，仅保留 ? 帮助与 Escape 关闭", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+    await wrapper.find("[data-wd-key='nav:settings']").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:settings']").exists()).toBe(true);
+
+    // 焦点在弹窗按钮上按 d / i / e 不应叠加其他弹窗或切换检查器视图
+    const viewButton = wrapper.find("[data-wd-key='modal:settings.view-from-map']");
+    (viewButton.element as HTMLElement).focus();
+    for (const key of ["d", "i", "e"]) {
+      window.dispatchEvent(new KeyboardEvent("keyup", { key }));
+      await wrapper.vm.$nextTick();
+    }
+    expect(wrapper.findAll(".mut-modal")).toHaveLength(1);
+    expect(wrapper.find("[data-wd-key='modal:settings']").exists()).toBe(true);
+    expect(wrapper.find(".mut-app").attributes("data-map-view")).toBe("map");
+
+    // `?` 仍可叠加打开快捷键帮助，Escape 一次关闭全部弹窗
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "?" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:shortcuts']").exists()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll(".mut-modal")).toHaveLength(0);
+    history.replaceState(null, "", "/");
+    wrapper.unmount();
+  });
+
   it("Open 弹窗关闭重开后保留 URL，加载 URL 后保留，加载本地文件成功后清空", async () => {
     const ctx = createCtx();
     const wrapper = mountApp(ctx);

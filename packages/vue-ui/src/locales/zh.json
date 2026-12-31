@@ -352,5 +352,7 @@
   "No matching properties": "没有匹配的属性",
   "Filter sources…": "筛选数据源…",
   "No matching sources": "没有匹配的数据源",
-  "variables": "个变量"
+  "variables": "个变量",
+  "Global state variable key cannot be empty": "全局状态变量 key 不能为空",
+  "A global state variable with this key already exists": "已存在相同 key 的全局状态变量"
 }

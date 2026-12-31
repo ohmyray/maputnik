@@ -403,6 +403,8 @@ describe("MapPreview 组件", () => {
     await flushPromises();
     const result = wrapper.find("[data-wd-key='map-search-result:0']");
     expect(result.text()).toBe("越秀公园");
+    expect(wrapper.find("[data-wd-key='map-search-input']").attributes("aria-controls")).toBe("map-search-results-list");
+    expect(wrapper.find("[data-wd-key='map-search-input']").attributes("aria-expanded")).toBe("true");
     await result.trigger("click");
     expect(map.cameraCalls[0]).toEqual(["fitBounds", [[[113.25, 23.13], [113.27, 23.15]], { padding: 40, maxZoom: 14 }]]);
     expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
@@ -411,6 +413,9 @@ describe("MapPreview 组件", () => {
     await wrapper.find("form").trigger("submit");
     await flushPromises();
     expect(wrapper.find(".mut-map-preview__search-empty").text()).toBe("未找到匹配地点");
+    // 仅错误提示时不存在 listbox，不声明 aria-expanded 或指向缺失 id 的 aria-controls
+    expect(wrapper.find("[data-wd-key='map-search-input']").attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("[data-wd-key='map-search-input']").attributes("aria-controls")).toBeUndefined();
     await wrapper.find(".mut-map-preview__search .mut-link-btn").trigger("click");
     expect((wrapper.find("[data-wd-key='map-search-input']").element as HTMLInputElement).value).toBe("");
 

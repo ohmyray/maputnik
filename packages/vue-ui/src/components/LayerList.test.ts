@@ -133,6 +133,7 @@ describe("LayerList", () => {
     // 对应 React：分组默认折叠，但当前选中图层（road-line，索引 4）仍可见
     expect(groupToggle.attributes("aria-expanded")).toBe("false");
     expect(wrapper.find("[data-layer-index='4']").exists()).toBe(true);
+    expect(wrapper.find("[data-layer-index='4']").isVisible()).toBe(true);
     expect(wrapper.find("[data-layer-index='3']").exists()).toBe(false);
 
     await groupToggle.trigger("click");

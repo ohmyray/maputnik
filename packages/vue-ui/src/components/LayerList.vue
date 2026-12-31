@@ -192,6 +192,12 @@ function isRowVisible(group: { key: string; rows: unknown[] }, index: number): b
   return !isGroupCollapsed(group.key) || index === state.selectedLayerIndex.value;
 }
 
+function isGroupListVisible(group: { key: string; rows: Array<{ index: number }> }): boolean {
+  if (layerFilterActive.value || group.rows.length <= 1 || !isGroupCollapsed(group.key)) return true;
+  // 分组折叠时仍展示当前选中图层（对应 React 的 maputnik-layer-list-item-collapsed 仅隐藏非选中行）
+  return group.rows.some(row => row.index === state.selectedLayerIndex.value);
+}
+
 /** 图层 id 与类型同名（如 background/background）时不再重复显示类型徽标，给图层名留出宽度。 */
 function showTypeBadge(layer: StyleLayer): boolean {
   const id = (layer.id ?? "").toLowerCase();
@@ -383,7 +389,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
               <span class="mut-layer-group__count">{{ group.rows.length }}</span>
             </button>
           </div>
-          <ul v-show="layerFilterActive || group.rows.length === 1 || !isGroupCollapsed(group.key)" class="mut-layer-list__group-items">
+          <ul v-show="isGroupListVisible(group)" class="mut-layer-list__group-items">
             <template v-for="row in group.rows" :key="`${row.index}:${row.layer.id}`">
               <li
                 v-if="isRowVisible(group, row.index)"

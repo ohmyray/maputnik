@@ -69,7 +69,15 @@ export function getGlobalStateVariables(style: StyleSpecificationWithId): Global
 }
 
 export function formatGlobalStateValue(value: unknown): string {
-  if (typeof value === "string") return value;
+  if (typeof value === "string") {
+    // 与 React 版一致：纯文本字符串直接展示；可被 JSON.parse 解析的字符串（如 "123"、"true"）
+    // 加引号展示，避免与数字/布尔值混淆，保证再次解析时仍保持字符串类型。
+    try {
+      JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
   if (value === undefined) return "";
   return JSON.stringify(value);
 }

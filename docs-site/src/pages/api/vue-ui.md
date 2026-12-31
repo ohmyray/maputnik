@@ -238,7 +238,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 354 个 key）。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 356 个 key）。
 
 ## 样式入口
 

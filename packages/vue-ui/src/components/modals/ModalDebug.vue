@@ -48,17 +48,32 @@ function toggleDebugToolbox(event: Event) {
 }
 
 let maxZoomTimer: number | undefined;
+let hasPendingMaxZoom = false;
+let pendingMaxZoom: number | undefined;
+
+function flushMaxZoom() {
+  if (maxZoomTimer !== undefined) {
+    window.clearTimeout(maxZoomTimer);
+    maxZoomTimer = undefined;
+  }
+  if (!hasPendingMaxZoom) return;
+  hasPendingMaxZoom = false;
+  emit("update:debug", { maxZoom: pendingMaxZoom });
+}
 
 function onMaxZoom(value: number | undefined) {
+  pendingMaxZoom = value;
+  hasPendingMaxZoom = true;
   if (maxZoomTimer !== undefined) window.clearTimeout(maxZoomTimer);
   maxZoomTimer = window.setTimeout(() => {
     maxZoomTimer = undefined;
-    emit("update:debug", { maxZoom: value });
+    flushMaxZoom();
   }, 500);
 }
 
 onBeforeUnmount(() => {
-  if (maxZoomTimer !== undefined) window.clearTimeout(maxZoomTimer);
+  // 关闭弹窗时立即提交仍在 500ms 防抖窗口中的 maxZoom，避免用户输入后快速关闭导致修改丢失
+  flushMaxZoom();
 });
 
 const osmLink = computed(() => {

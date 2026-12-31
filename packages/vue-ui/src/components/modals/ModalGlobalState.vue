@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import {
   formatGlobalStateValue,
   getGlobalStateVariables,
@@ -23,12 +23,14 @@ const ctx = useCordis();
 const state = useStyleState(ctx);
 const variables = computed<GlobalStateVariable[]>(() => getGlobalStateVariables(state.style.value));
 const stateSpec = styleSpec.$root?.state ?? {};
+const keyError = ref("");
 
 function commit(next: GlobalStateVariable[]) {
   ctx.style.setGlobalStateVariables(next);
 }
 
 function addVariable() {
+  keyError.value = "";
   const existing = new Set(variables.value.map(item => item.key));
   let index = 1;
   let key = `key${index}`;
@@ -37,8 +39,26 @@ function addVariable() {
 }
 
 function rename(index: number, event: Event) {
+  const input = event.target as HTMLInputElement;
+  const key = input.value.trim();
+  const current = variables.value[index]?.key ?? "";
+  if (key === "") {
+    keyError.value = t("Global state variable key cannot be empty");
+    input.value = current;
+    return;
+  }
+  if (variables.value.some((item, itemIndex) => itemIndex !== index && item.key === key)) {
+    keyError.value = t("A global state variable with this key already exists");
+    input.value = current;
+    return;
+  }
+  keyError.value = "";
+  if (key === current) {
+    input.value = key;
+    return;
+  }
   const next = variables.value.map(item => ({ ...item }));
-  next[index].key = (event.target as HTMLInputElement).value;
+  next[index].key = key;
   commit(next);
 }
 
@@ -49,6 +69,7 @@ function setValue(index: number, event: Event) {
 }
 
 function remove(index: number) {
+  keyError.value = "";
   const next = variables.value.filter((_, i) => i !== index);
   commit(next);
 }
@@ -64,6 +85,7 @@ function remove(index: number) {
         <SpecDoc :field-spec="stateSpec" />
       </div>
     </div>
+    <p v-if="keyError" class="mut-modal-error maputnik-modal-error" role="alert" data-wd-key="global-state-error">{{ keyError }}</p>
     <div v-for="(variable, index) in variables" :key="index" class="mut-state-row" :data-wd-key="`global-state-row:${index}`">
       <input
         class="mut-input mut-input--mono"

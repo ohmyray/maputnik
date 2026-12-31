@@ -194,6 +194,8 @@ function onKeyup(event: KeyboardEvent) {
     if (event.target instanceof HTMLElement) event.target.blur();
     return;
   }
+  // 弹窗打开时禁用后台快捷键（仅保留 `?` 帮助与 Escape 关闭），避免焦点在弹窗按钮/复选框上时误开其他弹窗或切换视图
+  if (openModals.value.length > 0 && !isModalOpen("shortcuts") && event.key !== "?") return;
   const editing = isEditableTarget(document.activeElement) || isEditableTarget(event.target);
   if (editing && !isModalOpen("shortcuts")) return;
 
