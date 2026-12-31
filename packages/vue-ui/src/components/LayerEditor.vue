@@ -16,6 +16,7 @@ import { useCordis } from "../context";
 import { useStyleState } from "../composables/useStyleState";
 import FilterEditor from "./FilterEditor.vue";
 import FieldBlock from "./FieldBlock.vue";
+import HighlightText from "./HighlightText.vue";
 import JsonCodeEditor from "./JsonCodeEditor.vue";
 import PropertyGroup from "./PropertyGroup.vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
@@ -334,13 +335,13 @@ function onLayerJsonChange(value: unknown) {
           <span class="mut-group__caret" aria-hidden="true">
             <Icon :name="isOpen(group.id) ? 'chevron-down' : 'chevron-right'" :size="12" />
           </span>
-          <span class="mut-group__title">{{ group.title }}</span>
+          <span class="mut-group__title"><HighlightText :text="group.title" :query="propertyFilterQuery" /></span>
         </button>
 
         <div v-show="isOpen(group.id)" class="mut-group__body">
           <!-- 图层基础信息 -->
           <template v-if="group.type === 'layer'">
-            <FieldBlock v-if="baseFieldVisible('id')" :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message" data-wd-key="layer-editor.layer-id">
+            <FieldBlock v-if="baseFieldVisible('id')" :label="t('ID')" :field-spec="styleSpec.layer?.id ?? {}" :error="layerErrors['id']?.message" :highlight-query="propertyFilterQuery" data-wd-key="layer-editor.layer-id">
               <input
                 class="mut-input mut-input--mono"
                 type="text"
@@ -351,7 +352,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock v-if="baseFieldVisible('type')" :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message" data-wd-key="layer-editor.layer-type">
+            <FieldBlock v-if="baseFieldVisible('type')" :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message" :highlight-query="propertyFilterQuery" data-wd-key="layer-editor.layer-type">
               <select
                 class="mut-select"
                 :value="layer.type"
@@ -368,6 +369,7 @@ function onLayerJsonChange(value: unknown) {
               :label="t('Source')"
               :field-spec="styleSpec.layer?.source ?? {}"
               :error="layerErrors['source']?.message"
+              :highlight-query="propertyFilterQuery"
               data-wd-key="layer-editor.layer-source"
             >
               <AutocompleteInput
@@ -383,6 +385,7 @@ function onLayerJsonChange(value: unknown) {
               :label="t('Source Layer')"
               :field-spec="styleSpec.layer?.['source-layer'] ?? {}"
               :error="layerErrors['source-layer']?.message"
+              :highlight-query="propertyFilterQuery"
               data-wd-key="layer-source-layer"
             >
               <AutocompleteInput
@@ -393,7 +396,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock v-if="baseFieldVisible('minzoom')" :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message" data-wd-key="min-zoom">
+            <FieldBlock v-if="baseFieldVisible('minzoom')" :label="t('Min Zoom')" :field-spec="minZoomSpec" :error="layerErrors['minzoom']?.message" :highlight-query="propertyFilterQuery" data-wd-key="min-zoom">
               <NumberInput
                 :model-value="typeof (layer as any).minzoom === 'number' ? (layer as any).minzoom : undefined"
                 :default-value="Number(minZoomSpec.default ?? 0)"
@@ -407,7 +410,7 @@ function onLayerJsonChange(value: unknown) {
               />
             </FieldBlock>
 
-            <FieldBlock v-if="baseFieldVisible('maxzoom')" :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message" data-wd-key="max-zoom">
+            <FieldBlock v-if="baseFieldVisible('maxzoom')" :label="t('Max Zoom')" :field-spec="maxZoomSpec" :error="layerErrors['maxzoom']?.message" :highlight-query="propertyFilterQuery" data-wd-key="max-zoom">
               <NumberInput
                 :model-value="typeof (layer as any).maxzoom === 'number' ? (layer as any).maxzoom : undefined"
                 :default-value="Number(maxZoomSpec.default ?? 24)"
@@ -426,6 +429,7 @@ function onLayerJsonChange(value: unknown) {
               :label="t('Comments')"
               :field-spec="{ doc: t('Comments for the current layer. This is non-standard and not in the spec.') }"
               :error="layerErrors['comment']?.message"
+              :highlight-query="propertyFilterQuery"
               data-wd-key="layer-comment"
             >
               <textarea
@@ -455,6 +459,7 @@ function onLayerJsonChange(value: unknown) {
             :layer="layer"
             :group-fields="visibleFieldsForGroup(group)"
             :errors="layerErrors"
+            :highlight-query="propertyFilterQuery"
             @change="onPropertyChange"
           />
 

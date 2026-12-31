@@ -348,11 +348,17 @@ describe("LayerEditor", () => {
     expect(wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").attributes("disabled")).toBeDefined();
     expect(wrapper.find("[data-wd-key='spec-field-input:fill-color']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").exists()).toBe(false);
+    // 按英文属性名筛选时展示原始 key 提示并高亮命中；中文标签不误高亮
+    const fillColorField = wrapper.find("[data-wd-key='spec-field-container:fill-color']");
+    expect(fillColorField.find(".mut-field__key").text()).toBe("fill-color");
+    expect(fillColorField.find(".mut-field__key mark").text()).toBe("fill-color");
+    expect(fillColorField.find(".mut-field__label-text mark").exists()).toBe(false);
 
-    // 中文标签匹配属性
+    // 中文标签匹配属性并高亮标签文字
     await input.setValue("颜色");
     expect(wrapper.find("[data-wd-key='spec-field-input:fill-color']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").exists()).toBe(false);
+    expect(fillColorField.find(".mut-field__label-text mark").text()).toContain("颜色");
 
     // 基础信息字段：按关键字 zoom 只保留 minzoom/maxzoom
     await input.setValue("zoom");
@@ -364,9 +370,10 @@ describe("LayerEditor", () => {
     expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='layer-comment']").exists()).toBe(false);
 
-    // 分组标题匹配时保留整组属性
+    // 分组标题匹配时保留整组属性并高亮标题
     await input.setValue("绘制");
     expect(wrapper.findAll(".mut-group__title").map(node => node.text())).toEqual(["绘制属性"]);
+    expect(wrapper.find(".mut-group__title mark").text()).toBe("绘制");
     expect(wrapper.find("[data-wd-key='spec-field-input:fill-color']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='spec-field-input:fill-opacity']").exists()).toBe(true);
 
@@ -378,6 +385,7 @@ describe("LayerEditor", () => {
     expect((input.element as HTMLInputElement).value).toBe("");
     expect(wrapper.findAll(".mut-group__title").map(node => node.text())).toEqual(["图层", "过滤器", "绘制属性", "布局属性", "JSON编辑器"]);
     expect(wrapper.find("[data-wd-key='layer-editor-group:绘制属性']").attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find(".mut-field__key").exists()).toBe(false);
   });
 
   it("支持通过 ctx.ui.registerEditorGroup 附加插件分组，并按 when 条件显示", async () => {

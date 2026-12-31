@@ -1662,3 +1662,40 @@ body {
   padding: 4px 8px;
   font-size: 10px;
 }
+
+/* ==========================================================================
+   地图右上角控件栈：缩放读数、导航/缩放/定位按钮统一对齐
+   ========================================================================== */
+
+.mut-map-preview__canvas .maplibregl-ctrl-top-right,
+.mut-map-preview__canvas .mapboxgl-ctrl-top-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 10px 0 0;
+  box-sizing: border-box;
+}
+
+.mut-map-preview__canvas .maplibregl-ctrl-top-right .maplibregl-ctrl,
+.mut-map-preview__canvas .mapboxgl-ctrl-top-right .mapboxgl-ctrl {
+  margin: 0;
+  float: none;
+  clear: none;
+}
+
+.mut-map-preview__canvas .maplibregl-ctrl-zoom,
+.mut-map-preview__canvas .mapboxgl-ctrl-zoom,
+.mut-map-preview__canvas .maputnik-ol-zoom {
+  min-height: 24px;
+  padding: 3px 8px;
+}
+
+/* OpenLayers 没有统一的右上角控件容器，按读数胶囊高度 + 间距依次排布 */
+.mut-map-preview__canvas .ol-zoom {
+  top: 42px;
+}
+
+.mut-map-preview__canvas .ol-rotate {
+  top: 108px;
+}

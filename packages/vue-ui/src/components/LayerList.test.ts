@@ -254,18 +254,30 @@ describe("LayerList", () => {
     expect(wrapper.find("[data-layer-index='2']").exists()).toBe(true);
     expect(wrapper.find("[data-layer-index='1']").exists()).toBe(false);
 
-    // 按 id 筛选：分组自动展开、显示静态分组标题、禁用折叠全部与拖拽
+    // 按 id 筛选：分组自动展开、显示静态分组标题、禁用折叠全部与拖拽，并回到结果顶部
+    const listEl = wrapper.find(".mut-layer-list__items").element as HTMLElement;
+    listEl.scrollTop = 120;
     await filter.setValue("water");
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+    expect(listEl.scrollTop).toBe(0);
     expect(wrapper.find("[data-wd-key='layer-list-filter-count']").text()).toBe("2 / 4");
     expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["water-b", "water-a"]);
+    expect(wrapper.findAll(".mut-layer-item__id mark").map(node => node.text())).toEqual(["water", "water"]);
+    expect(wrapper.find(".mut-layer-group__toggle--static mark").text()).toBe("water");
     expect(wrapper.find(".mut-layer-group__toggle--static").text()).toContain("water");
     expect(wrapper.find(".mut-layer-group__toggle--static").text()).toContain("2");
     expect(wrapper.find("[data-wd-key='skip-target-layer-list']").attributes("disabled")).toBeDefined();
     expect(wrapper.find(".mut-layer-item").attributes("draggable")).toBe("false");
 
-    // 按 type 筛选
+    // 在筛选框按 Enter 选中第一条筛选结果
+    await filter.trigger("keydown", { key: "Enter" });
+    expect(wrapper.find("[data-layer-index='1']").classes()).toContain("is-selected");
+
+    // 按 type 筛选并高亮命中的类型徽标
     await filter.setValue("circle");
     expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["water-b"]);
+    expect(wrapper.find(".mut-layer-item__type mark").text()).toBe("circle");
     expect(wrapper.find("[data-wd-key='layer-list-filter-count']").text()).toBe("1 / 4");
 
     // 按 source-layer 筛选

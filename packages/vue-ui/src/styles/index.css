@@ -3167,3 +3167,49 @@
   margin-top: 6px;
   padding: 6px;
 }
+
+/* ==========================================================================
+   筛选命中高亮与字段提示
+   ========================================================================== */
+
+.mut-highlight__match {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--mut-accent-soft);
+  color: var(--mut-accent-fg);
+  font-weight: 600;
+}
+
+.mut-field__label-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mut-field__key,
+.mut-function__key {
+  display: inline-block;
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--mut-bg-muted);
+  color: var(--mut-text-muted);
+  font-family: var(--mut-font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.mut-field__key {
+  margin-left: 4px;
+}
+
+.mut-function__key {
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+/* 数据源卡片里的 GeoJSON 编辑器限高，避免单个数据源把弹窗全部撑开 */
+.mut-source-card .mut-json-editor__host .cm-editor {
+  max-height: 200px;
+}

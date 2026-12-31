@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   errors?: MappedLayerErrors;
   canUndo?: boolean;
   undoable?: boolean;
+  highlightQuery?: string;
 }>(), {
   errors: () => ({}),
   canUndo: false,
@@ -49,7 +50,14 @@ function applyPreset(build: (fieldSpec: FieldSpec) => unknown) {
 </script>
 
 <template>
-  <FieldBlock :label="label" :field-spec="fieldSpec" :error="errorMessage" wide>
+  <FieldBlock
+    :label="label"
+    :field-spec="fieldSpec"
+    :error="errorMessage"
+    :highlight-query="highlightQuery ?? ''"
+    :key-hint="highlightQuery ? fieldName : ''"
+    wide
+  >
     <template #actions>
       <button
         v-if="undoable"

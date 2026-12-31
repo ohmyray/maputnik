@@ -14,6 +14,7 @@ const props = defineProps<{
   layer: StyleLayer;
   groupFields: string[];
   errors?: MappedLayerErrors;
+  highlightQuery?: string;
 }>();
 
 const emit = defineEmits<{
@@ -44,6 +45,7 @@ const fields = computed(() => props.groupFields.map((fieldName) => {
       :field-spec="field.fieldSpec"
       :model-value="field.value"
       :errors="errors"
+      :highlight-query="highlightQuery ?? ''"
       @update:model-value="(value) => emit('change', field.fieldType, field.fieldName, value)"
     />
   </div>

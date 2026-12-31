@@ -807,6 +807,7 @@ describe("ModalGlobalState / ModalSources 大数据场景", () => {
     expect(wrapper.findAll("[data-wd-key^='source-item:']")).toHaveLength(3);
     expect(wrapper.find(".mut-modal-section__count").text()).toBe("3 / 12");
     expect(wrapper.find("[data-wd-key='source-item:src-1']").exists()).toBe(true);
+    expect(wrapper.findAll(".mut-source-card__id mark").map(node => node.text())).toEqual(["src-1", "src-1", "src-1"]);
 
     await filter.setValue("no-such-source");
     expect(wrapper.findAll("[data-wd-key^='source-item:']")).toHaveLength(0);

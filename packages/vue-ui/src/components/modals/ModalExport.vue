@@ -104,7 +104,6 @@ function exportHTML() {
           :key="token.key"
           :label="t(token.label)"
           :field-spec="{ doc: t('Access token stored in style metadata for URL templates containing {key}.') }"
-          wide
         >
           <input
             class="mut-input mut-input--mono"

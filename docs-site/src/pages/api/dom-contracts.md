@@ -60,7 +60,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `modal:settings.maputnik:renderer` / `.maputnik:renderer_version` / `.maputnik:mapbox_access_token` | 渲染器与令牌 |
 | `modal:settings.light-intensity` / `.transition-delay` / `.transition-duration` / `.atmosphere-blend` / `.fog-ground-blend` / `.horizon-fog-blend` / `.sky-horizon-blend` | 光照、转场、天空雾效 |
 | `modal:sources` | 数据源弹窗 |
-| `modal:sources.filter` / `modal:sources.filter-clear` / `modal:sources.filter-reset` | 数据源超过 3 个时的吸顶筛选输入、清除按钮与无匹配重置按钮 |
+| `modal:sources.filter` / `modal:sources.filter-clear` / `modal:sources.filter-reset` | 数据源超过 3 个时的吸顶筛选输入、清除按钮与无匹配重置按钮（筛选时高亮源 ID 命中片段） |
 | `modal:sources.add.*` | 新增数据源字段（`source_id`、`source_type`、`source_url`、`minzoom`、`maxzoom`、`scheme_type`、`tile_size`、`add_source`） |
 | `source-item:<id>` / `source-delete:<id>` | 已定义源列表项与删除按钮 |
 | `source-url` / `source-tile-url` / `source-tile-url-add` / `source-video-url` / `source-video-url-add` | 源 URL 与列表编辑 |
@@ -87,7 +87,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | --- | --- |
 | `layer-list-panel` / `layer-list.header` / `layer-list` | 面板与列表容器 |
 | `layer-list:add-layer` | 列表顶部添加图层按钮 |
-| `layer-list-filter` / `layer-list-filter-clear` / `layer-list-filter-reset` / `layer-list-filter-count` | 图层筛选输入、清除按钮、无匹配重置按钮与 `匹配数 / 总数` 计数徽标 |
+| `layer-list-filter` / `layer-list-filter-clear` / `layer-list-filter-reset` / `layer-list-filter-count` | 图层筛选输入（`Enter` 选中首条、`ArrowDown` 进入结果行、`Esc` 清除）、清除按钮、无匹配重置按钮与 `匹配数 / 总数` 计数徽标 |
 | `layers-list-<id>-<occurrence>` | 图层行元素 id（重复 id 时用 occurrence 区分） |
 | `layer-list-item:<id>` | 图层行 |
 | `layer-list-item:<id>:name` | 图层名称按钮 |

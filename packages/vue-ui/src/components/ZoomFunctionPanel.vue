@@ -12,6 +12,7 @@ import {
 import type { FieldSpec, ZoomFunctionValue } from "@maputnik/core";
 import SpecValueInput from "./SpecValueInput.vue";
 import NumberInput from "./NumberInput.vue";
+import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
 
 /**
@@ -23,6 +24,7 @@ const props = defineProps<{
   fieldType?: string;
   fieldSpec: FieldSpec;
   modelValue: ZoomFunctionValue;
+  highlightQuery?: string;
 }>();
 
 const emit = defineEmits<{
@@ -66,7 +68,7 @@ function onAddStop() {
 
 <template>
   <fieldset class="mut-function">
-    <legend>{{ label }}</legend>
+    <legend><HighlightText :text="label" :query="highlightQuery ?? ''" /><code v-if="highlightQuery" class="mut-function__key">{{ fieldName }}</code></legend>
 
     <div class="mut-function__row" data-wd-key="function-type">
       <label class="mut-function__label">{{ t("Function") }}</label>

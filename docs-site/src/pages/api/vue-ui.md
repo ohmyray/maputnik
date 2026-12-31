@@ -198,10 +198,10 @@ export interface ExpressionPresetContribution {
 | `ModalOpen` | `fileHandle?: FileSystemFileHandle \| null`、`url?: string`（支持 `v-model:url`） | `close`、`open(style, fileHandle?)`、`update:url(value)` |
 | `ModalExport` | `maplibreVersion?: string`、`fileHandle?: FileSystemFileHandle \| null` | `close`、`set-file-handle(handle)` |
 | `ModalDebug` | `debugOptions?: DebugOptions`、`view?: { center: [number, number]; zoom: number }`、`renderer?: string`（默认 `"mlgljs"`） | `close`、`update:debug(options)` |
-| `FieldBlock` | `label?: string`、`fieldSpec?: FieldSpec`、`error?: string`、`wide?: boolean` | 无（使用 `actions` / 默认插槽） |
-| `PropertyGroup` | `layer: StyleLayer`、`groupFields: string[]`、`errors?: MappedLayerErrors` | `change(group: "paint" \| "layout", property: string, value: unknown)` |
+| `FieldBlock` | `label?: string`、`fieldSpec?: FieldSpec`、`error?: string`、`wide?: boolean`、`highlightQuery?: string`（筛选命中高亮）、`keyHint?: string`（筛选时展示原始属性 key） | 无（使用 `actions` / 默认插槽） |
+| `PropertyGroup` | `layer: StyleLayer`、`groupFields: string[]`、`errors?: MappedLayerErrors`、`highlightQuery?: string` | `change(group: "paint" \| "layout", property: string, value: unknown)` |
 | `FilterEditor` / `SingleFilterEditor` | `filter`、`properties?`、`errors?` | `update:modelValue(filter)` |
-| `ExpressionProperty` / `ZoomFunctionPanel` / `DataFunctionPanel` / `FieldFunction` | 属性名、`fieldSpec`、`modelValue` 等；`ExpressionProperty` 额外接收 `errors`、`canUndo`、`undoable` | `update:modelValue`；`ExpressionProperty` 还有 `undo`/`delete`/`focus`/`blur`，`ZoomFunctionPanel` 有 `convert-to-data`/`convert-to-expression`，`DataFunctionPanel` 有 `convert-to-expression` |
+| `ExpressionProperty` / `ZoomFunctionPanel` / `DataFunctionPanel` / `FieldFunction` | 属性名、`fieldSpec`、`modelValue` 等，并支持可选 `highlightQuery` 筛选高亮；`ExpressionProperty` 额外接收 `errors`、`canUndo`、`undoable` | `update:modelValue`；`ExpressionProperty` 还有 `undo`/`delete`/`focus`/`blur`，`ZoomFunctionPanel` 有 `convert-to-data`/`convert-to-expression`，`DataFunctionPanel` 有 `convert-to-expression` |
 | `LayerList` / `LayerEditor` | 无 props，通过 `useCordis()` 读取 `ctx.style` / `ctx.spec` / `ctx.ui` 并响应事件 | 无 |
 
 业务组件通常不接收 `ctx`，而是通过 `useCordis()` 获取；`SpecValueInput` / `FontListInput` / `SpritePicker` / `JsonCodeEditor` 等底层输入组件声明 `modelValue` 与 `update:modelValue`（部分额外支持 `ariaLabel`、`dataWdKey`、`fieldSpec` 等）。完整声明以各 `.vue` 文件的 `<script setup>` 为准。
@@ -210,9 +210,9 @@ export interface ExpressionPresetContribution {
 
 - `AutocompleteInput` 最多渲染 200 个匹配项（`MAX_RENDERED_OPTIONS`），超出时在菜单底部固定显示「还有更多选项，请继续输入以缩小范围」及剩余数量；无匹配时显示 `role="status"` 的空态「没有匹配项」；方向键高亮项通过 `scrollIntoView({ block: "nearest" })` 自动滚动到可见区域，已暴露的 `role="combobox"` / `aria-controls` / `aria-activedescendant` 保持不变。
 - `SpritePicker` 最多渲染 80 个匹配项（`MAX_VISIBLE_SPRITES`），同样提供剩余数量提示、无匹配空态与高亮项滚动可见，并补齐 `aria-autocomplete="list"`、`aria-controls`、`aria-activedescendant` 关联。
-- `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选；筛选时计数徽标显示 `匹配数 / 总数`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态；列表行启用 `content-visibility: auto`。
-- `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选；筛选时自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
-- `ModalGlobalState` 使用 `ModalShell` 的 `footer` 插槽固定展示变量数量（`global-state-count`）与添加按钮；`ModalSources` 在数据源超过 3 个时显示 `modal:sources.filter` 吸顶筛选器、`mut-modal-section__count` 数量徽标与 `modal:sources.filter-reset` 空态清除按钮。
+- `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选并高亮命中片段；筛选时计数徽标显示 `匹配数 / 总数` 并带 `aria-live="polite"`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态并滚回当前选中图层；筛选变化时回到结果顶部，`Enter` 选中第一条匹配结果，`ArrowDown` 从筛选框进入结果首行，行内支持 `ArrowUp`/`ArrowDown`/`Home`/`End` 移动焦点；列表行启用 `content-visibility: auto`。
+- `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选并高亮命中片段；筛选时字段标签旁以 `.mut-field__key`/`.mut-function__key` 展示原始属性 key（`highlightQuery` 沿 `PropertyGroup`→`FieldFunction`→`FieldBlock`/`ExpressionProperty`/函数面板传递），自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
+- `ModalGlobalState` 使用 `ModalShell` 的 `footer` 插槽固定展示变量数量（`global-state-count`）与添加按钮；`ModalSources` 在数据源超过 3 个时显示 `modal:sources.filter` 吸顶筛选器、`mut-modal-section__count` 数量徽标（`aria-live="polite"`）与 `modal:sources.filter-reset` 空态清除按钮，并高亮数据源 ID 的命中片段；单个数据源卡片内的 GeoJSON 编辑器最大高度 200px。
 - `ModalGlobalState` 状态行、`ModalSources` 数据源卡片、图层行与自动补全菜单项使用 `content-visibility: auto`；工具栏溢出菜单 `.mut-toolbar__menu` 设置 `max-height` 与 `overflow-y: auto` 以适应窄屏或大量菜单项。
 
 ## 插件导出

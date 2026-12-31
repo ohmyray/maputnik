@@ -6,6 +6,7 @@ import { useCordis } from "../context";
 import { useStyleState } from "../composables/useStyleState";
 import ModalAddLayer from "./modals/ModalAddLayer.vue";
 import Icon from "./Icon.vue";
+import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
 
 /**
@@ -94,6 +95,63 @@ const visibleGroups = computed(() => {
 
 function clearLayerFilter() {
   layerFilter.value = "";
+}
+
+// 筛选条件变化后回到结果顶部，避免沿用长列表的旧滚动位置把首行裁掉；
+// 清空筛选时滚回当前选中图层，保持上下文。
+watch(layerFilterQuery, async () => {
+  await nextTick();
+  const list = listEl.value;
+  if (!list) return;
+  if (layerFilterActive.value) {
+    list.scrollTop = 0;
+    return;
+  }
+  const selected = list.querySelector<HTMLElement>("[data-selected='true']");
+  if (selected && typeof selected.scrollIntoView === "function") {
+    selected.scrollIntoView({ block: "nearest" });
+  }
+});
+
+function visibleRowButtons(): HTMLElement[] {
+  const root = listEl.value;
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>(".mut-layer-item__main")).filter(button => {
+    const group = button.closest<HTMLElement>(".mut-layer-list__group-items");
+    return !group || group.style.display !== "none";
+  });
+}
+
+async function focusFirstFilteredRow() {
+  await nextTick();
+  visibleRowButtons()[0]?.focus();
+}
+
+async function selectFirstFilteredRow() {
+  const first = filteredRows.value[0];
+  if (!first) return;
+  ctx.style.selectLayer(first.index);
+  await nextTick();
+  const selected = listEl.value?.querySelector<HTMLElement>(".mut-layer-item[data-selected='true'] .mut-layer-item__main");
+  selected?.focus();
+}
+
+function onListKeydown(event: KeyboardEvent) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const target = event.target as HTMLElement | null;
+  const current = target?.closest<HTMLElement>(".mut-layer-item__main");
+  if (!current) return;
+  const buttons = visibleRowButtons();
+  const index = buttons.indexOf(current);
+  if (index < 0) return;
+  let nextIndex = index;
+  if (event.key === "ArrowDown") nextIndex = Math.min(buttons.length - 1, index + 1);
+  if (event.key === "ArrowUp") nextIndex = Math.max(0, index - 1);
+  if (event.key === "Home") nextIndex = 0;
+  if (event.key === "End") nextIndex = buttons.length - 1;
+  if (nextIndex === index) return;
+  event.preventDefault();
+  buttons[nextIndex]?.focus();
 }
 
 // 对应 React preserveLayerGroupState：按存活的 layer id 延续折叠/展开状态，
@@ -229,7 +287,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
     <header class="mut-panel-header" data-wd-key="layer-list.header">
       <h2 class="mut-panel-header__title">
         {{ t("Layers") }}
-        <span class="mut-badge" :data-wd-key="layerFilterActive ? 'layer-list-filter-count' : undefined">{{ layerFilterActive ? `${filteredRows.length} / ${rows.length}` : rows.length }}</span>
+        <span class="mut-badge" aria-live="polite" :data-wd-key="layerFilterActive ? 'layer-list-filter-count' : undefined">{{ layerFilterActive ? `${filteredRows.length} / ${rows.length}` : rows.length }}</span>
       </h2>
       <button
         id="skip-target-layer-list"
@@ -282,6 +340,8 @@ watch(() => state.selectedLayerIndex.value, async () => {
         autocomplete="off"
         spellcheck="false"
         @keydown.esc="clearLayerFilter"
+        @keydown.down.prevent="focusFirstFilteredRow"
+        @keydown.enter.prevent="selectFirstFilteredRow"
       />
       <button
         v-if="layerFilter"
@@ -296,14 +356,14 @@ watch(() => state.selectedLayerIndex.value, async () => {
       </button>
     </div>
 
-    <div v-if="rows.length && filteredRows.length" ref="listEl" role="navigation" :aria-label="t('Layers list')" class="mut-layer-list__items">
+    <div v-if="rows.length && filteredRows.length" ref="listEl" role="navigation" :aria-label="t('Layers list')" class="mut-layer-list__items" @keydown="onListKeydown">
         <template v-for="group in visibleGroups" :key="group.key">
           <div v-if="group.rows.length > 1" class="mut-layer-group">
             <div
               v-if="layerFilterActive"
               class="mut-layer-group__toggle mut-layer-group__toggle--static"
             >
-              <span>{{ group.prefix }}</span>
+              <span><HighlightText :text="group.prefix" :query="layerFilterQuery" /></span>
               <span class="mut-layer-group__count">{{ group.rows.length }}</span>
             </div>
             <button
@@ -316,7 +376,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
               @click="toggleGroup(group.key)"
             >
               <Icon :name="isGroupCollapsed(group.key) ? 'chevron-right' : 'chevron-down'" :size="12" />
-              <span>{{ group.prefix }}</span>
+              <span><HighlightText :text="group.prefix" :query="layerFilterQuery" /></span>
               <span class="mut-layer-group__count">{{ group.rows.length }}</span>
             </button>
           </div>
@@ -366,9 +426,9 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   :data-wd-key="`layer-list-item:${row.layer.id}:name`"
                   @click.stop="ctx.style.selectLayer(row.index)"
                 >
-                  <span class="mut-layer-item__id">{{ row.layer.id || "[empty_string]" }}</span>
+                  <span class="mut-layer-item__id"><HighlightText :text="row.layer.id || '[empty_string]'" :query="layerFilterQuery" /></span>
                   <span class="mut-layer-item__meta">
-                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type">{{ row.layer.type }}</span>
+                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type"><HighlightText :text="row.layer.type" :query="layerFilterQuery" /></span>
                     <span
                       v-if="row.errorCount > 0"
                       class="mut-layer-item__errors"

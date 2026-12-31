@@ -224,6 +224,8 @@ export const layerStatsPlugin: Plugin.Object = {
 
 紧凑密度约定：界面默认采用高密度桌面排版，相关覆盖集中放在 `packages/vue-ui/src/styles/index.css` 与 `apps/vue/src/styles.css` 末尾的「紧凑密度」段落中，保留既有浅/深主题 token、焦点环与可访问名称。工具栏高 44px；输入/选择框 27px、多行文本 44px、按钮 26px、图标按钮 24px；图层列表头部/新增/筛选行约 39/38/28px，图层行 28px（`content-visibility` 固有高度同步为 28px）；图层编辑器头部 72px、分组标题 27px、字段块 61px；弹窗正文内边距 12/14px、最大高度 90vh，数据源卡片约 315px、样式画廊卡片约 92px（缩略图 64px）；地图 HUD/搜索框/地图控件分别为 26/34/28px。新增组件应沿用这些尺寸；如需调整，优先在紧凑段落内覆盖并复用现有 token。
 
+筛选反馈与弹窗密度约定：图层/数据源/属性筛选命中的文字使用 `.mut-highlight__match`（`--mut-accent-soft` 底、`--mut-accent-fg` 字，不改变 `textContent`）；属性筛选时字段标签旁以 `.mut-field__key` / `.mut-function__key` 展示原始 key（如 `line-color`）。地图右上角 `.maplibregl-ctrl-top-right` / `.mapboxgl-ctrl-top-right` 为右对齐纵向 flex 控件栈（内边距 10px、间距 8px），OpenLayers 以 `.ol-zoom { top: 42px }` / `.ol-rotate { top: 108px }` 对齐缩放胶囊；设置与导出弹窗的四个访问令牌字段按 2×2 网格排布；数据源卡片内 GeoJSON 编辑器 `.cm-editor` 最大高度 200px。
+
 错误交互约定：
 
 - `ModalAddLayer` 的错误显示在顶部 `.mut-modal-error.maputnik-modal-error` 横幅中，带关闭按钮，修改 ID 时自动清除。

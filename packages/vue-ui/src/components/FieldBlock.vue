@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import type { FieldSpec } from "@maputnik/core";
 import SpecDoc from "./SpecDoc.vue";
+import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
 
 withDefaults(defineProps<{
@@ -9,8 +10,12 @@ withDefaults(defineProps<{
   fieldSpec?: FieldSpec;
   error?: string;
   wide?: boolean;
+  highlightQuery?: string;
+  keyHint?: string;
 }>(), {
   wide: false,
+  highlightQuery: "",
+  keyHint: "",
 });
 
 const showDoc = ref(false);
@@ -20,7 +25,8 @@ const showDoc = ref(false);
   <div class="mut-field" :class="{ 'mut-field--error': !!error, 'mut-field--wide': wide }">
     <div v-if="label || $slots.actions" class="mut-field__head">
       <div class="mut-field__label">
-        <span>{{ label }}</span>
+        <span class="mut-field__label-text"><HighlightText :text="label" :query="highlightQuery" /></span>
+        <code v-if="keyHint" class="mut-field__key"><HighlightText :text="keyHint" :query="highlightQuery" /></code>
         <button
           v-if="fieldSpec?.doc"
           type="button"

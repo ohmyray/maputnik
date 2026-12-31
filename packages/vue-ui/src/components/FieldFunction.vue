@@ -32,6 +32,7 @@ const props = defineProps<{
   fieldSpec: FieldSpec;
   modelValue: unknown;
   errors?: MappedLayerErrors;
+  highlightQuery?: string;
 }>();
 
 const emit = defineEmits<{
@@ -104,6 +105,7 @@ function onBlur() {
       :field-spec="fieldSpec"
       :model-value="modelValue"
       :errors="errors"
+      :highlight-query="highlightQuery ?? ''"
       :can-undo="canUndo"
       undoable
       @update:model-value="onChange"
@@ -119,6 +121,7 @@ function onBlur() {
       :field-type="fieldType"
       :field-spec="fieldSpec"
       :model-value="modelValue as any"
+      :highlight-query="highlightQuery ?? ''"
       @update:model-value="onChange"
       @convert-to-data="makeData"
       @convert-to-expression="makeExpr"
@@ -130,6 +133,7 @@ function onBlur() {
       :field-type="fieldType"
       :field-spec="fieldSpec"
       :model-value="modelValue as any"
+      :highlight-query="highlightQuery ?? ''"
       @update:model-value="onChange"
       @convert-to-expression="makeExpr"
     />
@@ -139,6 +143,8 @@ function onBlur() {
       :label="label"
       :field-spec="fieldSpec"
       :error="errorMessage"
+      :highlight-query="highlightQuery ?? ''"
+      :key-hint="highlightQuery ? fieldName : ''"
     >
       <template #actions>
         <FunctionButtons

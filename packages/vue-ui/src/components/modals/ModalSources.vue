@@ -12,6 +12,7 @@ import {
 import { useCordis, useStyleState } from "../../context";
 import FieldBlock from "../FieldBlock.vue";
 import Icon from "../Icon.vue";
+import HighlightText from "../HighlightText.vue";
 import ModalShell from "./ModalShell.vue";
 import SourceTypeEditor from "./SourceTypeEditor.vue";
 import { t } from "../../i18n";
@@ -113,7 +114,7 @@ function removeSourceLabel(id: string): string {
     <section class="mut-modal-section">
       <h3>
         {{ t("Active Sources") }}
-        <span v-if="sourceIds.length" class="mut-modal-section__count">{{ sourceFilterActive ? `${filteredSourceIds.length} / ${sourceIds.length}` : sourceIds.length }}</span>
+        <span v-if="sourceIds.length" class="mut-modal-section__count" aria-live="polite">{{ sourceFilterActive ? `${filteredSourceIds.length} / ${sourceIds.length}` : sourceIds.length }}</span>
       </h3>
       <div v-if="sourceIds.length > 3" class="mut-list-filter mut-modal-section__filter">
         <span class="mut-list-filter__icon" aria-hidden="true"><Icon name="search" :size="14" /></span>
@@ -157,7 +158,7 @@ function removeSourceLabel(id: string): string {
       </div>
       <article v-for="id in filteredSourceIds" :key="id" class="mut-source-card" :data-wd-key="`source-item:${id}`">
         <header class="mut-source-card__header">
-          <strong class="mut-source-card__id">#{{ id }}</strong>
+          <strong class="mut-source-card__id">#<HighlightText :text="id" :query="sourceFilterQuery" /></strong>
           <button
             type="button"
             class="mut-btn mut-btn--danger"
