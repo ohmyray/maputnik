@@ -42,6 +42,7 @@ const results = ref<MapSearchResult[]>([]);
 const searchTouched = ref(false);
 const searching = ref(false);
 const searchError = ref("");
+let searchRequestId = 0;
 
 async function runSearch() {
   const q = query.value.trim();
@@ -49,19 +50,24 @@ async function runSearch() {
     clearSearch();
     return;
   }
+  const requestId = ++searchRequestId;
   results.value = [];
   searchError.value = "";
   searchTouched.value = true;
   searching.value = true;
   try {
-    results.value = await ctx.map.search(q);
-    if (results.value.length === 0) searchError.value = "未找到匹配地点";
+    const nextResults = await ctx.map.search(q);
+    if (requestId !== searchRequestId) return;
+    results.value = nextResults;
+    if (nextResults.length === 0) searchError.value = "未找到匹配地点";
   } finally {
-    searching.value = false;
+    if (requestId === searchRequestId) searching.value = false;
   }
 }
 
 function chooseResult(result: MapSearchResult) {
+  searchRequestId++;
+  searching.value = false;
   query.value = result.placeName;
   results.value = [];
   searchTouched.value = false;
@@ -70,6 +76,8 @@ function chooseResult(result: MapSearchResult) {
 }
 
 function clearSearch() {
+  searchRequestId++;
+  searching.value = false;
   query.value = "";
   results.value = [];
   searchTouched.value = false;

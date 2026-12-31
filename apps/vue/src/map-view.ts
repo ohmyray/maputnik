@@ -38,3 +38,15 @@ export function isMapViewMode(value: string | null): value is MapViewMode {
 export function filterNameForView(view: MapViewMode): string | null {
   return view.startsWith("filter-") ? view.slice("filter-".length) : null;
 }
+
+/** 聚焦当前渲染器的地图交互面；OpenLayers 的 viewport 本身不可聚焦时回退到外层地图容器。 */
+export function focusMapSurface(): void {
+  if (typeof document === "undefined") return;
+  for (const selector of [".maplibregl-canvas", ".mapboxgl-canvas", ".ol-viewport"]) {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) continue;
+    element.focus();
+    if (document.activeElement === element) return;
+  }
+  document.querySelector<HTMLElement>("#skip-target-map")?.focus();
+}

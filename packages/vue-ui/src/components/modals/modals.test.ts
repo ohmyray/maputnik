@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { mount, flushPromises } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { createEmptyStyle, getGlobalStateVariables, getLayerTypes, type StyleSpecificationWithId } from "@maputnik/core";
 import ModalShell from "./ModalShell.vue";
@@ -585,6 +585,43 @@ describe("ModalExport", () => {
     expect(reusedWrite).toHaveBeenCalledWith(expect.stringContaining("\"version\": 8"));
     expect(picker).not.toHaveBeenCalled();
     expect(wrapper.emitted("close")).toBeTruthy();
+    delete (window as any).showSaveFilePicker;
+  });
+
+  it("picker 取消保持静默，权限错误在状态区提示且不产生未处理异常", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(ModalExport, ctx, { props: { maplibreVersion: "6.0.0" } });
+    const abort = Object.assign(new Error("aborted"), { name: "AbortError" });
+    (window as any).showSaveFilePicker = vi.fn(async () => { throw abort; });
+    await wrapper.find("[data-wd-key='modal:export.save-as']").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='modal:export.status']").exists()).toBe(false);
+    expect(wrapper.emitted("close")).toBeFalsy();
+
+    const denied = Object.assign(new Error("permission denied"), { name: "NotAllowedError" });
+    (window as any).showSaveFilePicker = vi.fn(async () => { throw denied; });
+    await wrapper.find("[data-wd-key='modal:export.save-as']").trigger("click");
+    await flushPromises();
+    const status = wrapper.find("[data-wd-key='modal:export.status']");
+    expect(status.text()).toContain("保存失败: permission denied");
+    expect(status.attributes("role")).toBe("alert");
+    expect(status.classes()).toContain("mut-modal-status--error");
+    expect(wrapper.emitted("close")).toBeFalsy();
+
+    // 导出 HTML 成功时也会恢复普通状态样式
+    await wrapper.find("[data-wd-key='modal:export.html']").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:export.status']").attributes("role")).toBe("status");
+    expect(wrapper.find("[data-wd-key='modal:export.status']").classes()).not.toContain("mut-modal-status--error");
+
+    // 再次失败后，后续保存成功时清除错误态
+    await wrapper.find("[data-wd-key='modal:export.save-as']").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='modal:export.status']").classes()).toContain("mut-modal-status--error");
+    const close = vi.fn();
+    (window as any).showSaveFilePicker = vi.fn(async () => ({ createWritable: async () => ({ write: vi.fn(), close }) }));
+    await wrapper.find("[data-wd-key='modal:export.save-as']").trigger("click");
+    await vi.waitFor(() => expect(close).toHaveBeenCalled());
+    expect(wrapper.find("[data-wd-key='modal:export.status']").classes()).not.toContain("mut-modal-status--error");
     delete (window as any).showSaveFilePicker;
   });
 });

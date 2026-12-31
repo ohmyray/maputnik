@@ -214,6 +214,7 @@ export interface ExpressionPresetContribution {
 - `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选并高亮命中片段；筛选时字段标签旁以 `.mut-field__key`/`.mut-function__key` 展示原始属性 key（`highlightQuery` 沿 `PropertyGroup`→`FieldFunction`→`FieldBlock`/`ExpressionProperty`/函数面板传递），自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
 - `ModalGlobalState` 使用 `ModalShell` 的 `footer` 插槽固定展示变量数量（`global-state-count`）与添加按钮；`ModalSources` 在数据源超过 3 个时显示 `modal:sources.filter` 吸顶筛选器、`mut-modal-section__count` 数量徽标（`aria-live="polite"`）与 `modal:sources.filter-reset` 空态清除按钮，并高亮数据源 ID 的命中片段；单个数据源卡片内的 GeoJSON 编辑器最大高度 200px。
 - `ModalGlobalState` 状态行、`ModalSources` 数据源卡片、图层行与自动补全菜单项使用 `content-visibility: auto`；工具栏溢出菜单 `.mut-toolbar__menu` 设置 `max-height` 与 `overflow-y: auto` 以适应窄屏或大量菜单项。
+- `ModalExport` 的保存状态区 `modal:export.status` 成功时使用 `role="status"`；`showSaveFilePicker` / `writeHandle` 抛出非 `AbortError` 异常（如权限拒绝）时显示「保存失败: <message>」与 `role="alert"`，并加 `.mut-modal-status--error` 错误色，后续成功保存会清除错误态；用户取消文件选择器（`AbortError`）保持静默。
 
 ## 插件导出
 
@@ -236,7 +237,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 353 个 key）。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 354 个 key）。
 
 ## 样式入口
 

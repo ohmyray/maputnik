@@ -22,6 +22,13 @@ const state = useStyleState(ctx);
 const style = computed(() => state.style.value);
 const metadata = computed<Record<string, any>>(() => (style.value.metadata as Record<string, any>) ?? {});
 const status = ref("");
+const statusError = ref(false);
+
+function reportSaveError(err: unknown) {
+  if ((err as any)?.name === "AbortError") return;
+  statusError.value = true;
+  status.value = `${t("Save failed")}: ${err instanceof Error ? err.message : String(err)}`;
+}
 
 const tokens = [
   { key: "maputnik:openmaptiles_access_token", label: "OpenMapTiles / MapTiler access token" },
@@ -38,6 +45,7 @@ async function writeHandle(handle: FileSystemFileHandle, text: string, name: str
   const writable = await handle.createWritable();
   await writable.write(text);
   await writable.close();
+  statusError.value = false;
   status.value = `${t("Saved")} ${name}`;
   emit("close");
 }
@@ -59,32 +67,45 @@ async function pickHandle(name: string): Promise<FileSystemFileHandle | null> {
 }
 
 async function exportJSON() {
-  const name = `${exportBaseName(style.value)}.json`;
-  const text = serializeExportStyle(style.value);
-  const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
-  if (typeof picker !== "function") {
-    downloadText(name, text, "application/json");
-    status.value = `${t("Saved")} ${name}`;
-    return;
+  status.value = "";
+  statusError.value = false;
+  try {
+    const name = `${exportBaseName(style.value)}.json`;
+    const text = serializeExportStyle(style.value);
+    const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
+    if (typeof picker !== "function") {
+      downloadText(name, text, "application/json");
+      status.value = `${t("Saved")} ${name}`;
+      return;
+    }
+    const handle = props.fileHandle ?? await pickHandle(name);
+    if (handle) await writeHandle(handle, text, name);
+  } catch (err) {
+    reportSaveError(err);
   }
-  const handle = props.fileHandle ?? await pickHandle(name);
-  if (handle) await writeHandle(handle, text, name);
 }
 
 async function saveAs() {
-  const text = serializeExportStyle(style.value);
-  const name = `${exportBaseName(style.value)}.json`;
-  const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
-  if (typeof picker !== "function") {
-    downloadText(name, text, "application/json");
-    status.value = `${t("Saved")} ${name}`;
-    return;
+  status.value = "";
+  statusError.value = false;
+  try {
+    const text = serializeExportStyle(style.value);
+    const name = `${exportBaseName(style.value)}.json`;
+    const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : undefined;
+    if (typeof picker !== "function") {
+      downloadText(name, text, "application/json");
+      status.value = `${t("Saved")} ${name}`;
+      return;
+    }
+    const handle = await pickHandle(name);
+    if (handle) await writeHandle(handle, text, name);
+  } catch (err) {
+    reportSaveError(err);
   }
-  const handle = await pickHandle(name);
-  if (handle) await writeHandle(handle, text, name);
 }
 
 function exportHTML() {
+  statusError.value = false;
   const name = `${exportBaseName(style.value)}.html`;
   const html = createExportHtml(style.value, { maplibreVersion: props.maplibreVersion });
   downloadText(name, html, "text/html");
@@ -122,6 +143,12 @@ function exportHTML() {
       <button type="button" class="mut-btn" data-wd-key="modal:export.save-as" @click="saveAs">{{ t("Save as") }}</button>
       <button type="button" class="mut-btn mut-btn--primary" data-wd-key="modal:export.html" @click="exportHTML">{{ t("Create HTML") }}</button>
     </div>
-    <p v-if="status" class="mut-modal-status" role="status" data-wd-key="modal:export.status">{{ status }}</p>
+    <p
+      v-if="status"
+      class="mut-modal-status"
+      :class="{ 'mut-modal-status--error': statusError }"
+      :role="statusError ? 'alert' : 'status'"
+      data-wd-key="modal:export.status"
+    >{{ status }}</p>
   </ModalShell>
 </template>

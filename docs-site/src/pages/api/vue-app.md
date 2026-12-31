@@ -21,7 +21,7 @@ apps/vue/
     ├── env.d.ts                 ImportMetaEnv 类型
     ├── styles.css               应用级样式（mut-app 布局/分栏/底部消息面板）
     ├── demo-style.ts            createDemoStyle / createBlankStyle
-    ├── map-view.ts              ModalName / MapViewMode / MAP_VIEW_OPTIONS
+    ├── map-view.ts              ModalName / MapViewMode / MAP_VIEW_OPTIONS / focusMapSurface
     ├── toolbar.ts               ToolbarItem 类型
     ├── toolbar-layout.ts        calculateVisibleToolbarCount
     ├── maplibre-init.ts         显式注册 MapLibre worker
@@ -128,7 +128,10 @@ export const MAP_VIEW_OPTIONS: Array<{
 
 export function isMapViewMode(value: string | null): value is MapViewMode;
 export function filterNameForView(view: MapViewMode): string | null;
+export function focusMapSurface(): void;
 ```
+
+`focusMapSurface()` 依次聚焦当前渲染器的地图交互面（`.maplibregl-canvas` / `.mapboxgl-canvas` / `.ol-viewport`），若该元素仍不可聚焦（如 OpenLayers viewport 未设置 tabindex，聚焦后 `document.activeElement` 仍不是它），则回退聚焦 `#skip-target-map`（地图面板容器带 `tabindex="-1"`）。工具栏跳过链接 `layer-list` / `layer-editor` / `map-view` 与 `m` 聚焦地图快捷键都走该函数。
 
 `App.vue` 给根元素加 `mut-app--view-filter-<name>` 类实现色觉滤镜，并通过 `data-map-view` 暴露当前视图。
 
@@ -175,7 +178,7 @@ export function calculateVisibleToolbarCount(
 - 根节点 `data-wd-key="map-preview-panel"`，内部 `maplibre:map` / `maplibre:container` 对应 React 键名。
 - `onMounted` 调用 `ctx.map.attach(container)`，`onBeforeUnmount` 调用 `ctx.map.detach()`；不再直接导入或操作任何地图引擎实例。
 - 通过 `useMapState(ctx)` 获取 `zoom`、`center`、`error`、`ready`、`mode` 等响应式状态，渲染缩放/坐标读数、检查器徽标 `map-inspect-badge` 与错误提示（如 Mapbox 缺令牌指引）。
-- 搜索表单：`map-search-input`、`map-search-submit`、`map-search-results`、`map-search-result:<index>`，调用 `ctx.map.search` 与 `ctx.map.flyToSearchResult`。
+- 搜索表单：`map-search-input`、`map-search-submit`、`map-search-results`、`map-search-result:<index>`，调用 `ctx.map.search` 与 `ctx.map.flyToSearchResult`。每个搜索请求带递增请求号，只有最新请求能写入结果/错误并结束加载态；清空搜索或选择结果会取消在途请求并重置加载态，迟到响应不会复活旧结果。
 - 监听 `map/click`、`map/hover` 等事件显示要素弹窗：`feature-layer-popup`、`feature-property-popup`、`map-popup-layer:<layerId>`。
 - 右键菜单等交互可在源码中查看完整事件绑定。
 

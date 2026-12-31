@@ -1089,6 +1089,10 @@
   color: var(--mut-text-muted);
 }
 
+.mut-modal-status--error {
+  color: var(--mut-danger);
+}
+
 .mut-modal-loading {
   display: flex;
   align-items: center;

@@ -19,7 +19,7 @@ import AppToolbar from "./components/AppToolbar.vue";
 import { useMapState } from "./composables/useMapState";
 import { useSidebarLayout } from "./composables/useSidebarLayout";
 import { useTheme } from "./composables/useTheme";
-import { filterNameForView, isMapViewMode, type MapViewMode, type ModalName } from "./map-view";
+import { filterNameForView, focusMapSurface, isMapViewMode, type MapViewMode, type ModalName } from "./map-view";
 
 /**
  * 应用外壳：只负责布局、弹窗装配、快捷键与底部校验错误栏。
@@ -219,11 +219,9 @@ function onKeyup(event: KeyboardEvent) {
     case "i":
       mapView.value = mapView.value === "map" ? "inspect" : "map";
       break;
-    case "m": {
-      const canvas = document.querySelector(".maplibregl-canvas, .mapboxgl-canvas") as HTMLElement | null;
-      canvas?.focus();
+    case "m":
+      focusMapSurface();
       break;
-    }
     case "!":
       toggleModal("debug");
       break;

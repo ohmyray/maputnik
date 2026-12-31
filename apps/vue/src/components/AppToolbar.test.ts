@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import pkg from "../../../../package.json";
 import { flushPromises, mount } from "@vue/test-utils";
@@ -140,6 +140,27 @@ describe("AppToolbar", () => {
       expect(document.activeElement).toBe(mapboxCanvas);
     } finally {
       mapboxCanvas.remove();
+    }
+  });
+
+  it("OpenLayers viewport 不可聚焦时地图跳过链接回退到地图容器", async () => {
+    const ctx = createCtx();
+    const wrapper = mountToolbar(ctx);
+    const olViewport = document.createElement("div");
+    olViewport.className = "ol-viewport";
+    olViewport.focus = vi.fn();
+    const fallback = document.createElement("div");
+    fallback.id = "skip-target-map";
+    fallback.tabIndex = -1;
+    document.body.appendChild(olViewport);
+    document.body.appendChild(fallback);
+    try {
+      await wrapper.find("[data-wd-key='root:skip:map-view']").trigger("click");
+      expect(olViewport.focus).toHaveBeenCalled();
+      expect(document.activeElement).toBe(fallback);
+    } finally {
+      olViewport.remove();
+      fallback.remove();
     }
   });
 

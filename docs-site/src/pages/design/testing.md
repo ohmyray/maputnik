@@ -26,9 +26,9 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 | `@maputnik/core` | 11 | 85 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、source 模式识别、引擎目录与版本解析 |
 | `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录合并/diff infos、SpecService、sourceCatalogPlugin、assetCatalogPlugin |
 | `@maputnik/map` | 6 | 68 | MapService 生命周期、预览样式同步、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎、OpenLayers |
-| `@maputnik/vue-ui` | 26 | 175 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态与同名类型徽标去重）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏与画廊缩略图降级占位）、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
-| `@maputnik/vue-app` | 7 | 42 | 演示样式、App 外壳（分栏/快捷键/URL/多弹窗/消息面板）、工具栏与溢出（含主题切换与持久化）、MapPreview、useSidebarLayout、toolbar-layout、useMapState |
-| **合计** | **52** | **390** | 全部通过 |
+| `@maputnik/vue-ui` | 26 | 176 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态与同名类型徽标去重）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏与画廊缩略图降级占位）、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
+| `@maputnik/vue-app` | 7 | 45 | 演示样式、App 外壳（分栏/快捷键/URL/多弹窗/消息面板）、工具栏与溢出（含主题切换与持久化）、MapPreview（含搜索竞态/清空在途请求）、useSidebarLayout、toolbar-layout、useMapState；App/工具栏在 OpenLayers 下回退聚焦 `#skip-target-map` |
+| **合计** | **52** | **394** | 全部通过 |
 
 新增测试后请同步更新本表与 `packages/README.md` 的测试统计。
 
@@ -70,9 +70,9 @@ mountWithCordis(Component, ctx, { props, slots, stubs });
 
 `apps/vue/src` 的测试覆盖：
 
-- `App.test.ts`：应用外壳、可拖拽分栏、消息面板、多弹窗、URL 哈希、快捷键、打开弹窗 URL 保留；
-- `AppToolbar.test.ts`：品牌、视图切换、语言选择、跳过链接、溢出菜单；
-- `MapPreview.test.ts`：`ctx.map.attach/detach` 调用、样式同步、错误关闭、控件；
+- `App.test.ts`：应用外壳、可拖拽分栏、消息面板、多弹窗、URL 哈希、快捷键（含 OpenLayers `m` 回退聚焦地图）、打开弹窗 URL 保留；
+- `AppToolbar.test.ts`：品牌、视图切换、语言选择、跳过链接（含 OpenLayers 回退 `#skip-target-map`）、溢出菜单；
+- `MapPreview.test.ts`：`ctx.map.attach/detach` 调用、样式同步、错误关闭、控件、搜索竞态与清空在途请求；
 - `demo-style.test.ts`、`toolbar-layout.test.ts`、`useMapState.test.ts`、`useSidebarLayout.test.ts`：演示样式、工具栏布局算法与组合式函数。
 
 ## 浏览器级回归

@@ -16,6 +16,7 @@ export default defineConfig({
     "dist/**/*",
     "**/dist/**/*",
     "public/**/*",
+    "**/.batfish_tmp/**",
   ],
   languageOptions: {
     ecmaVersion: 2024,

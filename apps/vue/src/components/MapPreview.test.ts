@@ -426,4 +426,45 @@ describe("MapPreview 组件", () => {
     expect(wrapper.find(".mut-map-preview__search-empty").exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it("搜索竞态只采用最后一次请求，清空加载中搜索后不复活迟到结果", async () => {
+    const pending: Array<(value: any[]) => void> = [];
+    const searchProvider = vi.fn(() => new Promise<any[]>(resolve => {
+      pending.push(resolve);
+    }));
+    const { ctx } = createCtx({ searchProvider });
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const input = wrapper.find("[data-wd-key='map-search-input']");
+    const submit = () => wrapper.find("form").trigger("submit");
+    const result = (placeName: string) => ({
+      id: placeName,
+      placeName,
+      center: [113.3, 23.1] as [number, number],
+    });
+
+    await input.setValue("first");
+    await submit();
+    await input.setValue("second");
+    await submit();
+    pending[1]!([result("Second Result")]);
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-result:0']").text()).toBe("Second Result");
+
+    pending[0]!([result("First Result")]);
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-result:0']").text()).toBe("Second Result");
+
+    await input.setValue("slow");
+    await submit();
+    expect(wrapper.find("[data-wd-key='map-search-submit']").text()).toBe("…");
+    await wrapper.find(".mut-map-preview__search .mut-link-btn").trigger("click");
+    expect((input.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.find("[data-wd-key='map-search-submit']").text()).toBe("搜索");
+    pending[2]!([result("Late Result")]);
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    expect(wrapper.find(".mut-map-preview__search-empty").exists()).toBe(false);
+    wrapper.unmount();
+  });
 });

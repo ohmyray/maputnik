@@ -260,4 +260,28 @@ describe("App 外壳", () => {
     history.replaceState(null, "", "/");
     wrapper.unmount();
   });
+
+  it("m 快捷键在 OpenLayers viewport 不可聚焦时回退聚焦地图容器", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+    const olViewport = document.createElement("div");
+    olViewport.className = "ol-viewport";
+    olViewport.focus = vi.fn();
+    const fallback = document.createElement("div");
+    fallback.id = "skip-target-map";
+    fallback.tabIndex = -1;
+    document.body.appendChild(olViewport);
+    document.body.appendChild(fallback);
+    try {
+      window.dispatchEvent(new KeyboardEvent("keyup", { key: "m" }));
+      await wrapper.vm.$nextTick();
+      expect(olViewport.focus).toHaveBeenCalled();
+      expect(document.activeElement).toBe(fallback);
+    } finally {
+      olViewport.remove();
+      fallback.remove();
+      wrapper.unmount();
+    }
+  });
 });

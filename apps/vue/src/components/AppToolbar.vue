@@ -8,6 +8,7 @@ import { createBlankStyle, createDemoStyle } from "../demo-style";
 import { calculateVisibleToolbarCount } from "../toolbar-layout";
 import type { ToolbarItem } from "../toolbar";
 import type { MapViewMode, ModalName } from "../map-view";
+import { focusMapSurface } from "../map-view";
 import ToolbarItemView from "./ToolbarItem.vue";
 
 /**
@@ -68,13 +69,12 @@ function openModal(modal: ModalName) {
 
 function skipTo(target: "layer-list" | "layer-editor" | "map") {
   if (typeof document === "undefined") return;
-  // 与 React 一致：地图跳转聚焦当前渲染器可聚焦的交互容器（MapLibre / Mapbox 画布 / OpenLayers viewport）。
-  const element = target === "map"
-    ? document.querySelector(".maplibregl-canvas")
-      ?? document.querySelector(".mapboxgl-canvas")
-      ?? document.querySelector(".ol-viewport")
-      ?? document.querySelector("#skip-target-map")
-    : document.querySelector(`#skip-target-${target}`);
+  if (target === "map") {
+    focusMapSurface();
+    return;
+  }
+  // 与 React 一致：图层列表 / 图层编辑器直接聚焦对应的可交互容器。
+  const element = document.querySelector(`#skip-target-${target}`);
   if (element instanceof HTMLElement) element.focus();
 }
 
