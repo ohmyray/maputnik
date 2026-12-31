@@ -308,4 +308,16 @@ describe("LayerList", () => {
     await wrapper.find("[data-wd-key='layer-list:add-layer']").trigger("click");
     expect(wrapper.find("[data-wd-key='modal:add-layer']").exists()).toBe(true);
   });
+
+  it("图层列表头部按钮保留完整可访问名称与可收起标签包装", () => {
+    const wrapper = mountWithCordis(LayerList, createTestContext());
+    const add = wrapper.find("[data-wd-key='layer-list:add-layer']");
+    expect(add.attributes("aria-label")).toBe("添加图层");
+    expect(add.attributes("title")).toBe("添加图层");
+    expect(add.find(".mut-layer-list__btn-label").text()).toBe("添加图层");
+    const collapse = wrapper.find("[data-wd-key='skip-target-layer-list']");
+    expect(collapse.attributes("aria-label")).toBeTruthy();
+    expect(collapse.find(".mut-layer-list__btn-label").exists()).toBe(true);
+    wrapper.unmount();
+  });
 });

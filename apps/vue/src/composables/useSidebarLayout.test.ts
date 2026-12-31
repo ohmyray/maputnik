@@ -7,6 +7,7 @@ import {
   DEFAULT_LIST_WIDTH,
   MIN_DRAWER_WIDTH,
   MIN_LIST_WIDTH,
+  RESIZE_HANDLE_WIDTH,
   SIDEBAR_LAYOUT_STORAGE_KEY,
   normalizeSidebarWidths,
   useSidebarLayout,
@@ -45,8 +46,8 @@ describe("useSidebarLayout", () => {
 
   it("normalizeSidebarWidths 按视口收缩并保持最小宽度", () => {
     expect(normalizeSidebarWidths(200, 370, 1440)).toEqual({ listWidth: 200, drawerWidth: 370 });
-    // 视口 600 时侧栏最多 400：先压缩编辑器到 200
-    expect(normalizeSidebarWidths(200, 370, 600)).toEqual({ listWidth: 200, drawerWidth: 200 });
+    // 视口 600 时侧栏最多 395（预留地图 200 与 5px 分隔手柄）：先压缩编辑器到 195
+    expect(normalizeSidebarWidths(200, 370, 600)).toEqual({ listWidth: 200, drawerWidth: 195 });
     // 视口 450 时侧栏最多 280：编辑器到 150 后列表收缩到 130
     expect(normalizeSidebarWidths(200, 370, 450)).toEqual({ listWidth: 130, drawerWidth: 150 });
     // 也保证单个面板不低于最小宽度
@@ -96,7 +97,7 @@ describe("useSidebarLayout", () => {
     expect(layout.sidebarWidth.value).toBe(layout.listWidth.value + layout.drawerWidth.value);
     layout.onSidebarKeydown(new KeyboardEvent("keydown", { key: "End" }));
     expect(layout.sidebarWidth.value).toBe(layout.maxSidebarWidth.value);
-    expect(layout.sidebarWidth.value).toBe(1440 - 200);
+    expect(layout.sidebarWidth.value).toBe(1440 - 200 - RESIZE_HANDLE_WIDTH);
 
     layout.resetLayout();
     expect(layout.listWidth.value).toBe(DEFAULT_LIST_WIDTH);

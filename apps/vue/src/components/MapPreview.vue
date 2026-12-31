@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Icon, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { featureColor, MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR } from "@maputnik/map";
 import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
@@ -42,7 +42,31 @@ const results = ref<MapSearchResult[]>([]);
 const searchTouched = ref(false);
 const searching = ref(false);
 const searchError = ref("");
+const activeSearchIndex = ref(-1);
+const searchResultsEl = ref<HTMLElement | null>(null);
 let searchRequestId = 0;
+
+const showSearchResults = computed(() => (
+  results.value.length > 0 || (searchTouched.value && !searching.value && !!searchError.value)
+));
+const activeSearchOptionId = computed(() => (
+  activeSearchIndex.value >= 0 ? `map-search-option-${activeSearchIndex.value}` : undefined
+));
+const searchStatusText = computed(() => {
+  if (searching.value) return "正在搜索地点…";
+  if (results.value.length > 0) return `找到 ${results.value.length} 个地点`;
+  if (searchTouched.value && searchError.value) return searchError.value;
+  return "";
+});
+
+function resetSearchState() {
+  searchRequestId++;
+  searching.value = false;
+  results.value = [];
+  searchTouched.value = false;
+  searchError.value = "";
+  activeSearchIndex.value = -1;
+}
 
 async function runSearch() {
   const q = query.value.trim();
@@ -55,34 +79,87 @@ async function runSearch() {
   searchError.value = "";
   searchTouched.value = true;
   searching.value = true;
+  activeSearchIndex.value = -1;
   try {
     const nextResults = await ctx.map.search(q);
     if (requestId !== searchRequestId) return;
     results.value = nextResults;
+    activeSearchIndex.value = nextResults.length > 0 ? 0 : -1;
     if (nextResults.length === 0) searchError.value = "未找到匹配地点";
   } finally {
     if (requestId === searchRequestId) searching.value = false;
   }
 }
 
-function chooseResult(result: MapSearchResult) {
+function updateActiveSearchIndex(nextIndex: number) {
+  const count = results.value.length;
+  if (count === 0) {
+    activeSearchIndex.value = -1;
+    return;
+  }
+  activeSearchIndex.value = ((nextIndex % count) + count) % count;
+  nextTick(() => {
+    const option = searchResultsEl.value?.querySelector<HTMLElement>(
+      `[data-wd-key="map-search-result:${activeSearchIndex.value}"]`,
+    );
+    option?.scrollIntoView?.({ block: "nearest" });
+  });
+}
+
+function closeSearchResults() {
   searchRequestId++;
   searching.value = false;
-  query.value = result.placeName;
   results.value = [];
   searchTouched.value = false;
   searchError.value = "";
+  activeSearchIndex.value = -1;
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.key === "ArrowDown") {
+    if (results.value.length === 0) return;
+    event.preventDefault();
+    updateActiveSearchIndex(activeSearchIndex.value < 0 ? 0 : activeSearchIndex.value + 1);
+    return;
+  }
+  if (event.key === "ArrowUp") {
+    if (results.value.length === 0) return;
+    event.preventDefault();
+    updateActiveSearchIndex(activeSearchIndex.value <= 0 ? results.value.length - 1 : activeSearchIndex.value - 1);
+    return;
+  }
+  if (event.key === "Enter" && activeSearchIndex.value >= 0) {
+    const result = results.value[activeSearchIndex.value];
+    if (!result) return;
+    event.preventDefault();
+    chooseResult(result);
+    return;
+  }
+  if (event.key === "Escape") {
+    if (showSearchResults.value) {
+      event.preventDefault();
+      closeSearchResults();
+    } else if (query.value || searching.value) {
+      event.preventDefault();
+      clearSearch();
+    }
+  }
+}
+
+function chooseResult(result: MapSearchResult) {
+  resetSearchState();
+  query.value = result.placeName;
   ctx.map.flyToSearchResult(result);
 }
 
 function clearSearch() {
-  searchRequestId++;
-  searching.value = false;
+  resetSearchState();
   query.value = "";
-  results.value = [];
-  searchTouched.value = false;
-  searchError.value = "";
 }
+
+watch(query, value => {
+  if (value.trim() === "") resetSearchState();
+});
 
 /* ------------------------------ 弹窗分组 ------------------------------ */
 
@@ -250,24 +327,52 @@ function closeMapError() {
         v-model="query"
         class="mut-input mut-map-preview__search-input"
         type="search"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="map-search-results-list"
+        :aria-expanded="showSearchResults"
+        :aria-activedescendant="activeSearchOptionId"
+        autocomplete="off"
+        spellcheck="false"
         placeholder="搜索地点…"
         aria-label="搜索地点"
         data-wd-key="map-search-input"
+        @keydown="onSearchKeydown"
       />
       <button type="submit" class="mut-btn mut-map-preview__search-btn" data-wd-key="map-search-submit">
         {{ searching ? "…" : "搜索" }}
       </button>
       <button v-if="query || results.length" type="button" class="mut-link-btn" aria-label="清除搜索" @click="clearSearch">清除</button>
-      <div v-if="results.length || (searchTouched && !searching && searchError)" class="mut-map-preview__search-results" data-wd-key="map-search-results">
+      <span class="mut-visually-hidden" role="status" aria-live="polite" data-wd-key="map-search-status">{{ searchStatusText }}</span>
+      <div v-if="showSearchResults" class="mut-map-preview__search-results" data-wd-key="map-search-results">
+        <div v-if="results.length > 1" class="mut-map-preview__search-count">找到 {{ results.length }} 个地点</div>
         <p v-if="searchError" class="mut-map-preview__search-empty">{{ searchError }}</p>
-        <button
-          v-for="(result, index) in results"
-          :key="result.id"
-          type="button"
-          class="mut-map-preview__search-item"
-          :data-wd-key="`map-search-result:${index}`"
-          @click="chooseResult(result)"
-        >{{ result.placeName }}</button>
+        <div
+          v-if="results.length"
+          id="map-search-results-list"
+          ref="searchResultsEl"
+          class="mut-map-preview__search-list"
+          role="listbox"
+          aria-label="地点搜索结果"
+        >
+          <button
+            v-for="(result, index) in results"
+            :id="`map-search-option-${index}`"
+            :key="result.id"
+            type="button"
+            role="option"
+            :aria-selected="index === activeSearchIndex"
+            class="mut-map-preview__search-item"
+            :class="{ 'is-active': index === activeSearchIndex }"
+            :data-wd-key="`map-search-result:${index}`"
+            @mouseenter="activeSearchIndex = index"
+            @focus="activeSearchIndex = index"
+            @click="chooseResult(result)"
+          >
+            <Icon name="map-pin" :size="13" class="mut-map-preview__search-item-icon" />
+            <span class="mut-map-preview__search-item-label">{{ result.placeName }}</span>
+          </button>
+        </div>
       </div>
     </form>
 

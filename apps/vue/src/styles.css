@@ -1699,3 +1699,105 @@ body {
 .mut-map-preview__canvas .ol-rotate {
   top: 108px;
 }
+
+/* ==========================================================================
+   地图搜索结果键盘高亮与窄地图面板适配
+   ========================================================================== */
+
+.mut-map-preview {
+  container-type: inline-size;
+  container-name: map-preview;
+}
+
+.mut-map-preview__search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mut-map-preview__search-count {
+  margin: 0 0 4px;
+  padding: 2px 8px 5px;
+  border-bottom: 1px solid var(--mut-border);
+  color: var(--mut-text-muted);
+  font-size: 10.5px;
+}
+
+.mut-map-preview__search-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.mut-map-preview__search-item-icon {
+  flex: 0 0 auto;
+  color: var(--mut-text-faint);
+}
+
+.mut-map-preview__search-item-label {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.35;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mut-map-preview__search-item.is-active,
+.mut-map-preview__search-item:hover,
+.mut-map-preview__search-item:focus-visible {
+  background: var(--mut-accent-soft);
+  color: var(--mut-accent-fg);
+}
+
+.mut-map-preview__search-item.is-active .mut-map-preview__search-item-icon,
+.mut-map-preview__search-item:hover .mut-map-preview__search-item-icon,
+.mut-map-preview__search-item:focus-visible .mut-map-preview__search-item-icon {
+  color: var(--mut-accent-fg);
+}
+
+.mut-map-preview__search-item:focus-visible {
+  outline: 2px solid var(--mut-accent-fg);
+  outline-offset: -2px;
+}
+
+/* 地图面板被拖到较窄时，将搜索框移到底部，结果列表向上展开，避免与右上角缩放/导航控件重叠 */
+@container map-preview (max-width: 420px) {
+  .mut-map-preview__hud {
+    max-width: calc(100% - 104px);
+  }
+
+  .mut-map-preview__search {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    width: calc(100% - 16px);
+  }
+
+  .mut-map-preview__search-input {
+    min-width: 0;
+  }
+
+  .mut-map-preview__search-results {
+    top: auto;
+    bottom: calc(100% + 6px);
+    max-height: min(220px, 45vh);
+  }
+
+  .mut-map-preview__error {
+    bottom: 50px;
+    max-height: 80px;
+  }
+}
+
+@container map-preview (max-width: 320px) {
+  .mut-map-preview__title {
+    display: none;
+  }
+
+  .mut-map-preview__hud {
+    max-width: calc(100% - 104px);
+  }
+}

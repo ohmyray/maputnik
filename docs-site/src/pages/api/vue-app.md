@@ -178,7 +178,9 @@ export function calculateVisibleToolbarCount(
 - 根节点 `data-wd-key="map-preview-panel"`，内部 `maplibre:map` / `maplibre:container` 对应 React 键名。
 - `onMounted` 调用 `ctx.map.attach(container)`，`onBeforeUnmount` 调用 `ctx.map.detach()`；不再直接导入或操作任何地图引擎实例。
 - 通过 `useMapState(ctx)` 获取 `zoom`、`center`、`error`、`ready`、`mode` 等响应式状态，渲染缩放/坐标读数、检查器徽标 `map-inspect-badge` 与错误提示（如 Mapbox 缺令牌指引）。
-- 搜索表单：`map-search-input`、`map-search-submit`、`map-search-results`、`map-search-result:<index>`，调用 `ctx.map.search` 与 `ctx.map.flyToSearchResult`。每个搜索请求带递增请求号，只有最新请求能写入结果/错误并结束加载态；清空搜索或选择结果会取消在途请求并重置加载态，迟到响应不会复活旧结果。
+- 搜索表单：`map-search-input`、`map-search-submit`、`map-search-results`、`map-search-result:<index>`、`map-search-status`，调用 `ctx.map.search` 与 `ctx.map.flyToSearchResult`。每个搜索请求带递增请求号，只有最新请求能写入结果/错误并结束加载态；清空搜索或选择结果会取消在途请求并重置加载态，迟到响应不会复活旧结果。
+- 搜索无障碍与键盘：输入框为 `role="combobox"`（`aria-autocomplete="list"`、`aria-controls="map-search-results-list"`、`aria-expanded`、`aria-activedescendant`），结果列表为 `role="listbox"`，每项为带地图定位图标的 `role="option"`；结果加载后默认激活首项，`ArrowDown`/`ArrowUp` 循环移动活跃项并滚动到可见位置，`Enter` 选择当前活跃项，`Escape` 先关闭结果面板并保留查询、再次按下清空查询；手动清空输入框会立即关闭旧结果并取消在途请求；多条结果时结果面板顶部显示「找到 N 个地点」，隐藏的 `role="status" aria-live="polite"` 区域播报搜索中/结果数/错误信息。
+- 窄地图面板适配：地图预览是名为 `map-preview` 的尺寸容器（`container-type: inline-size`）。宽度不超过 420px 时搜索框自动移到底部（结果面板向上展开、错误条随之上移），HUD 限制宽度预留右上角控件空间；不超过 320px 时隐藏标题胶囊只保留缩放读数，从而在最小 200px 地图宽度下与右上角缩放/导航控件互不重叠。
 - 监听 `map/click`、`map/hover` 等事件显示要素弹窗：`feature-layer-popup`、`feature-property-popup`、`map-popup-layer:<layerId>`。
 - 右键菜单等交互可在源码中查看完整事件绑定。
 
@@ -215,6 +217,7 @@ export const MIN_LIST_WIDTH = 100;
 export const MIN_DRAWER_WIDTH = 150;
 export const MIN_SIDEBAR_WIDTH = 280;
 export const MIN_MAP_WIDTH = 200;
+export const RESIZE_HANDLE_WIDTH = 5;
 export const SIDEBAR_LAYOUT_STORAGE_KEY = "maputnik:vue:sidebar-layout";
 
 export type SidebarResizeHandle = "inner" | "sidebar";
@@ -242,7 +245,7 @@ export function normalizeSidebarWidths(
 export function useSidebarLayout(): SidebarLayout;
 ```
 
-`normalizeSidebarWidths` 先对列表/编辑器宽度取整并钳制到各自最小/最大值（列表 100–800、编辑器 150–1200），再确保两者之和不超过 `viewportWidth - 200`（优先削减编辑器宽度，再削减列表宽度），最后保证总侧栏至少 `MIN_SIDEBAR_WIDTH`（窄视口下以地图最小 200px 为上限）。宽度持久化到 `localStorage["maputnik:vue:sidebar-layout"]`，键盘步长 10px、`Shift` 大步长 50px。
+`normalizeSidebarWidths` 先对列表/编辑器宽度取整并钳制到各自最小/最大值（列表 100–800、编辑器 150–1200），再确保两者之和不超过 `viewportWidth - 200 - RESIZE_HANDLE_WIDTH`（为地图最小 200px 与 5px 分隔手柄预留空间，优先削减编辑器宽度，再削减列表宽度），最后保证总侧栏至少 `MIN_SIDEBAR_WIDTH`（窄视口下以地图最小 200px 为上限）。`maxSidebarWidth` 采用同一上限，因此键盘 `End` 把侧栏拖到最大时地图面板仍完整落在视口内。宽度持久化到 `localStorage["maputnik:vue:sidebar-layout"]`，键盘步长 10px、`Shift` 大步长 50px。
 
 ## 示例插件
 

@@ -14,6 +14,8 @@ export const MIN_LIST_WIDTH = 100;
 export const MIN_DRAWER_WIDTH = 150;
 export const MIN_SIDEBAR_WIDTH = 280;
 export const MIN_MAP_WIDTH = 200;
+/** 侧栏与地图之间的分隔手柄宽度，与 styles.css 中 `.mut-app__resize-handle` 保持一致。 */
+export const RESIZE_HANDLE_WIDTH = 5;
 export const SIDEBAR_LAYOUT_STORAGE_KEY = "maputnik:vue:sidebar-layout";
 
 const MAX_LIST_WIDTH = 800;
@@ -68,7 +70,10 @@ export function normalizeSidebarWidths(
   let list = clamp(Math.round(listWidth), MIN_LIST_WIDTH, MAX_LIST_WIDTH);
   let drawer = clamp(Math.round(drawerWidth), MIN_DRAWER_WIDTH, MAX_DRAWER_WIDTH);
 
-  const maxSidebar = Math.max(MIN_SIDEBAR_WIDTH, Math.round(viewportWidth) - MIN_MAP_WIDTH);
+  const maxSidebar = Math.max(
+    MIN_SIDEBAR_WIDTH,
+    Math.round(viewportWidth) - MIN_MAP_WIDTH - RESIZE_HANDLE_WIDTH,
+  );
   let excess = list + drawer - maxSidebar;
   if (excess > 0) {
     const drawerCut = Math.min(excess, Math.max(0, drawer - MIN_DRAWER_WIDTH));
@@ -118,7 +123,9 @@ export function useSidebarLayout(): SidebarLayout {
   const drawerWidth = computed(() => effective.value.drawerWidth);
   const sidebarWidth = computed(() => listWidth.value + drawerWidth.value);
   const minSidebarWidth = computed(() => Math.max(MIN_SIDEBAR_WIDTH, listWidth.value + MIN_DRAWER_WIDTH));
-  const maxSidebarWidth = computed(() => Math.max(minSidebarWidth.value, viewportWidth.value - MIN_MAP_WIDTH));
+  const maxSidebarWidth = computed(() => (
+    Math.max(minSidebarWidth.value, viewportWidth.value - MIN_MAP_WIDTH - RESIZE_HANDLE_WIDTH)
+  ));
 
   function commit(list: number, drawer: number) {
     const next = normalizeSidebarWidths(list, drawer, viewportWidth.value);

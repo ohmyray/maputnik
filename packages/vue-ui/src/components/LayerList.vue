@@ -294,19 +294,22 @@ watch(() => state.selectedLayerIndex.value, async () => {
         type="button"
         class="mut-btn mut-layer-list__collapse-all"
         :title="allCollapsed ? t('Expand') : t('Collapse')"
+        :aria-label="allCollapsed ? t('Expand') : t('Collapse')"
         v-show="!layerFilterActive"
         :disabled="layerFilterActive"
         data-wd-key="skip-target-layer-list"
         @click="toggleAllGroups"
-      >{{ allCollapsed ? t("Expand") : t("Collapse") }}</button>
+      ><span class="mut-layer-list__btn-label">{{ allCollapsed ? t("Expand") : t("Collapse") }}</span></button>
       <button
         type="button"
         class="mut-btn mut-btn--primary mut-layer-list__add-layer"
+        :aria-label="t('Add Layer')"
+        :title="t('Add Layer')"
         data-wd-key="layer-list:add-layer"
         @click="addModalOpen = true"
       >
         <Icon name="plus" :size="14" />
-        {{ t("Add Layer") }}
+        <span class="mut-layer-list__btn-label">{{ t("Add Layer") }}</span>
       </button>
     </header>
 

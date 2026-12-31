@@ -467,4 +467,67 @@ describe("MapPreview 组件", () => {
     expect(wrapper.find(".mut-map-preview__search-empty").exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it("搜索结果显示组合框语义并支持方向键、回车选择与 Escape 关闭", async () => {
+    const items = [
+      { id: "a", placeName: "第一公园", center: [113.21, 23.11] as [number, number], bbox: [113.2, 23.1, 113.22, 23.12] as [number, number, number, number] },
+      { id: "b", placeName: "第二公园", center: [113.22, 23.12] as [number, number], bbox: [113.21, 23.11, 113.23, 23.13] as [number, number, number, number] },
+      { id: "c", placeName: "第三公园", center: [113.23, 23.13] as [number, number], bbox: [113.22, 23.12, 113.24, 23.14] as [number, number, number, number] },
+    ];
+    const searchProvider = vi.fn(async () => items);
+    const { ctx, getMap } = createCtx({ searchProvider });
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    const input = wrapper.find("[data-wd-key='map-search-input']");
+    const submit = () => wrapper.find("form").trigger("submit");
+
+    await input.setValue("公园");
+    await submit();
+    await flushPromises();
+    expect(input.attributes("role")).toBe("combobox");
+    expect(input.attributes("aria-expanded")).toBe("true");
+    expect(input.attributes("aria-activedescendant")).toBe("map-search-option-0");
+    expect(wrapper.find("[data-wd-key='map-search-results'] [role='listbox']").exists()).toBe(true);
+    const options = wrapper.findAll("[role='option']");
+    expect(options).toHaveLength(3);
+    expect(options[0].attributes("aria-selected")).toBe("true");
+    expect(options[0].classes()).toContain("is-active");
+    expect(wrapper.find(".mut-map-preview__search-count").text()).toContain("3");
+    expect(wrapper.find("[data-wd-key='map-search-status']").text()).toContain("3 个地点");
+
+    await input.trigger("keydown", { key: "ArrowDown" });
+    expect(input.attributes("aria-activedescendant")).toBe("map-search-option-1");
+    expect(wrapper.findAll("[role='option']")[1].classes()).toContain("is-active");
+    await input.trigger("keydown", { key: "ArrowUp" });
+    expect(input.attributes("aria-activedescendant")).toBe("map-search-option-0");
+    await input.trigger("keydown", { key: "ArrowUp" });
+    expect(input.attributes("aria-activedescendant")).toBe("map-search-option-2");
+
+    await input.trigger("keydown", { key: "Enter" });
+    expect((input.element as HTMLInputElement).value).toBe("第三公园");
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    expect(input.attributes("aria-expanded")).toBe("false");
+    expect(map.cameraCalls[0]![0]).toBe("fitBounds");
+
+    // Escape 先关闭结果并保留查询，再按一次清空查询
+    await input.setValue("公园");
+    await submit();
+    await flushPromises();
+    await input.trigger("keydown", { key: "Escape" });
+    expect((input.element as HTMLInputElement).value).toBe("公园");
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    await input.trigger("keydown", { key: "Escape" });
+    expect((input.element as HTMLInputElement).value).toBe("");
+
+    // 手动清空输入框会关闭旧结果并取消在途搜索
+    await input.setValue("公园");
+    await submit();
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(true);
+    await input.setValue("");
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    wrapper.unmount();
+  });
 });

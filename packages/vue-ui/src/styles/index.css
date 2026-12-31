@@ -3217,3 +3217,72 @@
 .mut-source-card .mut-json-editor__host .cm-editor {
   max-height: 200px;
 }
+
+/* 图层列表容器查询：侧栏被拖到最小宽度时收起展开全部文字、把添加按钮收成图标并隐藏类型徽标，
+   避免头部与列表横向溢出，同时保留完整 aria-label/title。 */
+.mut-layer-list {
+  container-type: inline-size;
+  container-name: layer-list;
+}
+
+@container layer-list (max-width: 150px) {
+  .mut-panel-header {
+    gap: 3px;
+    padding: 6px 6px 6px 8px;
+  }
+
+  .mut-panel-header__title {
+    gap: 4px;
+  }
+
+  .mut-layer-list__collapse-all {
+    display: none;
+  }
+
+  .mut-layer-list__add-layer {
+    flex-shrink: 0;
+    justify-content: center;
+    width: 24px;
+    padding: 0;
+  }
+
+  .mut-layer-list__add-layer .mut-layer-list__btn-label {
+    display: none;
+  }
+
+  .mut-layer-list__add {
+    gap: 4px;
+    padding: 5px 6px 6px;
+  }
+
+  .mut-layer-list__add .mut-select {
+    min-width: 0;
+    padding: 2px 4px;
+  }
+
+  .mut-layer-list__quick-add {
+    flex-basis: 24px;
+    width: 24px;
+  }
+
+  .mut-layer-list__filter {
+    margin: 5px 6px 1px;
+  }
+
+  .mut-list-filter__icon {
+    width: 20px;
+  }
+
+  .mut-layer-item__vis {
+    width: 22px;
+  }
+
+  .mut-layer-item__main {
+    gap: 3px;
+    padding-right: 2px;
+  }
+
+  .mut-layer-item__type {
+    display: none;
+  }
+}
