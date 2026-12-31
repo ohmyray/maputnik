@@ -14,6 +14,7 @@ import {
   SITE_NAME,
 } from "../site-meta";
 import { SiteFooter, SiteHeader } from "./site-chrome";
+import { copyTextToClipboard } from "../clipboard";
 
 export interface DocHeading {
   level: number;
@@ -34,6 +35,30 @@ function ArrowIcon(props: { direction: "left" | "right" }) {
   return (
     <svg className="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
       <path d={path} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ArrowUpIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+      <path
+        d="M8 12.5V3.5M4 7.5l4-4 4 4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 4.6V8l2.3 1.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -63,7 +88,13 @@ function TableOfContents(props: { headings: DocHeading[]; activeSlug?: string })
 export default function DocsLayout(props: DocsLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSlug, setActiveSlug] = useState("");
+  const [readingProgress, setReadingProgress] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const [readingMinutes, setReadingMinutes] = useState<number | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const sidebarCloseRef = useRef<HTMLButtonElement | null>(null);
+  const menuToggleRef = useRef<HTMLButtonElement | null>(null);
   const currentNavItem = getCurrentNavItem(props.location);
   const adjacent = getAdjacentNavItems(props.location);
   const currentPath = normalizePath(props.location?.pathname);
@@ -82,6 +113,71 @@ export default function DocsLayout(props: DocsLayoutProps) {
 
   useEffect(() => {
     setSidebarOpen(false);
+    const sidebar = sidebarRef.current;
+    const activeLink = sidebar?.querySelector<HTMLElement>(".docs-nav-link.is-active");
+    if (!sidebar || !activeLink || window.matchMedia("(max-width: 900px)").matches) return;
+    const sidebarRect = sidebar.getBoundingClientRect();
+    const linkRect = activeLink.getBoundingClientRect();
+    const margin = 16;
+    if (linkRect.top < sidebarRect.top + margin) {
+      sidebar.scrollTop -= sidebarRect.top + margin - linkRect.top;
+    } else if (linkRect.bottom > sidebarRect.bottom - margin) {
+      sidebar.scrollTop += linkRect.bottom - (sidebarRect.bottom - margin);
+    }
+  }, [currentPath]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => {
+      sidebarCloseRef.current?.focus({ preventScroll: true });
+    }, 60);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setSidebarOpen(false);
+      menuToggleRef.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateReadingState = () => {
+      frame = 0;
+      const scrollTop = window.scrollY;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const nextProgress = maxScroll > 0 ? Math.min(100, Math.max(0, Math.round((scrollTop / maxScroll) * 100))) : 0;
+      setReadingProgress((previous) => (previous === nextProgress ? previous : nextProgress));
+      setShowBackToTop(scrollTop > 480);
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateReadingState);
+    };
+    updateReadingState();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [currentPath]);
+
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+    const text = article.innerText || article.textContent || "";
+    const cjkCount = (text.match(/[\u3400-\u9fff]/g) || []).length;
+    const latinWords = (text.replace(/[\u3400-\u9fff]/g, " ").match(/[A-Za-z0-9_]+/g) || []).length;
+    const minutes = Math.max(1, Math.ceil(cjkCount / 400 + latinWords / 200));
+    setReadingMinutes(minutes);
   }, [currentPath]);
 
   useEffect(() => {
@@ -134,32 +230,9 @@ export default function DocsLayout(props: DocsLayoutProps) {
       const handleCopy = async () => {
         const code = pre.querySelector("code");
         const text = code ? code.innerText || code.textContent || "" : pre.innerText || "";
-        let copied = false;
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(text);
-            copied = true;
-          }
-        } catch {
-          copied = false;
-        }
-        if (!copied) {
-          const textarea = document.createElement("textarea");
-          textarea.value = text;
-          textarea.setAttribute("readonly", "");
-          textarea.style.position = "fixed";
-          textarea.style.opacity = "0";
-          document.body.appendChild(textarea);
-          textarea.select();
-          try {
-            document.execCommand("copy");
-          } catch {
-            // Ignore unsupported clipboard fallbacks.
-          }
-          textarea.remove();
-        }
+        const copied = await copyTextToClipboard(text);
         button.textContent = copied ? "已复制" : "复制失败";
-        button.classList.add("is-copied");
+        button.classList.toggle("is-copied", copied);
         window.clearTimeout(resetTimer);
         resetTimer = window.setTimeout(() => {
           button.textContent = "复制";
@@ -196,6 +269,26 @@ export default function DocsLayout(props: DocsLayoutProps) {
         跳到正文
       </a>
 
+      <div className="reading-progress" aria-hidden="true">
+        <span
+          className="reading-progress-bar"
+          style={{ transform: `scaleX(${readingProgress / 100})` }}
+        />
+      </div>
+      <button
+        type="button"
+        className={`back-to-top${showBackToTop ? " is-visible" : ""}`}
+        onClick={() => {
+          const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+        }}
+        aria-label="回到顶部"
+        title="回到顶部"
+        tabIndex={showBackToTop ? 0 : -1}
+      >
+        <ArrowUpIcon />
+      </button>
+
       <div className="site-shell">
         <SiteHeader location={props.location} />
 
@@ -210,6 +303,7 @@ export default function DocsLayout(props: DocsLayoutProps) {
 
           <aside
             id="docs-sidebar"
+            ref={sidebarRef}
             className={`docs-sidebar${sidebarOpen ? " is-open" : ""}`}
             aria-label="文档目录"
           >
@@ -217,8 +311,12 @@ export default function DocsLayout(props: DocsLayoutProps) {
               <span className="docs-sidebar-kicker">Maputnik 文档</span>
               <button
                 type="button"
+                ref={sidebarCloseRef}
                 className="sidebar-close"
-                onClick={() => setSidebarOpen(false)}
+                onClick={() => {
+                  setSidebarOpen(false);
+                  menuToggleRef.current?.focus({ preventScroll: true });
+                }}
                 aria-label="关闭导航"
               >
                 &times;
@@ -254,6 +352,7 @@ export default function DocsLayout(props: DocsLayoutProps) {
             <div className="docs-mobile-bar">
               <button
                 type="button"
+                ref={menuToggleRef}
                 className="menu-toggle"
                 onClick={() => setSidebarOpen((open) => !open)}
                 aria-expanded={sidebarOpen}
@@ -267,17 +366,25 @@ export default function DocsLayout(props: DocsLayoutProps) {
 
             <main id="main-content" className="docs-main">
               <div className="docs-article-column">
-                <nav className="docs-breadcrumb" aria-label="面包屑">
-                  <a href="/">首页</a>
-                  <span aria-hidden="true">/</span>
-                  <a href="/overview/">文档</a>
-                  {currentNavItem?.groupTitle ? (
-                    <>
-                      <span aria-hidden="true">/</span>
-                      <span>{currentNavItem.groupTitle}</span>
-                    </>
+                <div className="docs-article-topbar">
+                  <nav className="docs-breadcrumb" aria-label="面包屑">
+                    <a href="/">首页</a>
+                    <span aria-hidden="true">/</span>
+                    <a href="/overview/">文档</a>
+                    {currentNavItem?.groupTitle ? (
+                      <>
+                        <span aria-hidden="true">/</span>
+                        <span>{currentNavItem.groupTitle}</span>
+                      </>
+                    ) : null}
+                  </nav>
+                  {readingMinutes ? (
+                    <span className="reading-time" aria-label={`预计阅读时间约 ${readingMinutes} 分钟`}>
+                      <ClockIcon />
+                      约 {readingMinutes} 分钟
+                    </span>
                   ) : null}
-                </nav>
+                </div>
 
                 {tocHeadings.length > 0 ? (
                   <details className="toc-mobile">

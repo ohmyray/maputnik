@@ -86,7 +86,7 @@ npm run docs:serve
 npm run docs:smoke
 ```
 
-检查范围：首页与主题切换持久化、搜索弹窗（点击/`⌘K`/方向键/Enter/Esc）、搜索结果跳转到章节锚点、从 `navigation.ts` 读取的全部文档路由与侧栏高亮、搜索索引全部章节锚点与页面 DOM ID 的对应关系、TOC/标题锚点/复制按钮/上一页下一页、站内链接、外链 `target`/`rel`、404、移动端侧栏与横向溢出、桌面关键页横向溢出以及控制台错误。
+检查范围：首页与主题切换持久化、图标主题按钮、首页快捷命令复制反馈与阅读路径步骤、搜索弹窗（点击/`⌘K`/方向键/Enter/Esc、活动项 `aria-activedescendant`、结果计数、空状态清除搜索）、搜索结果跳转到章节锚点、从 `navigation.ts` 读取的全部文档路由与侧栏高亮、搜索索引全部章节锚点与页面 DOM ID 的对应关系、TOC/标题锚点/复制按钮/上一页下一页、阅读进度/预计阅读时长/回到顶部、站内链接、外链 `target`/`rel`、404 常用入口、移动端侧栏（`visibility` 焦点隔离、锁定 body 滚动、`Escape` 关闭并归还焦点）与横向溢出、桌面关键页横向溢出以及控制台错误。
 
 - 默认访问 `http://localhost:8895`，可用 `DOCS_BASE_URL` 指向其他预览地址；
 - 优先使用 Playwright 默认浏览器；默认浏览器不可用时自动查找 Playwright 缓存中的 `chrome-headless-shell` / `chrome` / `Chromium`（Windows 缓存位于 `%LOCALAPPDATA%\ms-playwright`，匹配 `.exe`），也可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 显式指定；
@@ -116,12 +116,13 @@ docs-site/
     │   └── maintenance/*.md
     ├── components/
     │   ├── markdown-wrapper.tsx   Markdown 页面包装器（读取 frontMatter.headings）
-    │   ├── docs-layout.tsx        文档布局（侧栏、右侧页内目录、代码复制、上下页、元信息）
-    │   ├── site-chrome.tsx        页头、Logo、主题切换、页脚
-    │   ├── search-dialog.tsx      站内搜索弹窗（⌘K / Ctrl+K、方向键、高亮）
-    │   ├── home-page.tsx          首页
-    │   └── not-found-page.tsx     404 内容
+    │   ├── docs-layout.tsx        文档布局（侧栏、右侧页内目录、代码复制、阅读进度、回到顶部、上下页、元信息）
+    │   ├── site-chrome.tsx        页头、Logo、图标主题切换、页脚
+    │   ├── search-dialog.tsx      站内搜索弹窗（⌘K / Ctrl+K、方向键、高亮、焦点循环、空状态）
+    │   ├── home-page.tsx          首页（快捷命令复制、阅读路径步骤）
+    │   └── not-found-page.tsx     404 内容与常用入口
     ├── navigation.ts              五组导航与 24 篇文档的路由/源路径定义
+    ├── clipboard.ts               剪贴板复制工具（Clipboard API + textarea 回退）
     ├── search.ts                  搜索分词、评分与高亮纯函数
     ├── site-meta.ts               站点名、描述、仓库链接、分支、存储键
     ├── types.ts                   BatfishLocation 类型
@@ -205,20 +206,24 @@ markdown-wrapper.tsx
   ▼
 docs-layout.tsx
   ├─ Helmet：语言、标题、描述、og、favicon
-  ├─ SiteHeader：导航、搜索、主题切换、GitHub
-  ├─ Sidebar：navigation 分组，高亮当前路由
+  ├─ SiteHeader：导航、搜索、图标主题切换、GitHub
+  ├─ Sidebar：navigation 分组，高亮当前路由并自动滚入可视区
+  ├─ 顶部阅读进度条 + 右下角「回到顶部」按钮
   ├─ 正文 .markdown-content：渲染 Markdown 输出
-  │    └─ effect：代码块复制按钮、滚动高亮当前标题
+  │    └─ effect：代码块复制按钮、预计阅读时长、滚动高亮当前标题
   ├─ 页脚：编辑本页（GitHub edit URL）、上一页/下一页
   ├─ 右侧 .docs-toc：h2/h3 页内目录与滚动高亮
+  ├─ 移动端抽屉：锁定滚动、Escape 关闭、焦点归还目录按钮
   └─ SiteFooter
 ```
 
 ## 主题与样式
 
-- 全部主题变量定义在 `src/styles.css` 的 `:root` 与 `:root[data-theme="dark"]`，包括背景、文字、边框、强调色、代码块、阴影与字体。
-- `SiteHeader` 的 `ThemeToggle` 在挂载后读取 `localStorage["maputnik-docs-theme"]` 或系统偏好，点击时切换 `html[data-theme]` 并写回存储；`theme-init.js` 负责首屏防闪烁。
-- 响应式断点：`1120px`（隐藏右侧目录、首页网格降列）、`900px`（隐藏顶部主导航、侧栏变为抽屉、显示移动端目录按钮与页内目录折叠）、`640px`（单列布局、隐藏品牌副标题与主题文字）。
+- 全部主题变量定义在 `src/styles.css` 的 `:root` 与 `:root[data-theme="dark"]`，包括背景、文字、边框、强调色、状态色（success/warning/danger/cyan）、代码块、阴影与字体；采用 UI/UX Pro Max 的 Clean Tech / Minimalist 开发者文档方向（Inter + JetBrains Mono、Tech Blue 主色与中性 Slate 层级、8px 间距节奏）。
+- `SiteHeader` 的 `ThemeToggle` 在挂载后读取 `localStorage["maputnik-docs-theme"]` 或系统偏好，点击时切换 `html[data-theme]` 并写回存储；按钮只显示太阳/月亮 SVG 图标，通过 `aria-label` 与 `title` 提示「切换到浅色/深色模式」；`theme-init.js` 负责首屏防闪烁。
+- 交互反馈：卡片与分页 hover 抬升、按钮/链接 `:focus-visible` 焦点环、搜索弹窗与首页代码窗口入场/复制反馈、`@media (prefers-reduced-motion: reduce)` 关闭过渡与平滑滚动；首页快速开始命令与正文代码块共用 `src/clipboard.ts`。
+- 文档阅读：`DocsLayout` 计算文章预计阅读时长（中文 400 字/分钟、英文/数字 200 词/分钟）显示在面包屑右侧；顶部 3px 渐变阅读进度条随滚动更新；滚动超过 480px 显示右下角「回到顶部」按钮；移动端抽屉关闭时 `visibility: hidden` 避免隐藏链接被键盘聚焦。
+- 响应式断点：`1120px`（隐藏右侧目录、首页网格降列）、`900px`（隐藏顶部主导航、侧栏变为抽屉、显示移动端目录按钮与页内目录折叠）、`640px`（单列布局、隐藏品牌副标题、移动端阅读路径增大触控高度、搜索弹窗与回到顶部按钮收紧边距）。
 - 全部样式为纯 CSS，无外部字体或图片依赖；Logo 与 favicon 为内联/本地 SVG。
 
 ## 站内搜索
@@ -229,8 +234,9 @@ docs-layout.tsx
   - `highlightText(text, tokens)`：按 token 生成高亮片段；
   - `searchDocuments(documents, query, limit)`：标题命中 30 分、描述命中 12 分，章节标题/内容按命中和出现次数加权，按分数排序。
 - 弹窗在 `src/components/search-dialog.tsx`：
-  - 点击页头搜索按钮、首页搜索框或按 `⌘K`（macOS）/ `Ctrl+K`（Windows、Linux）打开；`Esc` 关闭；打开时锁定 body 滚动并聚焦输入框，关闭时归还焦点；页面快捷键提示按平台显示；
-  - 输入过滤结果，`ArrowUp` / `ArrowDown` 循环选择，`Enter` 打开当前项（跳转到章节锚点）；结果列表用 `role="listbox"` / `role="option"`；
+  - 点击页头搜索按钮、首页搜索框或按 `⌘K`（macOS）/ `Ctrl+K`（Windows、Linux）打开；`Esc` 关闭；打开时锁定 body 滚动并聚焦输入框，`Tab` / `Shift+Tab` 在弹窗内循环焦点，关闭时归还焦点；页面快捷键提示按平台显示；
+  - 输入过滤结果，`ArrowUp` / `ArrowDown` 循环选择，`Enter` 打开当前项（跳转到章节锚点）；结果列表用 `role="listbox"` / `role="option"`，输入框通过 `aria-activedescendant` 指向当前活动项；
+  - 底部展示「全部文档 N 篇」或「找到 N 条结果」计数；无结果时显示空状态说明与「清除搜索」按钮（清空并重新聚焦输入框）；
   - 首次打开懒加载 `fetch("/search-index.json")` 并缓存；加载失败显示重试按钮；
   - 弹窗通过 `createPortal` 挂载到 `document.body`。
 - 搜索索引只在构建/开发启动时生成；修改 Markdown 内容后如果只手动刷新页面而未重跑 `search-index`，搜索结果可能滞后。`npm run dev` / `npm run build` 会自动重新生成。
@@ -260,7 +266,7 @@ npm run build
 - [ ] `cd docs-site && npm run search-index` 无缺失页面错误
 - [ ] `npm run typecheck` 通过
 - [ ] `npm run build` 成功，检查 `dist/search-index.json` 存在
-- [ ] `npm run docs:serve` 启动后，在另一终端运行 `npm run docs:smoke` 通过（自动覆盖首页、搜索、主题、全部文档路由、侧栏、TOC、复制按钮、404、移动端与横向溢出）
+- [ ] `npm run docs:serve` 启动后，在另一终端运行 `npm run docs:smoke` 通过（自动覆盖首页、搜索、主题、全部文档路由、侧栏、TOC、复制按钮、阅读进度/回到顶部、404、移动端抽屉与横向溢出）
 - [ ] `npm run dev` 能打开首页与文档页（出现 Batfish 内部的 React 弃用警告属正常），`npm run build` + `serve` 下控制台无错误
 - [ ] 如改动导航/路由，确认旧链接影响并在提交说明中注明
 - [ ] 预览完成后停止 Batfish 服务，`git status` 无 `dist/` 与临时产物

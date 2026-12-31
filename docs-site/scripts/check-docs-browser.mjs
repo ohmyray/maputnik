@@ -7,9 +7,10 @@
  * 4. 若 Playwright 自带浏览器不可用，可设置 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH；
  *    自动回退同时支持 macOS、Linux 与 Windows（%LOCALAPPDATA%\ms-playwright）。
  *
- * 检查项：首页与主题持久化、搜索弹窗键盘流程、搜索结果章节锚点跳转、
- * 导航覆盖的全部文档路由、搜索索引章节锚点与 DOM ID 对应、
- * TOC/复制按钮/上下页、404、移动端侧栏与横向溢出、控制台错误。
+ * 检查项：首页与主题持久化、首页快捷命令复制与阅读路径步骤、搜索弹窗键盘流程、
+ * 搜索空状态与结果计数、搜索结果章节锚点跳转、导航覆盖的全部文档路由、
+ * 搜索索引章节锚点与 DOM ID 对应、TOC/复制按钮/上下页、阅读进度/预计时长/回到顶部、
+ * 404 常用入口、移动端侧栏（锁滚动与 Escape 关闭）与横向溢出、控制台错误。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -143,6 +144,7 @@ ok(
 
 const browser = await launchBrowser();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
 const page = await context.newPage();
 const consoleErrors = [];
 page.on("console", (message) => {
@@ -159,6 +161,20 @@ const homeDocLinks = await page.locator(".docs-card a").count();
 ok(homeDocLinks >= 16, `home docs card links >=16 (got ${homeDocLinks})`);
 ok((await page.locator(".site-nav .site-nav-link").count()) >= 3, "home top nav links");
 ok((await page.locator(".theme-toggle").count()) === 1, "theme toggle exists");
+ok((await page.locator(".theme-toggle svg").count()) === 1, "theme toggle uses an icon");
+ok((await page.locator(".theme-toggle-label").count()) === 0, "theme toggle is icon-only");
+ok((await page.locator(".reading-path-steps").count()) === 3, "home reading paths use step lists");
+ok((await page.locator(".reading-path-index").count()) >= 13, "reading path steps have index badges");
+ok((await page.locator(".reading-path-steps a").first().textContent() || "").trim().startsWith("1"), "reading path starts at step 1");
+await page.locator(".code-window-copy").click();
+await page.waitForFunction(
+  () => (document.querySelector(".code-window-copy")?.textContent || "").trim() !== "复制",
+  null,
+  { timeout: 2000 },
+).catch(() => {});
+const quickCopyLabel = (await page.locator(".code-window-copy").textContent() || "").trim();
+ok(quickCopyLabel === "已复制" || quickCopyLabel === "复制失败", `hero quick-start copy feedback (${quickCopyLabel})`);
+ok((await page.locator(".code-window pre").getAttribute("tabindex")) === "0", "hero code block is keyboard focusable");
 const expectedShortcutLabel = await page.evaluate(() =>
   /Mac|iPhone|iPad|iPod/i.test(`${navigator.platform || ""} ${navigator.userAgent || ""}`) ? "⌘K" : "Ctrl K"
 );
@@ -191,6 +207,8 @@ await page.waitForSelector(".search-result");
 const resultCount = await page.locator(".search-result").count();
 ok(resultCount > 0, "search results for Cordis");
 ok((await page.locator(".search-result mark").count()) > 0, "search highlight mark");
+ok(((await page.locator(".search-count").textContent()) || "").includes("找到"), "search footer shows result count");
+ok(((await page.locator(".search-input").getAttribute("aria-activedescendant")) || "").startsWith("docs-search-option-"), "search input tracks active option");
 ok(
   await page.locator(".search-result").first().evaluate((el) => getComputedStyle(el).display !== "none"),
   "result visible",
@@ -220,6 +238,13 @@ await page.goto(`${base}/`, { waitUntil: "networkidle" });
 await page.locator(".hero-search").click();
 await page.waitForSelector(".search-dialog .search-input");
 await page.waitForFunction(() => document.activeElement === document.querySelector(".search-dialog .search-input"));
+await page.keyboard.type("zzzz-no-such-doc-zzzz");
+await page.waitForSelector(".search-state--empty");
+ok((await page.locator(".search-empty-action").count()) === 1, "search empty state shows clear action");
+ok(((await page.locator(".search-count").textContent()) || "").includes("找到 0 条结果"), "search count shows zero results");
+await page.locator(".search-empty-action").click();
+await page.waitForFunction(() => document.querySelector(".search-dialog .search-input")?.value === "");
+ok(await page.locator(".search-input").evaluate((el) => el === document.activeElement), "clearing search refocuses input");
 await page.keyboard.type("样式校验与 dirtyStyle");
 await page.waitForFunction(
   () => document.querySelector(".search-dialog .search-input")?.value === "样式校验与 dirtyStyle"
@@ -231,6 +256,7 @@ await page.waitForFunction(
 ).catch(() => {});
 const sectionResultHref = await page.locator(".search-result").first().getAttribute("href");
 ok(!!sectionResultHref && sectionResultHref.includes("#"), `section search result has anchor (${sectionResultHref})`);
+ok(((await page.locator(".search-input").getAttribute("aria-activedescendant")) || "") === "docs-search-option-0", "active option id matches first search result");
 await page.locator(".search-result").first().click();
 await page.waitForTimeout(500);
 const landedUrl = new URL(page.url());
@@ -286,6 +312,18 @@ ok((await page.locator("article.markdown-content h2").count()) >= 5, "cordis doc
 ok((await page.locator(".docs-toc .toc-link").count()) >= 5, "right TOC has links");
 ok((await page.locator("article.markdown-content .heading-anchor").count()) >= 5, "heading anchors render");
 ok((await page.locator(".code-copy-button").count()) >= 1, "code copy button injected");
+ok((await page.locator(".reading-time").count()) === 1, "article shows estimated reading time");
+ok(((await page.locator(".reading-time").textContent()) || "").includes("分钟"), "reading time includes minutes");
+ok((await page.locator(".reading-progress").count()) === 1, "article shows reading progress bar");
+const initialProgressTransform = await page.locator(".reading-progress-bar").evaluate((el) => el.style.transform);
+await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+await page.waitForTimeout(350);
+const finalProgressTransform = await page.locator(".reading-progress-bar").evaluate((el) => el.style.transform);
+ok(initialProgressTransform !== finalProgressTransform, `reading progress advances on scroll (${initialProgressTransform} -> ${finalProgressTransform})`);
+ok(await page.locator(".back-to-top").evaluate((el) => el.classList.contains("is-visible") && getComputedStyle(el).visibility === "visible"), "back-to-top appears after scrolling");
+await page.locator(".back-to-top").click();
+await page.waitForFunction(() => window.scrollY < 5, null, { timeout: 2500 }).catch(() => {});
+ok((await page.evaluate(() => window.scrollY)) < 5, "back-to-top scrolls to top");
 const editHref = await page.locator(".docs-edit-link").getAttribute("href");
 ok(
   editHref.includes("/edit/feat/vue-cordis-workspace/docs-site/src/pages/api/cordis.md"),
@@ -334,6 +372,8 @@ response = await page.goto(`${base}/404.html`, { waitUntil: "networkidle" });
 ok(response.status() === 200, "404.html serves");
 ok((await page.locator(".not-found-code").count()) === 1, "404 content rendered");
 ok((await page.locator("h1").textContent()).includes("页面未找到"), "404 heading");
+ok((await page.locator(".not-found-links a").count()) >= 4, "404 shows quick entry links");
+ok((await page.locator(".site-nav-link.is-active").count()) === 0, "404 does not highlight a top nav item");
 const missingResponse = await context.request.get(`${base}/this-does-not-exist/`);
 ok(missingResponse.status() === 404, "unknown route returns 404 status");
 
@@ -348,6 +388,10 @@ ok(
   !(await page.locator(".docs-sidebar").evaluate((el) => el.classList.contains("is-open"))),
   "mobile sidebar closed by default",
 );
+ok(
+  await page.locator(".docs-sidebar").evaluate((el) => getComputedStyle(el).visibility === "hidden"),
+  "closed mobile sidebar is hidden from focus",
+);
 await page.locator(".menu-toggle").click();
 await page.waitForTimeout(300);
 ok(
@@ -356,6 +400,20 @@ ok(
 );
 const sidebarBox = await page.locator(".docs-sidebar").boundingBox();
 ok(sidebarBox && sidebarBox.x >= -1 && sidebarBox.width > 150, "mobile sidebar visible");
+ok(await page.evaluate(() => document.body.style.overflow === "hidden"), "mobile sidebar locks body scroll");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(250);
+ok(
+  !(await page.locator(".docs-sidebar").evaluate((el) => el.classList.contains("is-open"))),
+  "Escape closes mobile sidebar",
+);
+ok(await page.locator(".menu-toggle").evaluate((el) => el === document.activeElement), "mobile sidebar focus returns to toggle");
+await page.locator(".menu-toggle").click();
+await page.waitForTimeout(250);
+ok(
+  await page.locator(".docs-sidebar").evaluate((el) => el.classList.contains("is-open")),
+  "mobile menu reopens sidebar",
+);
 await page.locator(".sidebar-close").click();
 await page.waitForTimeout(250);
 ok(

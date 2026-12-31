@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import type { BatfishLocation } from "../types";
 import {
@@ -11,6 +11,7 @@ import {
 import { SiteFooter, SiteHeader } from "./site-chrome";
 import { openDocsSearch, useSearchShortcutLabel } from "../search-shortcut";
 import { SearchIcon } from "./search-dialog";
+import { copyTextToClipboard } from "../clipboard";
 
 interface HomePageProps {
   location?: BatfishLocation;
@@ -130,6 +131,19 @@ const readingPaths = [
 
 export default function HomePage(props: HomePageProps) {
   const shortcutLabel = useSearchShortcutLabel();
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyResetTimer = useRef(0);
+
+  useEffect(() => {
+    return () => window.clearTimeout(copyResetTimer.current);
+  }, []);
+
+  const handleCopyQuickStart = async () => {
+    const copied = await copyTextToClipboard(quickStartSnippet);
+    setCopyState(copied ? "copied" : "failed");
+    window.clearTimeout(copyResetTimer.current);
+    copyResetTimer.current = window.setTimeout(() => setCopyState("idle"), 1800);
+  };
   return (
     <React.Fragment>
       <Helmet>
@@ -205,8 +219,16 @@ export default function HomePage(props: HomePageProps) {
                       <span />
                     </span>
                     <span className="code-window-title">快速开始</span>
+                    <button
+                      type="button"
+                      className={`code-window-copy${copyState === "copied" ? " is-copied" : ""}`}
+                      onClick={handleCopyQuickStart}
+                      aria-label="复制快速开始命令"
+                    >
+                      {copyState === "copied" ? "已复制" : copyState === "failed" ? "复制失败" : "复制"}
+                    </button>
                   </div>
-                  <pre>
+                  <pre tabIndex={0} aria-label="快速开始命令">
                     <code>{quickStartSnippet}</code>
                   </pre>
                 </div>
@@ -271,10 +293,18 @@ export default function HomePage(props: HomePageProps) {
               {readingPaths.map((path) => (
                 <div className="reading-path-card" key={path.role}>
                   <h3>{path.role}</h3>
-                  <ol>
-                    {path.steps.map(([title, href]) => (
+                  <ol className="reading-path-steps">
+                    {path.steps.map(([title, href], index) => (
                       <li key={href}>
-                        <a href={href}>{title}</a>
+                        <a href={href}>
+                          <span className="reading-path-index" aria-hidden="true">
+                            {index + 1}
+                          </span>
+                          <span>{title}</span>
+                          <span className="reading-path-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </a>
                       </li>
                     ))}
                   </ol>

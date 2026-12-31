@@ -22,6 +22,15 @@ export default function NotFoundPage(props: { location?: BatfishLocation }) {
             <a className="button button--primary" href="/">返回首页</a>
             <a className="button button--secondary" href="/overview/">文档概览</a>
           </div>
+          <div className="not-found-quick">
+            <span className="not-found-quick-label">常用入口</span>
+            <div className="not-found-links">
+              <a href="/getting-started/">快速开始 <span aria-hidden="true">→</span></a>
+              <a href="/design/architecture/">设计文档 <span aria-hidden="true">→</span></a>
+              <a href="/api/cordis/">接口参考 <span aria-hidden="true">→</span></a>
+              <a href="/maintenance/docs-site/">文档站维护 <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
         </main>
         <SiteFooter />
       </div>

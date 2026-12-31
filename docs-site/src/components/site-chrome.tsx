@@ -70,7 +70,7 @@ export function ThemeToggle() {
   };
 
   const isDark = theme === "dark";
-  const label = theme === null ? "主题" : isDark ? "切换到浅色" : "切换到深色";
+  const label = theme === null ? "切换主题" : isDark ? "切换到浅色模式" : "切换到深色模式";
   return (
     <button
       type="button"
@@ -79,8 +79,28 @@ export function ThemeToggle() {
       aria-label={label}
       title={label}
     >
-      <span aria-hidden="true">{isDark ? "\u2600" : "\u263E"}</span>
-      <span className="theme-toggle-label">{theme === null ? "主题" : isDark ? "浅色" : "深色"}</span>
+      {isDark ? (
+        <svg className="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path
+            d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : (
+        <svg className="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <path
+            d="M13.3 10.2A5.7 5.7 0 0 1 5.8 2.7a5.8 5.8 0 1 0 7.5 7.5Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
     </button>
   );
 }
@@ -101,7 +121,8 @@ export function SiteHeader(props: { location?: BatfishLocation }) {
   const isDocsActive =
     currentPath !== "/" &&
     !currentPath.startsWith("/design/") &&
-    !currentPath.startsWith("/api/");
+    !currentPath.startsWith("/api/") &&
+    !currentPath.startsWith("/404");
   const isDesignActive = currentPath.startsWith("/design/");
   const isApiActive = currentPath.startsWith("/api/");
 

@@ -66,6 +66,7 @@ export function DocsSearch() {
   const [activeIndex, setActiveIndex] = useState(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const resultRefs = useRef<Array<HTMLAnchorElement | null>>([]);
 
   const openDialog = useCallback(() => {
@@ -102,16 +103,35 @@ export function DocsSearch() {
     const triggerElement = triggerRef.current;
     document.body.style.overflow = "hidden";
     const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 0);
-    const handleEscape = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    document.addEventListener("keydown", handleEscape);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       window.clearTimeout(focusTimer);
-      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
       triggerElement?.focus({ preventScroll: true });
     };
@@ -170,7 +190,7 @@ export function DocsSearch() {
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <div className="search-dialog" role="dialog" aria-modal="true" aria-label="站内搜索">
+          <div className="search-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label="站内搜索">
             <div className="search-dialog-header">
               <SearchIcon />
               <input
@@ -186,8 +206,10 @@ export function DocsSearch() {
                 onKeyDown={handleInputKeyDown}
                 role="combobox"
                 aria-label="搜索查询"
-                aria-expanded={results.length > 0}
+                aria-autocomplete="list"
+                aria-expanded={open}
                 aria-controls="docs-search-results"
+                aria-activedescendant={results.length > 0 ? `docs-search-option-${activeIndex}` : undefined}
               />
               <button type="button" className="search-close" onClick={() => setOpen(false)} aria-label="关闭搜索">
                 Esc
@@ -210,7 +232,24 @@ export function DocsSearch() {
               ) : !documents ? (
                 <div className="search-state">正在加载搜索索引…</div>
               ) : results.length === 0 ? (
-                <div className="search-state">没有找到匹配“{query}”的内容。</div>
+                <div className="search-state search-state--empty">
+                  <span className="search-state-icon" aria-hidden="true">
+                    <SearchIcon />
+                  </span>
+                  <p className="search-state-title">没有找到匹配“{query}”的内容</p>
+                  <p className="search-state-hint">试试更短的关键词，或检查输入是否有误。</p>
+                  <button
+                    type="button"
+                    className="search-empty-action"
+                    onClick={() => {
+                      setQuery("");
+                      setActiveIndex(0);
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    清除搜索
+                  </button>
+                </div>
               ) : (
                 results.map((result, index) => {
                   const href = result.section?.anchor
@@ -220,6 +259,7 @@ export function DocsSearch() {
                   return (
                     <a
                       key={`${result.document.url}-${result.section?.anchor || "top"}-${index}`}
+                      id={`docs-search-option-${index}`}
                       ref={(element) => {
                         resultRefs.current[index] = element;
                       }}
@@ -250,9 +290,20 @@ export function DocsSearch() {
               )}
             </div>
             <div className="search-footer">
-              <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-              <span><kbd>Enter</kbd> 打开</span>
-              <span><kbd>Esc</kbd> 关闭</span>
+              <span className="search-count" aria-live="polite">
+                {loadError
+                  ? "索引不可用"
+                  : !documents
+                    ? "正在加载…"
+                    : query.trim()
+                      ? `找到 ${results.length} 条结果`
+                      : `全部文档 ${results.length} 篇`}
+              </span>
+              <span className="search-footer-hints">
+                <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+                <span><kbd>Enter</kbd> 打开</span>
+                <span><kbd>Esc</kbd> 关闭</span>
+              </span>
             </div>
           </div>
         </div>,
