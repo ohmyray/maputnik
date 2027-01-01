@@ -74,7 +74,7 @@ describe("SpecValueInput", () => {
     expect(defaulted.emitted("update:modelValue")![0]).toEqual([false]);
   });
 
-  it("enum：短枚举渲染按钮式单选（不包含空选项），选择发送对应值", async () => {
+  it("enum：短枚举渲染原生单选框（不包含空选项），选择发送对应值", async () => {
     const wrapper = mount(SpecValueInput, {
       props: {
         modelValue: "visible",
@@ -83,6 +83,7 @@ describe("SpecValueInput", () => {
       },
     });
     expect(wrapper.find("select").exists()).toBe(false);
+    expect(wrapper.find("fieldset.mut-enum-radio").exists()).toBe(true);
     const radios = wrapper.findAll(".mut-enum-radio input[type='radio']");
     expect(radios.map(radio => (radio.element as HTMLInputElement).value)).toEqual(["visible", "none"]);
     expect(wrapper.text()).toContain("显示");

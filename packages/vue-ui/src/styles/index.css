@@ -1504,7 +1504,7 @@
 .mut-enum-radio {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1513,18 +1513,18 @@
 .mut-enum-radio__option {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border: 1px solid var(--mut-border);
-  border-radius: var(--mut-radius-sm);
-  background: var(--mut-bg);
+  gap: 5px;
+  padding: 0;
+  color: var(--mut-text);
+  font-size: 12px;
   cursor: pointer;
 }
 
-.mut-enum-radio__option.is-selected {
-  border-color: var(--mut-accent-fg);
-  background: var(--mut-accent-soft);
-  color: var(--mut-accent-fg);
+.mut-enum-radio__option input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--mut-accent-fg);
 }
 
 .mut-dynamic-array {
@@ -1703,7 +1703,7 @@
 .mut-layer-item__action:focus-visible,
 .mut-field__doc-btn:focus-visible,
 .maputnik-autocomplete-menu-item:focus-visible,
-.mut-enum-radio__option:focus-within {
+.mut-enum-radio__option input[type="radio"]:focus-visible {
   outline: 2px solid var(--mut-accent-fg);
   outline-offset: 2px;
 }
@@ -2697,11 +2697,12 @@
 }
 
 .mut-enum-radio {
-  gap: 4px;
+  gap: 12px;
 }
 
 .mut-enum-radio__option {
-  padding: 2px 6px;
+  gap: 5px;
+  font-size: 11.5px;
 }
 
 .mut-dynamic-array {

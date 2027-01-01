@@ -3,7 +3,7 @@ import { computed } from "vue";
 
 /**
  * 枚举输入（对应 React InputEnum）：
- * 选项不超过 3 个且所有标签长度之和不超过 20 时渲染按钮式单选框，否则渲染下拉框。
+ * 选项不超过 3 个且所有标签长度之和不超过 20 时渲染原生单选框组，否则渲染下拉框。
  */
 const props = defineProps<{
   modelValue?: string;
