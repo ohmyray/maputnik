@@ -460,6 +460,7 @@ function onLayerJsonChange(value: unknown) {
             :group-fields="visibleFieldsForGroup(group)"
             :errors="layerErrors"
             :highlight-query="propertyFilterQuery"
+            :property-options="Object.keys(filterProperties)"
             @change="onPropertyChange"
           />
 

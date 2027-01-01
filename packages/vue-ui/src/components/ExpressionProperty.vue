@@ -37,7 +37,9 @@ const emit = defineEmits<{
 }>();
 
 const ctx = useCordis();
-const presets = computed(() => ctx.ui.expressionPresets.slice());
+const presets = computed(() => (
+  ctx.ui.expressionPresets.filter(preset => !preset.supports || preset.supports(props.fieldSpec))
+));
 
 const label = computed(() => t(labelFromFieldName(props.fieldName)));
 const errorMessage = computed(() => {

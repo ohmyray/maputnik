@@ -60,10 +60,20 @@ describe("ZoomFunctionPanel", () => {
     expect(wrapper.emitted("update:modelValue")![2]).toEqual([{ base: 1.5, stops: [[0, 1], [8, 5]] }]);
   });
 
-  it("清空 base 会移除 base 字段，清空 zoom 使用停靠点原值", async () => {
+  it("清空 base 会移除 base 字段，清空 zoom 不派发更新并在失焦后恢复原值", async () => {
     const wrapper = mountPanel();
     await wrapper.find("[data-wd-key='function-base'] input").setValue("");
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ stops: [[0, 1], [10, 5]] }]);
+
+    const zoomInput = wrapper.findAll(".mut-stops-table tbody tr")[0].find(".mut-number-input");
+    await zoomInput.trigger("focus");
+    await zoomInput.setValue("");
+    // 清空 zoom 只保留输入框草稿，不生成 [undefined, output] 破坏 zoom 函数形态
+    expect(wrapper.emitted("update:modelValue")).toHaveLength(1);
+    expect((zoomInput.element as HTMLInputElement).value).toBe("");
+    await zoomInput.trigger("blur");
+    expect((zoomInput.element as HTMLInputElement).value).toBe("0");
+    expect(wrapper.emitted("update:modelValue")).toHaveLength(1);
   });
 
   it("修改 zoom 触发重排时稳定 key 跟随停靠点，聚焦输入值不会串行", async () => {

@@ -15,6 +15,7 @@ const props = defineProps<{
   groupFields: string[];
   errors?: MappedLayerErrors;
   highlightQuery?: string;
+  propertyOptions?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -46,6 +47,7 @@ const fields = computed(() => props.groupFields.map((fieldName) => {
       :model-value="field.value"
       :errors="errors"
       :highlight-query="highlightQuery ?? ''"
+      :property-options="propertyOptions ?? []"
       @update:model-value="(value) => emit('change', field.fieldType, field.fieldName, value)"
     />
   </div>

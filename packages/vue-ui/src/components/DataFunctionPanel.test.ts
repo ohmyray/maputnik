@@ -64,6 +64,28 @@ describe("DataFunctionPanel", () => {
     expect(wrapper.emitted("update:modelValue")![1]).toEqual([{ ...categoricalValue, type: "interval" }]);
   });
 
+  it("提供 source 属性候选时 property 使用自动补全并实时提交", async () => {
+    const wrapper = mount(DataFunctionPanel, {
+      props: {
+        fieldName: "fill-color",
+        fieldType: "paint",
+        fieldSpec: colorSpec,
+        modelValue: categoricalValue,
+        propertyOptions: ["kind", "class", "name"],
+      },
+    });
+    const input = wrapper.find("[data-wd-key='function-property'] input");
+    expect(input.attributes("role")).toBe("combobox");
+    await input.trigger("focus");
+    const options = wrapper.findAll("[data-wd-key='function-property'] .maputnik-autocomplete-menu-item");
+    expect(options.map(option => option.text())).toEqual(["kind"]);
+    await input.setValue("");
+    const allOptions = wrapper.findAll("[data-wd-key='function-property'] .maputnik-autocomplete-menu-item");
+    expect(allOptions.map(option => option.text())).toEqual(["kind", "class", "name"]);
+    await allOptions[1].trigger("mousedown");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([{ ...categoricalValue, property: "class" }]);
+  });
+
   it("修改 base、property 与 default", async () => {
     const wrapper = mountPanel();
     await wrapper.find("[data-wd-key='function-base'] input").setValue("2.5");
@@ -92,6 +114,18 @@ describe("DataFunctionPanel", () => {
     const rows = wrapper.findAll(".mut-stops-table tbody tr");
     expect(rows.map(row => row.findAll("input").map(input => (input.element as HTMLInputElement).value)))
       .toEqual([["10", "b", "#00ff00"], ["12", "a", "#ff0000"]]);
+  });
+
+  it("清空停靠点 zoom 不派发更新并在失焦后恢复原值", async () => {
+    const wrapper = mountPanel();
+    const zoomInput = wrapper.findAll(".mut-stops-table tbody tr")[1].find(".mut-number-input");
+    await zoomInput.trigger("focus");
+    await zoomInput.setValue("");
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    expect((zoomInput.element as HTMLInputElement).value).toBe("");
+    await zoomInput.trigger("blur");
+    expect((zoomInput.element as HTMLInputElement).value).toBe("10");
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   });
 
   it("停靠点：修改 zoom、输入值、输出值，添加与删除", async () => {

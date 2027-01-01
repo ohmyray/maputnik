@@ -113,6 +113,8 @@ export interface ExpressionPresetContribution {
   id: string;
   title: string;
   description?: string;
+  /** 仅在返回 true 的属性规范上显示该预设（避免给不兼容类型生成非法表达式） */
+  supports?: (fieldSpec: FieldSpec) => boolean;
   build: (fieldSpec: FieldSpec) => any;
 }
 ```

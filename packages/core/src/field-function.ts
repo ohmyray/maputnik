@@ -254,8 +254,15 @@ export function makeZoomFunction(value: any, fieldSpec: FieldSpec): ZoomFunction
 }
 
 /** 字面量 / zoom 函数 → 数据驱动函数（对应 FieldFunction.makeDataFunction）。 */
-export function makeDataFunction(value: any, fieldSpec: FieldSpec): DataFunctionValue {
-  const functionType = getFieldFunctionType(fieldSpec);
+export function makeDataFunction(value: any, fieldSpec: FieldSpec, functionTypeOverride?: string): DataFunctionValue {
+  const functionType = functionTypeOverride ?? getFieldFunctionType(fieldSpec);
+  if (functionType === "identity") {
+    // identity 数据函数只需要 type/property，不带 base/default/stops
+    const property = value !== null && typeof value === "object" && typeof value.property === "string"
+      ? value.property
+      : "";
+    return { type: "identity", property } as DataFunctionValue;
+  }
   const stopValue = functionType === "categorical" ? "" : 0;
   const fallback = findDefaultFromSpec(fieldSpec);
   const result: DataFunctionValue = {

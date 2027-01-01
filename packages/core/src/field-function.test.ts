@@ -188,6 +188,19 @@ describe("在字面量 / 函数 / 表达式之间转换", () => {
       [{ zoom: 6, value: 0 }, 2],
       [{ zoom: 10, value: 0 }, 2],
     ]);
+
+    // 指定目标类型时使用该类型（缩放函数下拉切换与规范默认类型不同）
+    const categorical = makeDataFunction(fromZoom, numberSpec, "categorical");
+    expect(categorical.type).toBe("categorical");
+    expect(categorical.stops).toEqual([
+      [{ zoom: 6, value: "" }, 2],
+      [{ zoom: 10, value: "" }, 2],
+    ]);
+    expect(makeDataFunction(fromZoom, numberSpec, "identity")).toEqual({ type: "identity", property: "" });
+    expect(makeDataFunction({ type: "identity", property: "kind" }, numberSpec, "identity")).toEqual({
+      type: "identity",
+      property: "kind",
+    });
   });
 
   it("makeExpression / undoExpression / deleteExpression", () => {

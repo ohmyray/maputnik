@@ -81,4 +81,23 @@ describe("ExpressionProperty", () => {
     const wrapper = mountExpression();
     expect(wrapper.find(".mut-expression-presets").exists()).toBe(false);
   });
+
+  it("只渲染 supports 返回 true 的表达式预设", async () => {
+    const ctx = createTestContext();
+    ctx.ui.registerExpressionPreset({
+      id: "color-only",
+      title: "仅颜色",
+      supports: (spec: any) => spec.type === "color",
+      build: () => ["literal", "#fff"],
+    });
+    ctx.ui.registerExpressionPreset({
+      id: "number-only",
+      title: "仅数字",
+      supports: (spec: any) => spec.type === "number",
+      build: () => ["literal", 1],
+    });
+    const wrapper = mountExpression(ctx);
+    const chips = wrapper.findAll(".mut-expression-presets .mut-chip");
+    expect(chips.map(chip => chip.text())).toEqual(["仅颜色"]);
+  });
 });

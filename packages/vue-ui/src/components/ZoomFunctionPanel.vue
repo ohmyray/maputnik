@@ -68,6 +68,9 @@ function onBaseChange(value: unknown) {
 }
 
 function onZoomChange(idx: number, zoom: number | undefined) {
+  // 清空输入框过程中 NumberInput 会派发 undefined；zoom 是必填数字，忽略它让输入框
+  // 在失焦时恢复原值，避免生成 [undefined, output] 后被误判成表达式而切走编辑器。
+  if (zoom === undefined) return;
   const current = stops.value;
   const entries = current.map((stop, index) => ({
     zoom: index === idx ? zoom : stop[0],

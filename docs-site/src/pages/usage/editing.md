@@ -89,7 +89,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - 停靠点表：属性值 → 输出值，可增删改；按 zoom 重排时行跟随停靠点移动，`default` 为 `0`/`false` 时保留；字面量 `0`/`false`/空串转数据函数或缩放函数时不会被规范默认值替换
 - 转为表达式（`convert-to-expression`）按钮
 
-`property` 输入带自动补全，候选项来自当前图层的 source 字段目录（TileJSON + 运行时探测字段）。
+`property` 输入带自动补全：当前图层 source 有字段目录（TileJSON 元数据或运行时探测字段）时使用组合框（`AutocompleteInput`）实时过滤候选项；没有字段目录时退化为普通文本输入。
 
 ### 表达式编辑器
 
@@ -98,7 +98,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - JSON 语法与 `lintByType` / `lintExpression` 语义诊断、lint gutter；CodeMirror 内容区 `.cm-content` 的 `aria-label` 使用当前属性字段标签（如「背景色」），方便读屏用户确认正在编辑的属性。
 - 撤销表达式（`undo-expression`）与删除表达式（`delete-expression`）；无默认值属性转表达式时会生成类型安全的合法 literal 占位（颜色 `#000000`、数字 `0`、枚举首个值、`resolvedImage` 空串、带选项的数组取首项、普通数组 `[1, 1]`、`variableAnchorOffsetCollection` 为 `["center", [0, 0]]`），不会出现非法的 `["literal", null]`，撤销可正常恢复占位字面量，删除回退到样式规范默认值。
 - 10 种图层共 159 个规范字段中，142 个带表达式/高程转换按钮（`FunctionButtons` 按 `zoom` / `elevation` 参数决定）；其余 17 个字段（各类型 `visibility`、`fill-layer-blend`、`line-layer-blend`、`line-gradient`、`heatmap-color`、`heatmap-geometry-mode`、`fill-extrusion-rounded-corner-distance`、`raster-layer-blend`）与 React 版一致不显示转换按钮。
-- 预设按钮区：渲染 `ctx.ui.expressionPresets` 中注册的预设，点击后调用 `preset.build(fieldSpec)` 并写回表达式值。应用内置「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个示例预设。
+- 预设按钮区：渲染 `ctx.ui.expressionPresets` 中通过 `supports(fieldSpec)`（未提供时始终显示）过滤后的预设，点击后调用 `preset.build(fieldSpec)` 并写回表达式值。应用内置「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个示例预设：数值渐变输出限制在 `minimum`/`maximum` 范围内且仅对 `number`/`color` 显示；「按 kind 匹配」仅对 `data-driven` 颜色属性显示；「读取 name 字段」仅对 `data-driven` 属性显示，避免给常量或数值属性生成校验失败的表达式。
 
 ## 过滤器
 

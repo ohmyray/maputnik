@@ -35,6 +35,8 @@ const props = defineProps<{
   modelValue: unknown;
   errors?: MappedLayerErrors;
   highlightQuery?: string;
+  /** 当前图层 source 的属性名候选，透传给数据函数面板做自动补全 */
+  propertyOptions?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -60,8 +62,11 @@ function makeZoom() {
   emit("update:modelValue", makeZoomFunction(props.modelValue, props.fieldSpec));
 }
 
-function makeData() {
-  emit("update:modelValue", makeDataFunction(props.modelValue, props.fieldSpec));
+function makeData(targetType?: string) {
+  emit(
+    "update:modelValue",
+    makeDataFunction(props.modelValue, props.fieldSpec, typeof targetType === "string" ? targetType : undefined),
+  );
 }
 
 function makeExpr() {
@@ -138,6 +143,7 @@ function onBlur() {
       :field-spec="fieldSpec"
       :model-value="modelValue as any"
       :highlight-query="highlightQuery ?? ''"
+      :property-options="propertyOptions ?? []"
       @update:model-value="onChange"
       @convert-to-expression="makeExpr"
     />

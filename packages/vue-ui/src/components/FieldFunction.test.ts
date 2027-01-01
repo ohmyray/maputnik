@@ -105,17 +105,21 @@ describe("FieldFunction", () => {
     expect(wrapper.find("[data-wd-key='convert-to-data-function']").exists()).toBe(false);
 
     await wrapper.find("[data-wd-key='function-type'] select").setValue("categorical");
+    // 下拉选择的函数类型必须生效，而不是总是回退到规范默认类型 exponential
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{
-      type: "exponential",
+      type: "categorical",
       property: "",
       stops: [
-        [{ zoom: 6, value: 0 }, "#ff0000"],
-        [{ zoom: 10, value: 0 }, "#0000ff"],
+        [{ zoom: 6, value: "" }, "#ff0000"],
+        [{ zoom: 10, value: "" }, "#0000ff"],
       ],
     }]);
 
+    await wrapper.find("[data-wd-key='function-type'] select").setValue("identity");
+    expect(wrapper.emitted("update:modelValue")![1]).toEqual([{ type: "identity", property: "" }]);
+
     await wrapper.find("[data-wd-key='convert-to-expression']").trigger("click");
-    const expression = wrapper.emitted("update:modelValue")![1][0] as any[];
+    const expression = wrapper.emitted("update:modelValue")![2][0] as any[];
     expect(expression[0]).toBe("interpolate");
     expect(expression).toContainEqual(["zoom"]);
   });

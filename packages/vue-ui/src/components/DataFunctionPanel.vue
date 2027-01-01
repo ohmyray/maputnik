@@ -20,6 +20,7 @@ import NumberInput from "./NumberInput.vue";
 import Icon from "./Icon.vue";
 import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
+import AutocompleteInput from "./AutocompleteInput.vue";
 
 /**
  * 数据驱动函数面板（对应 React 版 DataProperty.tsx）：
@@ -32,6 +33,8 @@ const props = defineProps<{
   fieldSpec: FieldSpec;
   modelValue: DataFunctionValue;
   highlightQuery?: string;
+  /** 当前图层 source 的属性名候选，用于 property 输入自动补全 */
+  propertyOptions?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -91,6 +94,9 @@ function stopLevel(stop: any): string | number {
 }
 
 function onZoomChange(idx: number, zoom: number | undefined) {
+  // 清空输入框过程中 NumberInput 会派发 undefined；忽略它让输入框失焦时恢复原值，
+  // 避免静默把停靠点 zoom 改成 0 并触发整表重排。
+  if (zoom === undefined) return;
   const stop = stops.value![idx];
   const current = stops.value!;
   const entries = current.map((item, index) => {
@@ -115,6 +121,10 @@ function onDataValueChange(idx: number, value: string | number | undefined) {
     "update:modelValue",
     setDataStop(props.modelValue, props.fieldSpec, idx, { zoom: stopZoom(stop), value }, stop[1]),
   );
+}
+
+function onPropertyAutocomplete(value: string | undefined) {
+  emit("update:modelValue", changeDataProperty(props.modelValue, "property", value ?? ""));
 }
 
 function onCategoricalValueChange(idx: number, event: Event) {
@@ -170,7 +180,16 @@ function onAddStop() {
 
     <div class="mut-function__row" data-wd-key="function-property">
       <label class="mut-function__label">{{ t("Property") }}</label>
+      <AutocompleteInput
+        v-if="propertyOptions?.length"
+        :model-value="modelValue.property ?? ''"
+        :options="propertyOptions"
+        :aria-label="t('Property')"
+        :placeholder="t('Property')"
+        @update:model-value="onPropertyAutocomplete"
+      />
       <input
+        v-else
         class="mut-input"
         type="text"
         :value="modelValue.property ?? ''"
