@@ -26,6 +26,7 @@ packages/vue-ui/src/
 ├── services/ui-service.ts   ctx.ui（UiService）
 ├── i18n.ts + locales/zh.json
 ├── labels.ts                 enumOptionLabel / formatLayerType（枚举值与图层类型中文化）
+├── code-editor-phrases.ts    CodeMirror 折叠/搜索/诊断/补全中文短语（EditorState.phrases）
 ├── styles/index.css         统一 mut- 前缀样式（入口 "@maputnik/vue-ui/style.css"）
 ├── plugins/
 │   ├── layer-list.ts        layerListPlugin（left，order 10）
@@ -197,6 +198,7 @@ export const layerStatsPlugin: Plugin.Object = {
 ### 输入控件族
 
 - `FieldBlock.vue`：统一字段包装（标签、文档折叠、操作插槽、错误、主体）；可见标签带稳定 id 并自动用 `aria-labelledby` 关联主体内未显式命名的 `input` / `select` / `textarea`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件；`MutationObserver` 覆盖动态插入控件）；文档按钮带 `field-doc-button-<label>`、`aria-expanded` 与带字段名、随展开状态同步的本地化 `aria-label`/`title`（「展开属性文档：字段名」/「收起属性文档：字段名」）。
+- `SpecDoc.vue`：支持可选 `docOverride` 本地化覆盖（`ModalGlobalState` 空态用中文说明并保留 `global-state` 文档链接），SDK 支持表行标签经 `t(row.key)` 查词典（如 `basic functionality` →「基础功能」）；`ModalShell` 与 App 的 Escape 处理会忽略已被内部控件 `preventDefault()` 的 keydown，避免 CodeMirror 搜索面板按 Escape 时连带关闭弹窗。
 - `SpecValueInput.vue`：按 `FieldSpec` 分派到 `NumberInput` / `EnumInput` / `ColorInput` / `ArrayInput` / `DynamicArrayInput` / `VariableAnchorOffsetCollectionInput` / `FontListInput` / `SpritePicker` / `AutocompleteInput` / `UrlInput` / `JsonLiteralInput` 等；枚举标签通过 `enumOptionLabel()` 中文化（覆盖全部 72 个 style-spec 枚举值，例如 `点/线/线中心`、`地面/绝对`、`自动/视口 Y/源`、`从不/始终/协作`、`无/大写/小写`）且未收录值回退首字母大写，`visibility` 的 `visible`/`none` 显示为「显示/隐藏」；`DynamicArrayInput` 与 `VariableAnchorOffsetCollectionInput` 的选项同样经 `enumOptionLabel()` 中文化（`水平/垂直`、`中心/左/右/顶部/左上…`）；`LayerEditor`、`ModalAddLayer` 与 `LayerList` 的图层类型选项经 `formatLayerType()` 显示为「背景/填充/线/符号/栅格/圆/三维填充/热力图/山体阴影/颜色浮雕」而 `value` 保持原始规范类型（图层列表徽标同时保留原始类型值作为 `title`）；短枚举（≤3 项且标签总长 ≤20）因此呈现为原生单选框组；`FontListInput` 的输入与移除按钮带本地化行号名称，未设置 `text-font` 时按规范 `default` 展示默认字体栈并可编辑/移除（与 React `InputFont` 对齐）。
 - `NumberInput.vue`：草稿式数字输入（`type="text" inputmode="decimal"`），范围模式同时渲染滑块与文本框，`data-wd-key` 保留在容器并派生 `-range` / `-text`；范围滑块 `aria-label` 使用本地化「范围」后缀。
 - `ColorInput.vue`：色块 + 文本联动，颜色面板支持 HSV/Alpha 与 RGBA/HEX 通道、遮罩关闭、视口边界钳制与 RTL 定位；触发输入带 `aria-haspopup="dialog"` / `aria-expanded` / `aria-controls`，Enter/ArrowDown 打开本地化 `role="dialog"` 并将焦点移入饱和度/明度面板（等待定位 visible 后聚焦），饱和度/明度区域与色相/透明度滑块支持方向键、Shift 10 步、Home/End 等键盘调整并暴露 ARIA 值，面板内 Enter/Escape 关闭并归还触发输入焦点且阻止全局 keyup 失焦。
@@ -250,7 +252,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string, params?: Record<string, string | number>): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 556 个 key，覆盖 10 种图层全部 99 个字段标签、全部 72 个 style-spec 枚举值标签与 10 种图层类型名称）；`labels.ts` 提供共享的 `enumOptionLabel()` 与 `formatLayerType()` 供输入控件、动态数组、锚点集合、图层编辑器与添加图层弹窗统一使用；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 598 个 key，覆盖 10 种图层全部 99 个字段标签、全部 72 个 style-spec 枚举值标签与 10 种图层类型名称）；`labels.ts` 提供共享的 `enumOptionLabel()` 与 `formatLayerType()` 供输入控件、动态数组、锚点集合、图层编辑器与添加图层弹窗统一使用；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。新增 42 个 key 覆盖 CodeMirror 折叠/搜索/诊断/补全短语（`Fold line`/`Unfold line`/`No diagnostics`/`Find`/`Replace` 等）、设置投影与光源锚点（墨卡托/地球/垂直透视、地图/视口）、调试开关（显示瓦片边界/显示碰撞框/显示过度绘制检查/调试工具箱）、数据源类型与地址标签、切片方案（Slippy/OSGeo）、空白样式与全局状态空态说明（`SpecDoc` 支持 `docOverride` 覆盖，SDK 行标签通过 `t(row.key)` 查词典）；`JsonCodeEditor` 在 `EditorState.phrases` 注入 `code-editor-phrases.ts` 的翻译。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染；`params` 支持 `{name}` 与 `\{\{name\}\}` 占位符插值（例如 `{count} validation errors`、`Imported {name}`、`\{\{label\}\} row \{\{row\}\} X offset`）。
 - 界面操作控件统一使用内联 SVG `Icon`（包含新增的 `rotate-ccw`），不再使用 `✕`/`＋`/`↩`/`×` 等依赖系统字体的字形符号。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。

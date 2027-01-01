@@ -39,6 +39,12 @@ const toggles = [
   "showOverdrawInspector",
 ] as const;
 
+const toggleLabels: Record<typeof toggles[number], string> = {
+  showTileBoundaries: "Show tile boundaries",
+  showCollisionBoxes: "Show collision boxes",
+  showOverdrawInspector: "Show overdraw inspector",
+};
+
 function toggle(key: typeof toggles[number], event: Event) {
   emit("update:debug", { [key]: (event.target as HTMLInputElement).checked });
 }
@@ -99,7 +105,7 @@ const osmLink = computed(() => {
               :data-wd-key="`modal:debug.${key}`"
               @change="toggle(key, $event)"
             />
-            <span>{{ key }}</span>
+            <span>{{ t(toggleLabels[key]) }}</span>
           </label>
         </li>
       </ul>
@@ -112,7 +118,7 @@ const osmLink = computed(() => {
               data-wd-key="modal:debug.debugToolbox"
               @change="toggleDebugToolbox"
             />
-            <span>debugToolbox</span>
+            <span>{{ t("Debug toolbox") }}</span>
           </label>
         </li>
       </ul>

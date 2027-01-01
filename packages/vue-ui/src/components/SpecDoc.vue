@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { FieldSpec } from "@maputnik/core";
+import { t } from "../i18n";
 
 /**
  * 字段文档渲染（对应 React 版 Doc.tsx）：
@@ -12,6 +13,8 @@ type InlineToken = PlainToken | { type: "link"; href: string; children: PlainTok
 
 const props = defineProps<{
   fieldSpec?: FieldSpec;
+  /** 本地化文档覆盖（用于空态等不适合直接展示 style-spec 英文原文的场景）。 */
+  docOverride?: string;
 }>();
 
 const INLINE_PATTERN = /\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g;
@@ -46,7 +49,10 @@ function parseInline(text: string, allowLinks = true): InlineToken[] {
   return tokens;
 }
 
-const doc = computed(() => typeof props.fieldSpec?.doc === "string" ? props.fieldSpec.doc : "");
+const doc = computed(() => {
+  if (typeof props.docOverride === "string") return props.docOverride;
+  return typeof props.fieldSpec?.doc === "string" ? props.fieldSpec.doc : "";
+});
 const docTokens = computed(() => parseInline(doc.value));
 
 const valueEntries = computed<Array<{ key: string; doc: string }>>(() => {
@@ -122,7 +128,7 @@ const learnMore = computed(() => {
         </thead>
         <tbody>
           <tr v-for="row in sdkRows" :key="row.key">
-            <td>{{ row.key }}</td>
+            <td>{{ t(row.key) }}</td>
             <td v-for="(cell, index) in row.cells" :key="index">
               <a v-if="cell.href" :href="cell.href" target="_blank" rel="noreferrer">{{ cell.text }}</a>
               <template v-else>{{ cell.text }}</template>

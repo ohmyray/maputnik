@@ -9,6 +9,7 @@ import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { formatJsonForEditor, lintByType } from "@maputnik/core";
 import type { FieldSpec, LintType, TextDiagnostic } from "@maputnik/core";
+import { codeEditorPhrases } from "../code-editor-phrases";
 
 /**
  * JSON / 表达式代码编辑器（CodeMirror 6 封装，对应 React 版 InputJson.tsx）。
@@ -98,6 +99,7 @@ onMounted(() => {
       basicSetup,
       json(),
       EditorState.tabSize.of(2),
+      EditorState.phrases.of(codeEditorPhrases()),
       EditorView.theme({
         "&": { fontSize: "12px", backgroundColor: "var(--mut-bg)", color: "var(--mut-text)" },
         ".cm-editor": { height: "100%" },

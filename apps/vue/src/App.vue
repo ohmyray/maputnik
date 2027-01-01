@@ -172,7 +172,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return false;
 }
 
+let escapeConsumedByWidget = false;
+
 function onKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") escapeConsumedByWidget = event.defaultPrevented;
   const mod = event.metaKey || event.ctrlKey;
   if (!mod) return;
   const key = event.key.toLowerCase();
@@ -190,6 +193,10 @@ function onKeydown(event: KeyboardEvent) {
 function onKeyup(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === "Escape") {
+    if (escapeConsumedByWidget) {
+      escapeConsumedByWidget = false;
+      return;
+    }
     closeModal();
     // 弹窗在 keydown 已关闭并把焦点归还给触发按钮，不能在 keyup 再把该按钮 blur 掉；
     // 仅当 Escape 作用在可编辑控件或地图画布上时取消其焦点。

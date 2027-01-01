@@ -123,7 +123,7 @@ function add() {
           v-model="id"
           class="mut-input mut-input--mono"
           type="text"
-          placeholder="layer-id"
+          :placeholder="t('Layer ID')"
           :aria-label="t('ID')"
           data-wd-key="add-layer.layer-id.input"
           @keydown.enter="add"

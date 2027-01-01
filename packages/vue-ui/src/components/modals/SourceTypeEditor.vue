@@ -190,8 +190,8 @@ function onPromoteIdMapping(value: unknown) {
       </FieldBlock>
       <FieldBlock v-if="!isRasterDemMode" :label="t('Scheme Type')">
         <select class="mut-select" :value="source.scheme ?? 'xyz'" data-wd-key="modal:sources.add.scheme_type" @change="setString('scheme', $event)">
-          <option value="xyz">xyz (Slippy map tilenames scheme)</option>
-          <option value="tms">tms (OSGeo spec scheme)</option>
+          <option value="xyz">{{ t("xyz (Slippy map tilenames scheme)") }}</option>
+          <option value="tms">{{ t("tms (OSGeo spec scheme)") }}</option>
         </select>
       </FieldBlock>
       <FieldBlock :label="t('Min Zoom')">

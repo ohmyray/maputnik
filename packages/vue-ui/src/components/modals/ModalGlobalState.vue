@@ -82,7 +82,10 @@ function remove(index: number) {
         {{ t("No global state variables defined. Add variables to create reusable values in your style.") }}
       </p>
       <div class="mut-doc-inline">
-        <SpecDoc :field-spec="stateSpec" />
+        <SpecDoc
+          :field-spec="stateSpec"
+          :doc-override="t('An object used to define default values when using the global-state expression.')"
+        />
       </div>
     </div>
     <p v-if="keyError" class="mut-modal-error maputnik-modal-error" role="alert" data-wd-key="global-state-error">{{ keyError }}</p>

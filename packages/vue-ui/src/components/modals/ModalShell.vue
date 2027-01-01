@@ -44,6 +44,7 @@ function focusableElements(): HTMLElement[] {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
   if (event.key === "Escape") {
     emit("close");
     return;

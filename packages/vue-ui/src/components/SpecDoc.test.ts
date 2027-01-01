@@ -44,7 +44,7 @@ describe("SpecDoc", () => {
       "\"fixed\"Fixed value",
     ]);
     const cells = wrapper.findAll(".mut-spec-doc__sdk-support__table tbody td");
-    expect(cells.map(cell => cell.text())).toEqual(["basic functionality", "#v5.6.0", "13.7.1", "no"]);
+    expect(cells.map(cell => cell.text())).toEqual(["基础功能", "#v5.6.0", "13.7.1", "no"]);
     expect(cells[1].find("a").attributes("href")).toContain("v5.6.0");
     expect(wrapper.find(".mut-spec-doc__learn-more a").attributes("href")).toBe("https://maplibre.org/style-spec");
   });
@@ -52,5 +52,19 @@ describe("SpecDoc", () => {
   it("没有 doc / values / sdk-support / docUrl 时不渲染内容", () => {
     const wrapper = mount(SpecDoc, { props: { fieldSpec: {} } });
     expect(wrapper.find(".mut-spec-doc").exists()).toBe(false);
+  });
+
+  it("docOverride 覆盖英文原文并保留行内 Markdown 链接解析", () => {
+    const wrapper = mount(SpecDoc, {
+      props: {
+        fieldSpec: { doc: "English original" },
+        docOverride: "用于定义 [`global-state`](expressions/#global-state) 表达式默认值的对象。",
+      },
+    });
+    const doc = wrapper.find(".mut-spec-doc__doc");
+    expect(doc.text()).toContain("表达式默认值的对象");
+    expect(doc.text()).not.toContain("English original");
+    expect(doc.find("a").attributes("href")).toBe("expressions/#global-state");
+    expect(doc.find("code").text()).toBe("global-state");
   });
 });

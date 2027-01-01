@@ -209,7 +209,7 @@ function removeSourceLabel(id: string): string {
               v-model="newSourceId"
               class="mut-input mut-input--mono"
               type="text"
-              placeholder="source-id"
+              :placeholder="t('Source ID')"
               :aria-label="t('Source ID')"
               data-wd-key="modal:sources.add.source_id"
             />

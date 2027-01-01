@@ -61,6 +61,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`，无障碍名称与 `title` 为「展开属性文档：字段名」/「收起属性文档：字段名」，随展开状态同步）、操作插槽、错误提示与主体插槽。可见标签带稳定 id，并自动为插槽内未显式命名的 `input` / `select` / `textarea` 写入 `aria-labelledby`（已有 `aria-label` / `aria-labelledby`、被 `<label>` 包裹或 hidden 的控件不覆盖；动态控件由 `MutationObserver` 补齐）。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
 
+设置弹窗的投影（「未定义 / 墨卡托 / 地球 / 垂直透视」）与光源锚点（「无值 / 地图 / 视口」）、调试弹窗开关（「显示瓦片边界 / 显示碰撞框 / 显示过度绘制检查 / 调试工具箱」）、数据源/添加图层占位符、数据源类型与切片方案、打开样式画廊「空白样式」、全局状态空态说明及 CodeMirror 折叠/搜索面板提示均已中文化；CodeMirror 搜索面板内按 Escape 仅关闭搜索面板，不关闭所在弹窗。
+
 ## 函数与表达式
 
 字段值可以是字面量、zoom 函数、数据函数、表达式（以及高程 elevation 函数）。`FieldFunction.vue` 根据当前值形态分派，并在字面量右侧通过 `FunctionButtons.vue` 按字段规范提供转换按钮：

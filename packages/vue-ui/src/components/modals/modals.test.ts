@@ -50,6 +50,17 @@ describe("ModalShell", () => {
     expect(wrapper.emitted("close")).toHaveLength(3);
   });
 
+  it("忽略已被内部控件 preventDefault 的 Escape（如 CodeMirror 搜索面板）", () => {
+    const wrapper = mount(ModalShell, { props: { title: "Demo" } });
+    const prevented = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    prevented.preventDefault();
+    window.dispatchEvent(prevented);
+    expect(wrapper.emitted("close")).toBeUndefined();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    expect(wrapper.emitted("close")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it("标题通过词典本地化，并生成 React 兼容的关闭按钮 key", () => {
     const wrapper = mount(ModalShell, { props: { title: "Open Style", dataWdKey: "modal:open" } });
     expect(wrapper.find(".mut-modal__title").text()).toBe("打开样式");
@@ -191,7 +202,10 @@ describe("ModalSettings", () => {
   it("palette 颜色输入与 anchor 选择", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalSettings, ctx);
+    const projectionOptions = wrapper.find("[data-wd-key='modal:settings.projection']").findAll("option");
+    expect(projectionOptions.map(option => option.text())).toEqual(["未定义", "墨卡托", "地球", "垂直透视"]);
     const anchorSelect = wrapper.findAll("select").find(s => s.findAll("option").some(o => o.attributes("value") === "viewport"))!;
+    expect(anchorSelect.findAll("option").map(option => option.text())).toEqual(expect.arrayContaining(["地图", "视口"]));
     await anchorSelect.setValue("viewport");
     expect((ctx.style.style as any).light.anchor).toBe("viewport");
     await wrapper.find("[data-wd-key='modal:settings.projection']").setValue("globe");
@@ -210,7 +224,12 @@ describe("SourceTypeEditor", () => {
     expect(wrapper.emitted("update:source")!.at(-1)![0]).toEqual({ type: "vector", url: "https://x/v2.json" });
 
     await wrapper.setProps({ mode: "tile_vector", source: { type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"] } });
-    await wrapper.find("[data-wd-key='modal:sources.add.scheme_type']").setValue("tms");
+    const schemeSelect = wrapper.find("[data-wd-key='modal:sources.add.scheme_type']");
+    expect(schemeSelect.findAll("option").map(option => option.text())).toEqual([
+      "XYZ（Slippy 切片命名方案）",
+      "TMS（OSGeo 规范切片方案）",
+    ]);
+    await schemeSelect.setValue("tms");
     expect(await applySourceEmit(wrapper)).toMatchObject({ scheme: "tms", tiles: ["https://x/{z}/{x}/{y}.pbf"] });
     await wrapper.find("[data-wd-key='modal:sources.add.minzoom']").setValue("2");
     expect(await applySourceEmit(wrapper)).toMatchObject({ minzoom: 2 });
@@ -309,7 +328,10 @@ describe("ModalSources", () => {
     });
     expect(wrapper.find("[data-wd-key='source-item:places']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='modal:sources.add.source_id']").attributes("aria-label")).toBe("源ID");
+    expect(wrapper.find("[data-wd-key='modal:sources.add.source_id']").attributes("placeholder")).toBe("源ID");
     expect(wrapper.find("[data-wd-key='modal:sources.add.source_type']").attributes("aria-label")).toBe("源类型");
+    expect(wrapper.find("[data-wd-key='modal:sources.add.source_type']").findAll("option").map(option => option.text()))
+      .toContain("矢量数据 (TileJSON 地址)");
 
     const editor = wrapper.find("[data-wd-key='source-item:places']").findComponent({ name: "JsonCodeEditor" });
     editor.vm.$emit("update:modelValue", "https://example.com/new.geojson");
@@ -532,6 +554,7 @@ describe("ModalOpen", () => {
 
   it("画廊缩略图加载中/失败时降级为字母占位，错误关闭按钮使用图标", async () => {
     const wrapper = mount(ModalOpen);
+    expect(wrapper.find("[data-wd-key='open:gallery:0-empty-style'] .mut-gallery__title").text()).toBe("空白样式");
     const card = wrapper.find("[data-wd-key='open:gallery:americana']");
     const img = card.find("img.mut-gallery__thumb");
     expect(img.exists()).toBe(true);
@@ -707,6 +730,7 @@ describe("ModalAddLayer", () => {
       roads: { ...(ctx.style.sourceCatalog.roads as any), layers: ["road"], fields: { road: ["class"] } },
     });
     const wrapper = mountWithCordis(ModalAddLayer, ctx);
+    expect(wrapper.find("[data-wd-key='add-layer.layer-id.input']").attributes("placeholder")).toBe("图层 ID");
 
     await wrapper.find("[data-wd-key='add-layer']").trigger("click");
     let banner = wrapper.find(".maputnik-modal-error");
@@ -934,9 +958,9 @@ describe("ModalGlobalState", () => {
     // 空状态附带 React Doc 等价的 style-spec $root.state 说明、SDK 支持表
     const inlineDoc = wrapper.find(".mut-doc-inline .mut-spec-doc");
     expect(inlineDoc.exists()).toBe(true);
-    expect(inlineDoc.find(".mut-spec-doc__doc").text()).toContain("An object used to define default values");
+    expect(inlineDoc.find(".mut-spec-doc__doc").text()).toContain("表达式默认值的对象");
     expect(inlineDoc.find(".mut-spec-doc__doc a").attributes("href")).toBe("expressions/#global-state");
-    expect(inlineDoc.find(".mut-spec-doc__sdk-support__table tbody tr").text()).toContain("basic functionality");
+    expect(inlineDoc.find(".mut-spec-doc__sdk-support__table tbody tr").text()).toContain("基础功能");
     await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
     const rows = wrapper.findAll("[data-wd-key^='global-state-row:']");
     expect(rows).toHaveLength(1);
@@ -1062,6 +1086,12 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
         view: { center: [23.129112, -12.345678], zoom: 11.6 },
       },
     });
+    expect(wrapper.find(".mut-modal__title").text()).toBe("MapLibre 设置");
+    expect(wrapper.findAll(".mut-check-list label > span").map(node => node.text())).toEqual([
+      "显示瓦片边界",
+      "显示碰撞框",
+      "显示过度绘制检查",
+    ]);
     expect(wrapper.find("[data-wd-key='modal:debug.showTileBoundaries']").element).toHaveProperty("checked", true);
     expect(wrapper.find("[data-wd-key='modal:debug.osm']").attributes("href"))
       .toBe("https://www.openstreetmap.org/#map=13/-12.34568/23.12911");
@@ -1117,6 +1147,7 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     expect(wrapper.find("[data-wd-key='modal:debug.max-zoom']").exists()).toBe(false);
     const checkbox = wrapper.find("[data-wd-key='modal:debug.debugToolbox']");
     expect(checkbox.exists()).toBe(true);
+    expect(wrapper.find(".mut-check-list label > span").text()).toBe("调试工具箱");
     await checkbox.setValue(true);
     expect(wrapper.emitted("update:debug")!.at(-1)).toEqual([{ debugToolbox: true }]);
   });

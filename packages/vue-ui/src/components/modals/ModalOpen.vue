@@ -283,7 +283,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
               @error="markThumbBroken(item.id)"
             />
           </span>
-          <span class="mut-gallery__title">{{ item.title }}</span>
+          <span class="mut-gallery__title">{{ t(item.title) }}</span>
         </button>
       </div>
     </section>

@@ -80,12 +80,12 @@ npm run typecheck -w @maputnik/vue-app
 | 图层编辑器 | 字段类型切换（类型下选项中文显示为背景/填充/线/符号/栅格/圆/三维填充/热力图/山体阴影/颜色浮雕，回写原始类型值）、折叠重置仅显式切换触发、Layer options 菜单键盘与禁用项、触发按钮/菜单本地化「图层选项」aria、字段文档按钮本地化 aria、NumberInput 范围滑块「范围」aria、表达式编辑器 CodeMirror `.cm-content` 无障碍名称对齐字段标签 |
 | 输入控件 | 数字草稿 `"0."` 与越界恢复、范围滑块/键盘步进、颜色面板、SpritePicker、自动补全、URL 输入 Enter 提交、style-spec 枚举值与锚点/动态数组中文选项、短枚举原生单选框与方向键切换 |
 | 函数/表达式/过滤器 | 10 种图层逐一覆盖全部规范字段的 ƒ(x)/∑/Z/elevation 转换按钮、无默认值属性的类型安全 literal 占位、`0`/`false`/空串输出在函数互转与 default 编辑中保留、修改 zoom 重排时停靠点行稳定 key 不串行、撤销/删除回到字面量、停靠点增删改、表达式预设、嵌套过滤器与转表达式与 style-spec 表达式校验 |
-| 弹窗 | 添加图层类型/source 过滤（含 heatmap vector 源 `source-layer` 自动带入与 GeoJSON 留空）、多弹窗、Escape、关闭后焦点归还触发按钮（含在输入框内按 Escape）、Tab/Shift+Tab 焦点循环、FieldBlock 自动标签关联、所有原生控件都有可访问名称、空 URL 禁用、错误横幅/关闭/清除、数据源字段校验、全局状态增删（含 `constructor` 等原型同名键）、调试弹窗随引擎变化 |
+| 弹窗 | 添加图层类型/source 过滤（含 heatmap vector 源 `source-layer` 自动带入与 GeoJSON 留空）、多弹窗、Escape、关闭后焦点归还触发按钮（含在输入框内按 Escape）、Tab/Shift+Tab 焦点循环、FieldBlock 自动标签关联、所有原生控件都有可访问名称、空 URL 禁用、错误横幅/关闭/清除、数据源字段校验、全局状态增删（含 `constructor` 等原型同名键）、调试弹窗随引擎变化、设置投影/光源锚点与调试开关中文化、数据源/添加图层占位符、切片方案与全局状态空态说明中文化、CodeMirror 搜索面板 Escape 不关闭所在弹窗 |
 | 工具栏与快捷键 | 溢出菜单、视图/语言下拉、单键快捷键在输入框聚焦时抑制、撤销重做（底部差异消息对 `addLayer` / `addSource` 输出可读标识，不出现 `[object Object]`） |
 | URL 与打开导出 | `modal` / `view` / `layer` 参数恢复与哈希校验、`?style=`、保存/另存为/HTML 导出 |
 | 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全；原型同名 source / layer ID（`__proto__`/`constructor`/`toString`）在 MapLibre 与 OpenLayers 的预览别名渲染（含仅 source ID 不安全、source 与 layer ID 都不安全）、点击弹窗与查询/样式刷新还原、导出保留原始 ID；OpenLayers 与 Mapbox 1.13 的原型同名矢量 `source-layer` 属于外部引擎限制，MapLibre / Mapbox v3 支持；OpenLayers 地图容器可聚焦（`tabindex="0"`）并支持 `m` 聚焦、`+`/`-`（含 Shift 双步长）缩放、方向键 100px 平移、`Shift+方向键` ±15° 旋转、快捷键帮助隐藏俯仰并显示二维说明、切回其他渲染器清理 `tabindex` |
 | 访问令牌 | `metadata` 四个 token 在地图请求（含 Stadia `?api_key=`）与源目录请求中的注入、设置内更新令牌即时生效、不写回原始样式、导出写回与剥离 |
-| 代码编辑器 lint | `ModalCodeEditor` 以 `lint-type="style"` 挂载，`.cm-content` 无障碍名称为「样式 JSON」，输入 `background-color: 123` 等非法样式属性时 CodeMirror 显示语义诊断、工具栏显示校验错误；修复后标记清除且样式生效 |
+| 代码编辑器 lint | `ModalCodeEditor` 以 `lint-type="style"` 挂载，`.cm-content` 无障碍名称为「样式 JSON」，输入 `background-color: 123` 等非法样式属性时 CodeMirror 显示语义诊断、工具栏显示校验错误；修复后标记清除且样式生效、CodeMirror 折叠/搜索/诊断/补全中文短语与搜索面板 Escape 关闭后保留弹窗 |
 | 文档站 | 导航、搜索、深浅色主题、窄屏侧栏、代码块复制、404、构建产物（见下节） |
 
 ### 文档站验证

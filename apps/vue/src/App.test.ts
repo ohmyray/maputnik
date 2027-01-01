@@ -257,6 +257,28 @@ describe("App 外壳", () => {
     wrapper.unmount();
   });
 
+  it("被内部控件（如 CodeMirror 搜索面板）防止默认行为的 Escape 不关闭弹窗", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+    await wrapper.find("[data-wd-key='nav:code-editor']").trigger("click");
+    expect(wrapper.find("[data-wd-key='modal:code-editor']").exists()).toBe(true);
+
+    const handledKeydown = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    handledKeydown.preventDefault();
+    window.dispatchEvent(handledKeydown);
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:code-editor']").exists()).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-wd-key='modal:code-editor']").exists()).toBe(false);
+    history.replaceState(null, "", "/");
+    wrapper.unmount();
+  });
+
   it("Open 弹窗关闭重开后保留 URL，加载 URL 后保留，加载本地文件成功后清空", async () => {
     const ctx = createCtx();
     const wrapper = mountApp(ctx);

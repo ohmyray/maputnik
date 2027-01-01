@@ -15,6 +15,7 @@ import UrlInput from "../UrlInput.vue";
 import SpecValueInput from "../SpecValueInput.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
+import { enumOptionLabel } from "../../labels";
 
 /**
  * 样式设置弹窗（对应 React 版 ModalSettings.tsx）：
@@ -277,7 +278,7 @@ function useCurrentView() {
         <FieldBlock :label="t('Light anchor')" :field-spec="spec.light?.anchor ?? {}">
           <select class="mut-select" :value="light.anchor ?? spec.light?.anchor?.default ?? ''" @change="onSectionText('light', 'anchor', $event)">
             <option value="">{{ t("No value") }}</option>
-            <option v-for="anchor in lightAnchors" :key="anchor" :value="anchor">{{ anchor }}</option>
+            <option v-for="anchor in lightAnchors" :key="anchor" :value="anchor">{{ enumOptionLabel(anchor) }}</option>
           </select>
         </FieldBlock>
         <FieldBlock :label="t('Light color')" :field-spec="spec.light?.color ?? {}">
@@ -352,9 +353,9 @@ function useCurrentView() {
         <FieldBlock :label="t('Projection')" :field-spec="spec.$root?.projection ?? {}">
           <select class="mut-select" :value="projection.type ?? ''" data-wd-key="modal:settings.projection" @change="onSectionText('projection', 'type', $event)">
             <option value="">{{ t("Undefined") }}</option>
-            <option value="mercator">Mercator</option>
-            <option value="globe">Globe</option>
-            <option value="vertical-perspective">Vertical Perspective</option>
+            <option value="mercator">{{ t("Mercator") }}</option>
+            <option value="globe">{{ t("Globe") }}</option>
+            <option value="vertical-perspective">{{ t("Vertical Perspective") }}</option>
           </select>
         </FieldBlock>
         <FieldBlock
