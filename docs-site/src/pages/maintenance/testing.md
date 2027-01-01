@@ -28,10 +28,10 @@ npm run vue:build
 | --- | --- | --- |
 | `@maputnik/core` | 11 | 93 |
 | `@maputnik/cordis` | 2 | 22 |
-| `@maputnik/map` | 6 | 73 |
+| `@maputnik/map` | 6 | 76 |
 | `@maputnik/vue-ui` | 27 | 202 |
 | `@maputnik/vue-app` | 9 | 58 |
-| **合计** | **55** | **448** |
+| **合计** | **55** | **451** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 
@@ -83,7 +83,7 @@ npm run typecheck -w @maputnik/vue-app
 | 弹窗 | 多弹窗、Escape、关闭后焦点归还触发按钮（含在输入框内按 Escape）、Tab/Shift+Tab 焦点循环、FieldBlock 自动标签关联、所有原生控件都有可访问名称、空 URL 禁用、错误横幅/关闭/清除、数据源字段校验、全局状态增删（含 `constructor` 等原型同名键）、调试弹窗随引擎变化 |
 | 工具栏与快捷键 | 溢出菜单、视图/语言下拉、单键快捷键在输入框聚焦时抑制、撤销重做（底部差异消息对 `addLayer` / `addSource` 输出可读标识，不出现 `[object Object]`） |
 | URL 与打开导出 | `modal` / `view` / `layer` 参数恢复与哈希校验、`?style=`、保存/另存为/HTML 导出 |
-| 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全 |
+| 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全；原型同名 source / layer ID（`__proto__`/`constructor`/`toString`）的预览别名渲染、点击弹窗与查询还原、导出保留原始 ID |
 | 访问令牌 | `metadata` 四个 token 在地图请求（含 Stadia `?api_key=`）与源目录请求中的注入、设置内更新令牌即时生效、不写回原始样式、导出写回与剥离 |
 | 代码编辑器 lint | `ModalCodeEditor` 以 `lint-type="style"` 挂载，`.cm-content` 无障碍名称为「样式 JSON」，输入 `background-color: 123` 等非法样式属性时 CodeMirror 显示语义诊断、工具栏显示校验错误；修复后标记清除且样式生效 |
 | 文档站 | 导航、搜索、深浅色主题、窄屏侧栏、代码块复制、404、构建产物（见下节） |

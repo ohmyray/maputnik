@@ -112,13 +112,14 @@ detach(): void
 
 | 方法 | 说明 |
 | --- | --- |
-| `getPreviewStyle(style?)` | 返回用于预览的样式：解析 metadata 访问令牌（含 Stadia `api_key`）、合并样式与背景层、不修改原始样式 |
-| `getActiveStyle(style?)` | 根据当前模式返回最终应用样式：解析 metadata 访问令牌；有校验错误时使用 `dirtyStyle`；空图层时补 `__preview-background` 背景层；检查器模式使用 `buildInspectStyle` 高亮样式 |
+| `getPreviewStyle(style?)` | 返回用于预览的样式：解析 metadata 访问令牌（含 Stadia `api_key`）、合并样式与背景层、不修改原始样式，保持用户原始 source / layer ID |
+| `getActiveStyle(style?)` | 根据当前模式返回最终应用样式：解析 metadata 访问令牌；有校验错误时使用 `dirtyStyle`；空图层时补 `__preview-background` 背景层；检查器模式使用 `buildInspectStyle` 高亮样式；保持用户原始 source / layer ID（实际交给 GL 引擎前才重映射不安全 ID） |
 | `refreshStyle()` | 手动重新应用当前样式（例如引擎加载失败修复后恢复挂载） |
 
 引擎差异：
 
 - MapLibre：直接 `setStyle`。style-spec 的 `isObjectLiteral()` 在根级 `state` 或 `font-faces` 映射自身拥有 `constructor` 键时会误判为非普通对象，导致 MapLibre 内部 `validateStyle` 拒绝加载；`MapService` 对这类样式在 `attach`（`validateStyle: false`）和 `refreshStyle`（`setStyle(..., { validate: false })`）时跳过引擎重复校验（编辑器侧的 `core.validateStyle` 已规避同一误判），不含该键的普通样式继续保留引擎校验，显式配置 `mapOptions.validateStyle: false` 时始终跳过。
+- MapLibre / Mapbox 预览 ID 重映射：引擎内部以普通对象保存 source 与 layer，`__proto__`、`constructor`、`toString` 等与 `Object.prototype` 同名的 ID 会命中原型属性并导致加载或渲染异常。`remapPreviewStyleIds()` 只对这类 source ID / layer ID 生成确定性的安全别名（`__maputnik_source_*` / `__maputnik_layer_*`，与原 ID 冲突时追加序号），同步改写图层的 `source` 引用后再执行 PMTiles 改写或 Mapbox 投影适配；`previewIdMap` 记录双向映射，用于 `queryFeatures({ layers })` / 几何查询选项与 `querySourceFeatures(sourceId)` 的入参转换、`toFeatureInfo()` 结果（含检查器 `__highlight` 图层）与 `map/click` / `map/hover` / 右键载荷还原、运行时目录探测（`tileManagers` / `sourceCaches` / `getStyle()` 与 ctx 回退路径）还原为原始 source ID；公开 `getPreviewStyle` / `getActiveStyle`、`ctx.style`、持久化与导出始终保留原始 ID，不含原型同名 ID 的普通样式原样复用。
 - Mapbox v3：应用前把 style-spec 的 `projection.type` 转成 `projection.name`（不支持的类型省略），不改原始样式。
 - Mapbox 1.13 / 1.13-webgl2：加载样式前省略根级 `projection`。
 - OpenLayers：用 `apply` 重建图层，按 200ms 节流并串行执行，避免竞态；应用异常进入统一错误通道。
@@ -238,4 +239,4 @@ unproject(point: MapQueryPoint): MapLngLat | null
 
 ## 测试注入点
 
-`@maputnik/map` 的测试（6 个文件、73 个用例）验证了：attach/detach 幂等与竞态、预览样式与 `dirtyStyle` 同步（含 `state`/`font-faces` 自有 `constructor` 键时跳过 MapLibre 内部校验、普通样式恢复校验）、metadata 访问令牌解析（Stadia `api_key`、MapTiler `{key}`、更新令牌刷新、不污染原样式）、错误通道、相机/控件、点击/悬停事件、查询/投影、运行时矢量图层探测与清理、检查器/调试/搜索、Mapbox 令牌与 v3/1.13/1.13-webgl2 切换、PMTiles 在四个引擎上的行为、OpenLayers 分支与渲染器互切。新增后端或引擎版本时应同步补齐这些测试与 [编辑器引擎回归](/maintenance/testing/)。
+`@maputnik/map` 的测试（6 个文件、76 个用例）验证了：attach/detach 幂等与竞态、预览样式与 `dirtyStyle` 同步（含 `state`/`font-faces` 自有 `constructor` 键时跳过 MapLibre 内部校验、普通样式恢复校验；GL 预览原型同名 source / layer ID 重映射且不修改原始样式，查询/运行时目录/检查器高亮还原原始 ID）、metadata 访问令牌解析（Stadia `api_key`、MapTiler `{key}`、更新令牌刷新、不污染原样式）、错误通道、相机/控件、点击/悬停事件、查询/投影、运行时矢量图层探测与清理、检查器/调试/搜索、Mapbox 令牌与 v3/1.13/1.13-webgl2 切换、PMTiles 在四个引擎上的行为、OpenLayers 分支与渲染器互切。新增后端或引擎版本时应同步补齐这些测试与 [编辑器引擎回归](/maintenance/testing/)。

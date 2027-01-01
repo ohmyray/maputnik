@@ -136,6 +136,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 保存后通过 `ctx.style.addSource` / `changeSource` / `deleteSource` 提交；添加新源时按自有属性判断 ID 是否已存在（允许 `toString` 等原型链同名 ID，再次添加才判重），保留名 `__proto__` 会以明确文案拒绝。
 
+对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre / Mapbox 预览会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染，避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。
+
 ## 样式设置（Style Settings）
 
 工具栏 `nav:settings` 或 `s` 打开 `ModalSettings.vue`，包含：

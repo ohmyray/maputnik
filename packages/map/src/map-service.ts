@@ -34,7 +34,14 @@ import {
   rendererFromMetadata,
   replaceAccessTokens,
 } from "@maputnik/core";
-import { buildPreviewStyle, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from "./preview-style";
+import {
+  buildPreviewStyle,
+  createEmptyPreviewStyleIdMap,
+  remapPreviewStyleIds,
+  DEFAULT_MAP_CENTER,
+  DEFAULT_MAP_ZOOM,
+} from "./preview-style";
+import type { PreviewStyleIdMap } from "./preview-style";
 import { buildInspectStyle, normalizeInspectLayerId } from "./inspect";
 import { ZoomControl } from "./zoom-control";
 import { OpenLayersBackend } from "./openlayers-backend";
@@ -379,6 +386,7 @@ export class MapService extends Service<MapServiceConfig> {
   private sourceAnalysisTimer: ReturnType<typeof setTimeout> | undefined;
   private sourceAnalysisLastRunAt = 0;
   private sourceSignature = "";
+  private previewIdMap: PreviewStyleIdMap = createEmptyPreviewStyleIdMap();
 
   constructor(ctx: Context, config: MapServiceConfig = {}) {
     super(ctx, "map", true);
@@ -533,6 +541,44 @@ export class MapService extends Service<MapServiceConfig> {
     return !hasOwnConstructorMap((style as any).state) && !hasOwnConstructorMap((style as any)["font-faces"]);
   }
 
+  private toPreviewSourceId(sourceId: string): string {
+    return this.previewIdMap.sourceToPreview.get(sourceId) ?? sourceId;
+  }
+
+  private resolveSourceId(previewId: string): string {
+    return this.previewIdMap.sourceByPreview.get(previewId) ?? previewId;
+  }
+
+  private toPreviewLayerId(layerId: string): string {
+    return this.previewIdMap.layerToPreview.get(layerId) ?? layerId;
+  }
+
+  private resolveLayerId(previewId: string): string {
+    return this.previewIdMap.layerByPreview.get(previewId) ?? previewId;
+  }
+
+  /**
+   * 实际交给 GL 引擎前，把源头/图层中与 Object.prototype 同名的 ID 换成安全预览 ID，
+   * 并记录双向映射；公开的 getPreviewStyle/getActiveStyle 仍返回原始 ID 的样式。
+   */
+  private remapStyleForGlPreview(style: StyleSpecificationWithId): StyleSpecificationWithId {
+    const remapped = remapPreviewStyleIds(style);
+    this.previewIdMap = remapped.ids;
+    return remapped.style;
+  }
+
+  private toPreviewQueryOptions<T extends QueryRenderedFeaturesOptions>(options: T | undefined): T | undefined {
+    if (!options || options.layers == null || this.previewIdMap.layerToPreview.size === 0) return options;
+    const translate = (id: string) => this.toPreviewLayerId(id);
+    if (Array.isArray(options.layers)) {
+      return { ...options, layers: options.layers.map(translate) };
+    }
+    if (typeof (options.layers as any)[Symbol.iterator] === "function") {
+      return { ...options, layers: Array.from(options.layers as Iterable<string>).map(translate) as any };
+    }
+    return options;
+  }
+
   /** 基于当前 `ctx.style`（优先 dirtyStyle）生成普通预览样式副本。 */
   getPreviewStyle(style?: StyleSpecificationWithId): StyleSpecificationWithId {
     const styleService = this.ctx.style;
@@ -598,6 +644,7 @@ export class MapService extends Service<MapServiceConfig> {
       return;
     }
     if (this.ol) {
+      this.previewIdMap = createEmptyPreviewStyleIdMap();
       try {
         this.ol.setStyle(style);
         this.clearError();
@@ -608,9 +655,10 @@ export class MapService extends Service<MapServiceConfig> {
     }
     if (!this.map) return;
     try {
+      const mappedStyle = this.remapStyleForGlPreview(style);
       const rewritten = targetRenderer === "mapboxgl"
-        ? adaptStyleForMapbox(style, targetEngine.id)
-        : rewritePmtilesSources(style, "native");
+        ? adaptStyleForMapbox(mappedStyle, targetEngine.id)
+        : rewritePmtilesSources(mappedStyle, "native");
       if (targetRenderer === "mapboxgl") {
         (this.map as any).setStyle(rewritten.style as any);
       } else {
@@ -828,7 +876,8 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
       const scriptEngine = this.resolveMapboxScriptEngine(targetEngine.id);
-      const rewritten = adaptStyleForMapbox(style, targetEngine.id);
+      const mappedStyle = this.remapStyleForGlPreview(style);
+      const rewritten = adaptStyleForMapbox(mappedStyle, targetEngine.id);
       const mapOptions = {
         ...(scriptEngine?.mapOptions ?? {}),
         ...(this.config.mapboxMapOptions ?? {}),
@@ -875,7 +924,8 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
     } else {
-      const rewritten = rewritePmtilesSources(style, "native");
+      const mappedStyle = this.remapStyleForGlPreview(style);
+      const rewritten = rewritePmtilesSources(mappedStyle, "native");
       const mapOptions = this.config.mapOptions ?? {};
       const options: MapOptions = {
         ...mapOptions,
@@ -930,6 +980,7 @@ export class MapService extends Service<MapServiceConfig> {
     this.removeMapboxScriptStylesheet();
     this.resetSourceAnalysis();
     this.sourceSignature = "";
+    this.previewIdMap = createEmptyPreviewStyleIdMap();
     const map = this.map;
     const ol = this.ol;
     const hadState = Boolean(map || ol || this.container || this.state.error);
@@ -1165,12 +1216,17 @@ export class MapService extends Service<MapServiceConfig> {
     try {
       let features: any[];
       if (geometryOrOptions === undefined || this.isQueryOptions(geometryOrOptions)) {
-        const queryOptions = (geometryOrOptions ?? options) as QueryRenderedFeaturesOptions | undefined;
+        const queryOptions = this.toPreviewQueryOptions(
+          (geometryOrOptions ?? options) as QueryRenderedFeaturesOptions | undefined,
+        );
         features = queryOptions
           ? map.queryRenderedFeatures(queryOptions)
           : map.queryRenderedFeatures();
       } else {
-        features = map.queryRenderedFeatures(this.toMaplibreGeometry(geometryOrOptions), options);
+        features = map.queryRenderedFeatures(
+          this.toMaplibreGeometry(geometryOrOptions),
+          this.toPreviewQueryOptions(options),
+        );
       }
       return features.map(feature => this.toFeatureInfo(feature));
     } catch {
@@ -1186,7 +1242,7 @@ export class MapService extends Service<MapServiceConfig> {
     if (!this.map || this.ol) return [];
     try {
       const features = (this.map as any).querySourceFeatures?.(
-        sourceId,
+        this.toPreviewSourceId(sourceId),
         options?.sourceLayer ? { sourceLayer: options.sourceLayer } : undefined,
       ) ?? [];
       return features.map((feature: any) => this.toFeatureInfo(feature));
@@ -1254,28 +1310,40 @@ export class MapService extends Service<MapServiceConfig> {
 
     const sources: Record<string, string[]> = {};
     const containers = map.style?.tileManagers ?? map.style?.sourceCaches ?? {};
-    for (const sourceId of Object.keys(containers)) {
-      const container = containers[sourceId];
+    for (const previewSourceId of Object.keys(containers)) {
+      const container = containers[previewSourceId];
       const source = container?._source ?? container?.getSource?.();
       const ids = source?.vectorLayerIds;
       if (Array.isArray(ids) && ids.length > 0) {
+        const sourceId = this.resolveSourceId(previewSourceId);
         setOwnValue(sources, sourceId, [...new Set(ids.map((id: any) => String(id)))]);
       }
     }
 
     // 部分引擎/测试假实现不暴露内部 source cache：退化为查询已加载要素的 sourceLayer
     if (Object.keys(sources).length === 0 && typeof map.querySourceFeatures === "function") {
-      const styleSources = (map.getStyle?.()?.sources ?? this.ctx.style?.style?.sources ?? {}) as Record<string, any>;
-      for (const [sourceId, source] of Object.entries(styleSources)) {
+      const mapStyleSources = map.getStyle?.()?.sources as Record<string, any> | undefined;
+      const candidates: Array<{ actualId: string; displayId: string; source: any }> = mapStyleSources
+        ? Object.entries(mapStyleSources).map(([actualId, source]) => ({
+          actualId,
+          displayId: this.resolveSourceId(actualId),
+          source,
+        }))
+        : Object.entries((this.ctx.style?.style?.sources ?? {}) as Record<string, any>).map(([originalId, source]) => ({
+          actualId: this.toPreviewSourceId(originalId),
+          displayId: originalId,
+          source,
+        }));
+      for (const { actualId, displayId, source } of candidates) {
         if (source?.type !== "vector" && source?.type !== "geojson") continue;
         try {
-          const features: any[] = map.querySourceFeatures(sourceId) ?? [];
+          const features: any[] = map.querySourceFeatures(actualId) ?? [];
           const layerIds: string[] = [...new Set<string>(
             features
               .map((feature: any) => feature?.sourceLayer)
               .filter((id: any): id is string => typeof id === "string" && id.length > 0),
           )];
-          if (layerIds.length > 0) setOwnValue(sources, sourceId, layerIds);
+          if (layerIds.length > 0) setOwnValue(sources, displayId, layerIds);
         } catch {
           // 忽略无法查询的 source
         }
@@ -1284,12 +1352,13 @@ export class MapService extends Service<MapServiceConfig> {
 
     const fields: Record<string, Record<string, string[]>> = {};
     for (const [sourceId, layerIds] of Object.entries(sources)) {
+      const actualSourceId = this.toPreviewSourceId(sourceId);
       const sourceFields: Record<string, string[]> = {};
       for (const layerId of layerIds) {
         const propertyNames = new Set<string>();
         try {
           const features = typeof map.querySourceFeatures === "function"
-            ? map.querySourceFeatures(sourceId, { sourceLayer: layerId }) ?? []
+            ? map.querySourceFeatures(actualSourceId, { sourceLayer: layerId }) ?? []
             : [];
           for (const feature of features) {
             for (const name of Object.keys(feature?.properties ?? {})) {
@@ -1398,11 +1467,13 @@ export class MapService extends Service<MapServiceConfig> {
 
   private toFeatureInfo(feature: any): MapFeatureInfo {
     const layer = feature.layer as any;
+    const rawLayerId = typeof layer?.id === "string" ? layer.id : "";
+    const rawSource = feature.source ?? layer?.source ?? "";
     return {
       id: feature.id,
-      layerId: normalizeInspectLayerId(layer?.id ?? ""),
+      layerId: normalizeInspectLayerId(this.resolveLayerId(rawLayerId)),
       layerType: layer?.type,
-      source: feature.source ?? layer?.source ?? "",
+      source: typeof rawSource === "string" ? this.resolveSourceId(rawSource) : rawSource,
       sourceLayer: feature.sourceLayer ?? layer?.["source-layer"],
       properties: feature.properties ?? {},
       geometry: feature.geometry ?? null,

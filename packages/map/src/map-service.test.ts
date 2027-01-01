@@ -860,3 +860,140 @@ describe("MapService 原型同名目录键", () => {
     ctx.map.detach();
   });
 });
+
+describe("MapService 原型同名 source / layer ID 预览重映射", () => {
+  const UNSAFE_IDS = new Set(["__proto__", "constructor", "toString", "valueOf", "hasOwnProperty"]);
+  const rawUnsafeStyle = (): StyleSpecificationWithId => JSON.parse(`{
+    "version": 8,
+    "id": "unsafe-preview-ids",
+    "center": [113.3, 23.127],
+    "zoom": 12,
+    "sources": {
+      "constructor": { "type": "vector", "url": "https://example.com/tiles.json" },
+      "__proto__": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+      "toString": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
+    },
+    "layers": [
+      { "id": "constructor", "type": "fill", "source": "constructor", "source-layer": "water", "paint": { "fill-color": "#ff0000" } },
+      { "id": "toString", "type": "circle", "source": "__proto__", "paint": { "circle-radius": 5, "circle-color": "#00aa00" } },
+      { "id": "__proto__", "type": "circle", "source": "toString", "paint": { "circle-radius": 5, "circle-color": "#0000ff" } }
+    ]
+  }`) as StyleSpecificationWithId;
+
+  it("GL 预览将原型同名 source / layer ID 重映射为安全 ID，且不修改原始样式与公开预览样式", async () => {
+    const unsafeStyle = rawUnsafeStyle();
+    const { ctx, receivedOptions } = makeCtx({ initialStyle: unsafeStyle });
+    await ctx.map.attach(container());
+    const applied = receivedOptions[0].style as any;
+
+    expect(Object.keys(applied.sources)).toHaveLength(3);
+    for (const sourceId of Object.keys(applied.sources)) {
+      expect(UNSAFE_IDS.has(sourceId)).toBe(false);
+      expect(sourceId.startsWith("__maputnik_source_")).toBe(true);
+    }
+    expect(applied.layers.map((layer: any) => layer.paint["fill-color"] ?? layer.paint["circle-color"])).toEqual([
+      "#ff0000", "#00aa00", "#0000ff",
+    ]);
+    for (const layer of applied.layers) {
+      expect(UNSAFE_IDS.has(layer.id)).toBe(false);
+      expect(layer.id.startsWith("__maputnik_layer_")).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(applied.sources, layer.source)).toBe(true);
+    }
+    expect(Object.prototype.hasOwnProperty.call(applied.sources, "__proto__")).toBe(false);
+
+    // 公开样式/原始 StyleService 数据仍保留用户输入的原始 ID
+    const publicStyle = ctx.map.getActiveStyle() as any;
+    expect(publicStyle.layers.map((layer: any) => layer.id)).toEqual(["constructor", "toString", "__proto__"]);
+    expect(Object.prototype.hasOwnProperty.call(publicStyle.sources, "__proto__")).toBe(true);
+  });
+
+  it("重映射后要素查询、querySourceFeatures 与矢量图层探测均使用安全 ID 查询并还原原始 ID", async () => {
+    const unsafeStyle = rawUnsafeStyle();
+    const { ctx, maps, receivedOptions } = makeCtx({
+      initialStyle: unsafeStyle,
+      config: { sourceAnalysisThrottleMs: 0 },
+    });
+    await ctx.map.attach(container());
+    const map = maps[0];
+    const applied = receivedOptions[0].style as any;
+    const [layerA, layerB, layerC] = applied.layers;
+    expect([layerA.paint["fill-color"], layerB.paint["circle-color"], layerC.paint["circle-color"]]).toEqual([
+      "#ff0000", "#00aa00", "#0000ff",
+    ]);
+
+    map.features = [
+      {
+        id: 1,
+        source: layerB.source,
+        layer: { id: layerB.id, source: layerB.source, type: "circle" },
+        properties: { name: "p" },
+        geometry: null,
+      } as any,
+    ];
+    const queried = ctx.map.queryFeatures({ x: 1, y: 2 }, { layers: ["toString"] });
+    expect(map.queryCalls.at(-1)).toEqual([[1, 2], { layers: [layerB.id] }]);
+    expect(queried).toHaveLength(1);
+    expect(queried[0]).toMatchObject({ id: 1, layerId: "toString", source: "__proto__" });
+
+    map.sourceFeatures.set(`${layerC.source}:water`, [
+      { source: layerC.source, properties: { depth: 2 } },
+    ]);
+    const sourceFeatures = ctx.map.querySourceFeatures("toString", { sourceLayer: "water" });
+    expect(map.sourceQueryCalls.at(-1)).toEqual([layerC.source, { sourceLayer: "water" }]);
+    expect(sourceFeatures[0]).toMatchObject({ source: "toString", properties: { depth: 2 } });
+
+    // 运行时探测：tileManagers 以安全预览 ID 为键，报告给上层时还原原始 source ID
+    map.style = {
+      tileManagers: {
+        [layerA.source]: { _source: { vectorLayerIds: ["water", "road"] } },
+      },
+    };
+    map.sourceFeatures.set(`${layerA.source}:water`, [{ properties: { class: "river" } }]);
+    map.sourceFeatures.set(`${layerA.source}:road`, [{ properties: { kind: "primary" } }]);
+    map.emit("data", { dataType: "source", tile: {} });
+    expect(ctx.map.getSourceAnalysis()).toEqual({
+      sources: { constructor: ["water", "road"] },
+      fields: { constructor: { water: ["class"], road: ["kind"] } },
+    });
+    expect(map.sourceQueryCalls.at(-1)?.[0]).toBe(layerA.source);
+  });
+
+  it("检查器模式重映射不安全图层 ID，并在查询结果中还原高亮图层与普通图层的原始 ID", async () => {
+    const unsafeStyle = rawUnsafeStyle();
+    const { ctx, maps } = makeCtx({ initialStyle: unsafeStyle });
+    await ctx.map.attach(container());
+    const map = maps[0];
+    ctx.style.selectLayerById("constructor");
+    ctx.map.setInspectMode(true);
+    const inspectApplied = map.styleCalls.at(-1) as any;
+    for (const layer of inspectApplied.layers) {
+      expect(UNSAFE_IDS.has(layer.id)).toBe(false);
+      if (layer.source) expect(UNSAFE_IDS.has(layer.source)).toBe(false);
+    }
+    const baseLayer = inspectApplied.layers.find((layer: any) => layer.type === "fill");
+    const highlightLayer = inspectApplied.layers.find((layer: any) => layer.id.endsWith("__highlight"));
+    expect(baseLayer.id.startsWith("__maputnik_layer_")).toBe(true);
+    expect(highlightLayer.id).toBe("constructor__highlight");
+
+    map.features = [
+      {
+        id: 1,
+        source: baseLayer.source,
+        layer: { id: baseLayer.id, source: baseLayer.source, type: "fill" },
+        properties: {},
+        geometry: null,
+      } as any,
+      {
+        id: 1,
+        source: highlightLayer.source,
+        layer: { id: highlightLayer.id, source: highlightLayer.source, type: "fill" },
+        properties: {},
+        geometry: null,
+      } as any,
+    ];
+    const queried = ctx.map.queryFeatures({ x: 3, y: 4 }, { layers: ["constructor"] });
+    expect(map.queryCalls.at(-1)).toEqual([[3, 4], { layers: [baseLayer.id] }]);
+    expect(queried.map(feature => feature.layerId)).toEqual(["constructor", "constructor"]);
+    expect(queried.every(feature => feature.source === "constructor")).toBe(true);
+  });
+});
