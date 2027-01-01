@@ -248,6 +248,39 @@ describe("源目录字段与过滤器补全", () => {
     expect(getLayerPropertyNames(catalog, "vec", "missing")).toEqual(["class", "name", "type"]);
     expect(getLayerPropertyNames(catalog, "missing")).toEqual([]);
   });
+
+  it("vector_layers 与数据源 ID 为 prototype 同名键时仍可安全读取目录", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({
+      vector_layers: [
+        { id: "constructor", fields: { class: "String" } },
+        { id: "toString", fields: { label: "String" } },
+        { id: "__proto__", fields: { secret: "String" } },
+      ],
+    }));
+    const style = createEmptyStyle();
+    style.sources = {} as any;
+    Object.defineProperty(style.sources, "__proto__", {
+      value: { type: "vector", url: "https://example.com/proto.json" },
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+
+    const catalog = await fetchSourceCatalog(style, fetchMock as unknown as typeof fetch);
+    expect(Object.prototype.hasOwnProperty.call(catalog, "__proto__")).toBe(true);
+    const entry = catalog["__proto__"];
+    expect(entry.layers).toEqual(["constructor", "toString", "__proto__"]);
+    expect(entry.catalogLoaded).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(entry.fields, "__proto__")).toBe(true);
+    expect(entry.fields!.__proto__).toEqual(["secret"]);
+    expect(entry.fields!.constructor).toEqual(["class"]);
+    expect(entry.fields!.toString).toEqual(["label"]);
+    expect(getLayerPropertyNames(catalog, "__proto__", "constructor")).toEqual(["class"]);
+    expect(getLayerPropertyNames(catalog, "__proto__", "toString")).toEqual(["label"]);
+    expect(getLayerPropertyNames(catalog, "__proto__", "__proto__")).toEqual(["secret"]);
+    expect(getLayerPropertyNames(catalog, "__proto__", "missing")).toEqual(["class", "label", "secret"]);
+    expect(getLayerPropertyNames(catalog, "toString", "constructor")).toEqual([]);
+  });
 });
 
 describe("字体与精灵 metadata 抓取", () => {
@@ -325,6 +358,19 @@ describe("导出与公共配置", () => {
     style.name = "";
     (style as any).id = "bad/id:1";
     expect(exportBaseName(style)).toBe("badid1");
+  });
+
+  it("createExportHtml 转义样式内容中的 </script>，避免提前闭合内联脚本", () => {
+    const style = createEmptyStyle();
+    style.name = "Demo </script><script>alert(1)</script>";
+    const html = createExportHtml(style);
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).toContain("<title>Demo &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>");
+    expect(html).toContain("\\u003c/script>\\u003cscript>alert(1)\\u003c/script>");
+    const start = html.indexOf("style: ") + "style: ".length;
+    const end = html.indexOf(",\n    });", start);
+    expect(JSON.parse(html.slice(start, end)).name).toBe(style.name);
   });
 
   it("公共样式与公共源配置包含上游条目", () => {

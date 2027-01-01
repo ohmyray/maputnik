@@ -41,16 +41,28 @@ function onBlur() {
   focused.value = false;
 }
 
+function sameJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a === undefined || b === undefined) return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 function commit() {
   const text = draft.value.trim();
   if (text === "") {
     invalid.value = false;
-    emit("update:modelValue", undefined);
+    if (props.modelValue !== undefined) emit("update:modelValue", undefined);
     return;
   }
   try {
     const parsed = JSON.parse(text);
     invalid.value = false;
+    // Enter 提交后父组件回传同一值，失焦触发的 change 不再重复提交，避免产生多余撤销历史。
+    if (sameJsonValue(parsed, props.modelValue)) return;
     emit("update:modelValue", parsed);
   } catch {
     invalid.value = true;

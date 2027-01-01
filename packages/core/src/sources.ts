@@ -2,6 +2,10 @@ import { replaceAccessTokens } from "./style";
 import { isPmtilesSourceUrl } from "./source";
 import type { SourceWithLayers, StyleSpecificationWithId } from "./types";
 
+function setOwnValue<T>(record: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 export type VectorLayerCatalog = {
   layers: string[];
   fields: Record<string, string[]>;
@@ -20,7 +24,7 @@ function normalizeVectorLayers(json: any): VectorLayerCatalog {
     const layerFields = layer?.fields && typeof layer.fields === "object"
       ? Object.keys(layer.fields).filter((name): name is string => typeof name === "string")
       : [];
-    fields[id] = layerFields;
+    setOwnValue(fields, id, layerFields);
   }
   return { layers, fields };
 }
@@ -67,7 +71,7 @@ export async function fetchSourceCatalog(
     if (!source) continue;
 
     if (source.type !== "vector" || typeof source.url !== "string") {
-      sourceList[key] = { ...source, layers: [], fields: {}, catalogLoaded: true };
+      setOwnValue(sourceList, key, { ...source, layers: [], fields: {}, catalogLoaded: true });
       continue;
     }
 
@@ -90,7 +94,7 @@ export async function fetchSourceCatalog(
       } catch (err) {
         console.error(`Failed to process PMTiles source for url: '${url}', ${err}`);
       }
-      sourceList[key] = { ...source, layers, fields, catalogLoaded };
+      setOwnValue(sourceList, key, { ...source, layers, fields, catalogLoaded });
       continue;
     }
 
@@ -102,7 +106,7 @@ export async function fetchSourceCatalog(
     } catch (err) {
       console.error(`Failed to process source for url: '${url}', ${err}`);
     }
-    sourceList[key] = { ...source, layers, fields, catalogLoaded };
+    setOwnValue(sourceList, key, { ...source, layers, fields, catalogLoaded });
   }
 
   return sourceList;
@@ -114,11 +118,12 @@ export function getLayerPropertyNames(
   sourceId: string | undefined,
   sourceLayer?: string,
 ): string[] {
-  if (!catalog || !sourceId) return [];
+  if (!catalog || !sourceId || !Object.prototype.hasOwnProperty.call(catalog, sourceId)) return [];
   const entry = catalog[sourceId];
   if (!entry?.fields) return [];
-  if (sourceLayer && entry.fields[sourceLayer]) {
-    return entry.fields[sourceLayer].slice();
+  if (sourceLayer && Object.prototype.hasOwnProperty.call(entry.fields, sourceLayer)) {
+    const ownFields = entry.fields[sourceLayer];
+    if (Array.isArray(ownFields)) return ownFields.slice();
   }
   const names = new Set<string>();
   for (const list of Object.values(entry.fields)) {

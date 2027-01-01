@@ -46,6 +46,10 @@ import type {
 } from "@maputnik/core";
 import type { StyleChangedEvent } from "./events";
 
+function setOwnValue<T>(record: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 export interface StyleServiceConfig {
   /** 初始样式；为空时使用安全空样式 */
   initialStyle?: StyleSpecificationWithId;
@@ -113,21 +117,22 @@ export class StyleService extends Service<StyleServiceConfig> {
   get sourceCatalog(): Record<string, SourceWithLayers> {
     const catalog: Record<string, SourceWithLayers> = {};
     for (const [sourceId, source] of Object.entries(this.style.sources)) {
-      const fetched = this.catalog[sourceId];
-      const detected = this.mapCatalog[sourceId];
+      const fetched = Object.prototype.hasOwnProperty.call(this.catalog, sourceId) ? this.catalog[sourceId] : undefined;
+      const detected = Object.prototype.hasOwnProperty.call(this.mapCatalog, sourceId) ? this.mapCatalog[sourceId] : undefined;
       const layers = [...new Set([...(fetched?.layers ?? []), ...(detected?.layers ?? [])])];
       const fields: Record<string, string[]> = {};
       for (const sourceFields of [fetched?.fields, detected?.fields]) {
         for (const [layerId, names] of Object.entries(sourceFields ?? {})) {
-          fields[layerId] = [...new Set([...(fields[layerId] ?? []), ...names])];
+          const existing = Object.prototype.hasOwnProperty.call(fields, layerId) ? fields[layerId] : [];
+          setOwnValue(fields, layerId, [...new Set([...(Array.isArray(existing) ? existing : []), ...names])]);
         }
       }
-      catalog[sourceId] = {
+      setOwnValue(catalog, sourceId, {
         ...(source as any),
         layers,
         fields,
         catalogLoaded: fetched?.catalogLoaded,
-      } as SourceWithLayers;
+      } as SourceWithLayers);
     }
     return catalog;
   }
@@ -435,11 +440,11 @@ export class StyleService extends Service<StyleServiceConfig> {
   setSourceCatalog(catalog: Record<string, SourceWithLayers>): void {
     const next: Record<string, SourceWithLayers> = {};
     for (const [sourceId, source] of Object.entries(catalog)) {
-      next[sourceId] = {
+      setOwnValue(next, sourceId, {
         ...source,
         layers: source.layers ?? [],
         fields: source.fields ?? {},
-      };
+      });
     }
     this.catalog = next;
     this.ctx.emit("style/sources");
@@ -449,10 +454,10 @@ export class StyleService extends Service<StyleServiceConfig> {
   setMapSourceCatalog(catalog: Record<string, { layers?: string[]; fields?: Record<string, string[]> }>): void {
     const next: Record<string, SourceWithLayers> = {};
     for (const [sourceId, entry] of Object.entries(catalog)) {
-      next[sourceId] = {
+      setOwnValue(next, sourceId, {
         layers: [...(entry.layers ?? [])],
         fields: { ...(entry.fields ?? {}) },
-      } as SourceWithLayers;
+      } as SourceWithLayers);
     }
     if (JSON.stringify(next) === JSON.stringify(this.mapCatalog)) return;
     this.mapCatalog = next;

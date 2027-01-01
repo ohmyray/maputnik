@@ -238,4 +238,4 @@ unproject(point: MapQueryPoint): MapLngLat | null
 
 ## 测试注入点
 
-`@maputnik/map` 的测试（6 个文件、69 个用例）验证了：attach/detach 幂等与竞态、预览样式与 `dirtyStyle` 同步、metadata 访问令牌解析（Stadia `api_key`、MapTiler `{key}`、更新令牌刷新、不污染原样式）、错误通道、相机/控件、点击/悬停事件、查询/投影、运行时矢量图层探测与清理、检查器/调试/搜索、Mapbox 令牌与 v3/1.13/1.13-webgl2 切换、PMTiles 在四个引擎上的行为、OpenLayers 分支与渲染器互切。新增后端或引擎版本时应同步补齐这些测试与 [编辑器引擎回归](/maintenance/testing/)。
+`@maputnik/map` 的测试（6 个文件、72 个用例）验证了：attach/detach 幂等与竞态、预览样式与 `dirtyStyle` 同步、metadata 访问令牌解析（Stadia `api_key`、MapTiler `{key}`、更新令牌刷新、不污染原样式）、错误通道、相机/控件、点击/悬停事件、查询/投影、运行时矢量图层探测与清理、检查器/调试/搜索、Mapbox 令牌与 v3/1.13/1.13-webgl2 切换、PMTiles 在四个引擎上的行为、OpenLayers 分支与渲染器互切。新增后端或引擎版本时应同步补齐这些测试与 [编辑器引擎回归](/maintenance/testing/)。

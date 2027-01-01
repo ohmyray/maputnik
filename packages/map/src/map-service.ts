@@ -354,6 +354,10 @@ function ensurePmtilesProtocol(): void {
  * - 后续地图交互（相机移动、要素拾取、点击/悬停事件、控件等）都通过本服务完成，
  *   底层地图实例保持私有，避免组件或插件绕过 Cordis 层直接操作地图。
  */
+function setOwnValue<T>(record: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 export class MapService extends Service<MapServiceConfig> {
   static inject = ["style"];
 
@@ -483,14 +487,15 @@ export class MapService extends Service<MapServiceConfig> {
   getSourceAnalysis(): MapSourceAnalysis {
     const fields: Record<string, Record<string, string[]>> = {};
     for (const [sourceId, layers] of Object.entries(this.sourceAnalysis.fields)) {
-      fields[sourceId] = {};
+      const copiedFields: Record<string, string[]> = {};
       for (const [layerId, names] of Object.entries(layers)) {
-        fields[sourceId][layerId] = names.slice();
+        setOwnValue(copiedFields, layerId, names.slice());
       }
+      setOwnValue(fields, sourceId, copiedFields);
     }
     const sources: Record<string, string[]> = {};
     for (const [sourceId, layers] of Object.entries(this.sourceAnalysis.sources)) {
-      sources[sourceId] = layers.slice();
+      setOwnValue(sources, sourceId, layers.slice());
     }
     return { sources, fields };
   }
@@ -1229,7 +1234,7 @@ export class MapService extends Service<MapServiceConfig> {
       const source = container?._source ?? container?.getSource?.();
       const ids = source?.vectorLayerIds;
       if (Array.isArray(ids) && ids.length > 0) {
-        sources[sourceId] = [...new Set(ids.map((id: any) => String(id)))];
+        setOwnValue(sources, sourceId, [...new Set(ids.map((id: any) => String(id)))]);
       }
     }
 
@@ -1245,7 +1250,7 @@ export class MapService extends Service<MapServiceConfig> {
               .map((feature: any) => feature?.sourceLayer)
               .filter((id: any): id is string => typeof id === "string" && id.length > 0),
           )];
-          if (layerIds.length > 0) sources[sourceId] = layerIds;
+          if (layerIds.length > 0) setOwnValue(sources, sourceId, layerIds);
         } catch {
           // 忽略无法查询的 source
         }
@@ -1254,7 +1259,7 @@ export class MapService extends Service<MapServiceConfig> {
 
     const fields: Record<string, Record<string, string[]>> = {};
     for (const [sourceId, layerIds] of Object.entries(sources)) {
-      fields[sourceId] = {};
+      const sourceFields: Record<string, string[]> = {};
       for (const layerId of layerIds) {
         const propertyNames = new Set<string>();
         try {
@@ -1269,8 +1274,9 @@ export class MapService extends Service<MapServiceConfig> {
         } catch {
           // 忽略单个 source-layer 查询失败
         }
-        fields[sourceId][layerId] = [...propertyNames];
+        setOwnValue(sourceFields, layerId, [...propertyNames]);
       }
+      setOwnValue(fields, sourceId, sourceFields);
     }
 
     const next: MapSourceAnalysis = { sources, fields };

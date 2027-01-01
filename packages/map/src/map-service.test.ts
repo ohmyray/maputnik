@@ -773,3 +773,50 @@ describe("MapService PMTiles 源适配", () => {
     ctx.map.detach();
   });
 });
+
+describe("MapService 原型同名目录键", () => {
+  it("data 事件分析 prototype 同名 vector layer 时保留自有字段目录并可查询过滤器属性", async () => {
+    const vectorStyle = makeStyle([
+      { id: "bg", type: "background", paint: { "background-color": "#f0f0f0" } },
+      { id: "water", type: "fill", source: "places", "source-layer": "constructor", paint: { "fill-color": "#00f" } },
+    ], {
+      sources: {
+        places: { type: "vector", url: "https://example.com/tiles.json" },
+      },
+    });
+    const { ctx, maps } = makeCtx({
+      initialStyle: vectorStyle,
+      config: { sourceAnalysisThrottleMs: 0 },
+    });
+    ctx.plugin(layerWatcherPlugin);
+
+    await ctx.map.attach(container());
+    const map = maps[0];
+    map.style = {
+      tileManagers: {
+        places: { _source: { vectorLayerIds: ["constructor", "toString", "__proto__"] } },
+      },
+    };
+    map.sourceFeatures.set("places:constructor", [{ properties: { class: "river" } }]);
+    map.sourceFeatures.set("places:toString", [{ properties: { label: "road" } }]);
+    map.sourceFeatures.set("places:__proto__", [{ properties: { secret: "hidden" } }]);
+
+    map.emit("data", { dataType: "source", tile: {} });
+    const analysis = ctx.map.getSourceAnalysis() as any;
+    expect(analysis.sources.places).toEqual(["constructor", "toString", "__proto__"]);
+    const analysisFields = analysis.fields.places;
+    expect(Object.prototype.hasOwnProperty.call(analysisFields, "__proto__")).toBe(true);
+    expect(analysisFields["__proto__"]).toEqual(["secret"]);
+    expect(analysisFields.constructor).toEqual(["class"]);
+    expect(analysisFields.toString).toEqual(["label"]);
+
+    const catalogFields = ctx.style.sourceCatalog.places.fields!;
+    expect(Object.prototype.hasOwnProperty.call(catalogFields, "__proto__")).toBe(true);
+    expect(catalogFields["__proto__"]).toEqual(["secret"]);
+    expect(catalogFields.constructor).toEqual(["class"]);
+    expect(catalogFields.toString).toEqual(["label"]);
+    expect(ctx.style.getFilterProperties(1)).toEqual(["class"]);
+    expect(({} as any).secret).toBeUndefined();
+    ctx.map.detach();
+  });
+});

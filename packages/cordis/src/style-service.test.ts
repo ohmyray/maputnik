@@ -309,3 +309,53 @@ describe("sourceCatalogPlugin", () => {
     expect(Object.keys(ctx.style.sourceCatalog)).toEqual(["vec", "vec2"]);
   });
 });
+
+describe("sourceCatalog 原型同名键合并", () => {
+  it("保留 constructor / toString / __proto__ 等源与图层字段目录，不污染原型", () => {
+    const ctx = makeCtx({
+      initialStyle: makeStyle(
+        [
+          { id: "bg", type: "background", paint: { "background-color": "#f0f0f0" } },
+          { id: "water", type: "fill", source: "vec", "source-layer": "toString", paint: { "fill-color": "#00f" } },
+        ],
+        { vec: { type: "vector", url: "https://example.com/tiles.json" } },
+      ),
+    });
+    ctx.style.setSourceCatalog({
+      vec: {
+        type: "vector",
+        url: "https://example.com/tiles.json",
+        layers: ["constructor", "toString", "__proto__"],
+        fields: {
+          constructor: ["class"],
+          toString: ["label"],
+          ["__proto__"]: ["secret"],
+        } as any,
+        catalogLoaded: true,
+      },
+    });
+    const first = ctx.style.sourceCatalog.vec.fields!;
+    expect(Object.prototype.hasOwnProperty.call(first, "__proto__")).toBe(true);
+    expect(first["__proto__"]).toEqual(["secret"]);
+    expect(first.constructor).toEqual(["class"]);
+    expect(first.toString).toEqual(["label"]);
+
+    ctx.style.setMapSourceCatalog({
+      vec: {
+        layers: ["toString", "water"],
+        fields: {
+          toString: ["kind"],
+          water: ["name"],
+        } as any,
+      },
+    });
+    const merged = ctx.style.sourceCatalog.vec.fields!;
+    expect(merged["__proto__"]).toEqual(["secret"]);
+    expect(merged.constructor).toEqual(["class"]);
+    expect(merged.toString).toEqual(["label", "kind"]);
+    expect(merged.water).toEqual(["name"]);
+    expect(({} as any).name).toBeUndefined();
+    expect(({} as any).secret).toBeUndefined();
+    expect(ctx.style.getFilterProperties(1)).toEqual(["label", "kind"]);
+  });
+});

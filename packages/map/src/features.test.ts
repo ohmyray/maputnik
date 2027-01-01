@@ -112,6 +112,26 @@ describe("buildInspectStyle / 要素分组", () => {
     expect(buildInspectStyle(makeStyle(), makeStyle().layers[0]).layers).toHaveLength(4);
   });
 
+  it("源 ID 为 __proto__ 时检查器样式保留自有源且不污染原型", () => {
+    const style: any = {
+      version: 8,
+      sources: {
+        places: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      },
+      layers: [{ id: "water", type: "fill", source: "places", paint: { "fill-color": "#00f" } }],
+    };
+    Object.defineProperty(style.sources, "__proto__", {
+      value: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    const inspect = buildInspectStyle(style);
+    expect(Object.prototype.hasOwnProperty.call(inspect.sources, "__proto__")).toBe(true);
+    expect((inspect.sources as any)["__proto__"].type).toBe("geojson");
+    expect((Object.getPrototypeOf(inspect.sources)).type).toBeUndefined();
+  });
+
   it("groupInspectFeatures 分组、去重并计数", () => {
     const groups = groupInspectFeatures([
       { layerId: "water__highlight", sourceLayer: "water", properties: { class: "lake", name: "湖" } },

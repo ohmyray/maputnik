@@ -155,6 +155,8 @@ export type ExportHtmlOptions = { maplibreVersion?: string };
 export function createExportHtml(style: StyleSpecificationWithId, options: ExportHtmlOptions = {}): string {
   const version = options.maplibreVersion ?? "6.23.1";
   const tokenStyle = serializeExportStyle(style);
+  // 避免样式内容中的 </script> 提前闭合内联脚本；把 < 转为等价 JSON 的 Unicode 转义。
+  const embeddedStyle = tokenStyle.replace(/</g, "\\u003c");
   const title = (style.name || "Map").replace(/[<>&]/g, ch => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[ch] ?? ch));
   return `<!DOCTYPE html>
 <html>
@@ -174,7 +176,7 @@ export function createExportHtml(style: StyleSpecificationWithId, options: Expor
     import { Map as MaplibreMap, NavigationControl } from "https://unpkg.com/maplibre-gl@${version}/dist/maplibre-gl.mjs";
     const map = new MaplibreMap({
       container: "map",
-      style: ${tokenStyle},
+      style: ${embeddedStyle},
     });
     map.addControl(new NavigationControl());
   </script>

@@ -761,7 +761,7 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     const properties: Record<string, any> = {};
     for (const [key, value] of Object.entries(rawProperties)) {
       if (key === "geometry" || key === "mapbox-layer") continue;
-      properties[key] = value;
+      Object.defineProperty(properties, key, { value, enumerable: true, writable: true, configurable: true });
     }
     let geometry: unknown = null;
     try {

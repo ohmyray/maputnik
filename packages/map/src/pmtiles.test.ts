@@ -99,6 +99,25 @@ describe("rewritePmtilesSources", () => {
     expect((style.sources.pm as any).url).toBe("pmtiles://https://example.com/a.pmtiles");
   });
 
+  it("源 ID 为 __proto__ 时改写仍作为自有属性保留", () => {
+    const style: any = {
+      version: 8,
+      sources: { other: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      layers: [],
+    };
+    Object.defineProperty(style.sources, "__proto__", {
+      value: { type: "vector", url: "https://example.com/p.pmtiles" },
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    const result = rewritePmtilesSources(style, "native");
+    expect(Object.prototype.hasOwnProperty.call(result.style.sources, "__proto__")).toBe(true);
+    expect((result.style.sources as any)["__proto__"].url).toBe("pmtiles://https://example.com/p.pmtiles");
+    expect((Object.getPrototypeOf(result.style.sources)).url).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(style.sources, "__proto__")).toBe(true);
+  });
+
   it("已符合目标形式时返回原样式引用，且普通源不收集 URL", () => {
     const style = makeStyle("pmtiles://https://example.com/a.pmtiles");
     const result = rewritePmtilesSources(style, "native");

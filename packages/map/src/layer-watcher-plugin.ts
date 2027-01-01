@@ -8,6 +8,10 @@ import type {} from "./events";
  * vector layers 与属性字段合并进 `ctx.style.sourceCatalog`（用于 source-layer 下拉与过滤器属性补全）。
  * 组件只读 `ctx.style`，不需要接触地图实例或地图内部结构。
  */
+function setOwnValue<T>(record: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 export const layerWatcherPlugin: Plugin.Object = {
   name: "maputnik-layer-watcher",
   inject: ["style", "map"],
@@ -15,10 +19,10 @@ export const layerWatcherPlugin: Plugin.Object = {
     ctx.on("map/vectorlayers", analysis => {
       const catalog: Record<string, { layers: string[]; fields: Record<string, string[]> }> = {};
       for (const [sourceId, layers] of Object.entries(analysis.sources)) {
-        catalog[sourceId] = {
+        setOwnValue(catalog, sourceId, {
           layers,
-          fields: analysis.fields[sourceId] ?? {},
-        };
+          fields: Object.prototype.hasOwnProperty.call(analysis.fields, sourceId) ? analysis.fields[sourceId] ?? {} : {},
+        });
       }
       ctx.style.setMapSourceCatalog(catalog);
     });

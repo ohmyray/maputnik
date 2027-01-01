@@ -84,7 +84,7 @@ export function buildInspectStyle(
   const sources: Record<string, any> = {};
   for (const [sourceId, source] of Object.entries(original.sources ?? {})) {
     if (source && (source as any).type !== "raster" && (source as any).type !== "raster-dem") {
-      sources[sourceId] = source;
+      Object.defineProperty(sources, sourceId, { value: source, enumerable: true, writable: true, configurable: true });
     }
   }
 

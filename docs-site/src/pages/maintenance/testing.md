@@ -26,12 +26,12 @@ npm run vue:build
 
 | 包 | 测试文件 | 用例数 |
 | --- | --- | --- |
-| `@maputnik/core` | 11 | 89 |
-| `@maputnik/cordis` | 2 | 21 |
-| `@maputnik/map` | 6 | 69 |
-| `@maputnik/vue-ui` | 27 | 200 |
+| `@maputnik/core` | 11 | 91 |
+| `@maputnik/cordis` | 2 | 22 |
+| `@maputnik/map` | 6 | 72 |
+| `@maputnik/vue-ui` | 27 | 202 |
 | `@maputnik/vue-app` | 9 | 58 |
-| **合计** | **55** | **437** |
+| **合计** | **55** | **445** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 

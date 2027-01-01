@@ -107,7 +107,7 @@ export function rewritePmtilesSources(
     const targetUrl = mode === "native" ? `pmtiles://${canonical}` : canonical;
     if (source.url !== targetUrl) {
       if (!nextSources) nextSources = { ...sources };
-      nextSources[id] = { ...source, url: targetUrl };
+      Object.defineProperty(nextSources, id, { value: { ...source, url: targetUrl }, enumerable: true, writable: true, configurable: true });
     }
   }
 
