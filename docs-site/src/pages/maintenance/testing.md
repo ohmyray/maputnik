@@ -26,12 +26,12 @@ npm run vue:build
 
 | 包 | 测试文件 | 用例数 |
 | --- | --- | --- |
-| `@maputnik/core` | 11 | 91 |
+| `@maputnik/core` | 11 | 93 |
 | `@maputnik/cordis` | 2 | 22 |
-| `@maputnik/map` | 6 | 72 |
+| `@maputnik/map` | 6 | 73 |
 | `@maputnik/vue-ui` | 27 | 202 |
 | `@maputnik/vue-app` | 9 | 58 |
-| **合计** | **55** | **445** |
+| **合计** | **55** | **448** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 
@@ -80,8 +80,8 @@ npm run typecheck -w @maputnik/vue-app
 | 图层编辑器 | 字段类型切换、折叠重置仅显式切换触发、Layer options 菜单键盘与禁用项、触发按钮/菜单本地化「图层选项」aria、字段文档按钮本地化 aria、NumberInput 范围滑块「范围」aria、表达式编辑器 CodeMirror `.cm-content` 无障碍名称对齐字段标签 |
 | 输入控件 | 数字草稿 `"0."` 与越界恢复、范围滑块/键盘步进、颜色面板、SpritePicker、自动补全、URL 输入 Enter 提交 |
 | 函数/表达式/过滤器 | 10 种图层逐一覆盖全部规范字段的 ƒ(x)/∑/Z/elevation 转换按钮、无默认值属性的类型安全 literal 占位、`0`/`false`/空串输出在函数互转与 default 编辑中保留、修改 zoom 重排时停靠点行稳定 key 不串行、撤销/删除回到字面量、停靠点增删改、表达式预设、嵌套过滤器与转表达式与 style-spec 表达式校验 |
-| 弹窗 | 多弹窗、Escape、关闭后焦点归还触发按钮（含在输入框内按 Escape）、Tab/Shift+Tab 焦点循环、FieldBlock 自动标签关联、所有原生控件都有可访问名称、空 URL 禁用、错误横幅/关闭/清除、数据源字段校验、全局状态增删、调试弹窗随引擎变化 |
-| 工具栏与快捷键 | 溢出菜单、视图/语言下拉、单键快捷键在输入框聚焦时抑制、撤销重做 |
+| 弹窗 | 多弹窗、Escape、关闭后焦点归还触发按钮（含在输入框内按 Escape）、Tab/Shift+Tab 焦点循环、FieldBlock 自动标签关联、所有原生控件都有可访问名称、空 URL 禁用、错误横幅/关闭/清除、数据源字段校验、全局状态增删（含 `constructor` 等原型同名键）、调试弹窗随引擎变化 |
+| 工具栏与快捷键 | 溢出菜单、视图/语言下拉、单键快捷键在输入框聚焦时抑制、撤销重做（底部差异消息对 `addLayer` / `addSource` 输出可读标识，不出现 `[object Object]`） |
 | URL 与打开导出 | `modal` / `view` / `layer` 参数恢复与哈希校验、`?style=`、保存/另存为/HTML 导出 |
 | 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全 |
 | 访问令牌 | `metadata` 四个 token 在地图请求（含 Stadia `?api_key=`）与源目录请求中的注入、设置内更新令牌即时生效、不写回原始样式、导出写回与剥离 |

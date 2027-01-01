@@ -515,6 +515,24 @@ export class MapService extends Service<MapServiceConfig> {
     }
   }
 
+  /**
+   * style-spec 的 `isObjectLiteral()` 在 root `state` / `font-faces` 自身拥有 `constructor`
+   * 键时会误判为非普通对象，导致 MapLibre 内部 `validateStyle` 拒绝加载（编辑器侧校验已
+   * 在 core `validateStyle` 中规避该误判）。这类样式在传给 MapLibre 时跳过其内部重复校验，
+   * 其余普通样式仍保留引擎校验；若显式配置 `mapOptions.validateStyle: false` 则始终跳过。
+   */
+  private shouldValidatePreviewStyle(style: StyleSpecificationWithId): boolean {
+    const configured = (this.config.mapOptions as Record<string, unknown> | undefined)?.validateStyle;
+    if (configured === false) return false;
+    const hasOwnConstructorMap = (value: unknown): boolean => (
+      value !== null
+      && typeof value === "object"
+      && !Array.isArray(value)
+      && Object.prototype.hasOwnProperty.call(value, "constructor")
+    );
+    return !hasOwnConstructorMap((style as any).state) && !hasOwnConstructorMap((style as any)["font-faces"]);
+  }
+
   /** 基于当前 `ctx.style`（优先 dirtyStyle）生成普通预览样式副本。 */
   getPreviewStyle(style?: StyleSpecificationWithId): StyleSpecificationWithId {
     const styleService = this.ctx.style;
@@ -593,7 +611,13 @@ export class MapService extends Service<MapServiceConfig> {
       const rewritten = targetRenderer === "mapboxgl"
         ? adaptStyleForMapbox(style, targetEngine.id)
         : rewritePmtilesSources(style, "native");
-      (this.map as any).setStyle(rewritten.style as any);
+      if (targetRenderer === "mapboxgl") {
+        (this.map as any).setStyle(rewritten.style as any);
+      } else {
+        (this.map as any).setStyle(rewritten.style as any, {
+          validate: this.shouldValidatePreviewStyle(rewritten.style as unknown as StyleSpecificationWithId),
+        });
+      }
       this.clearError();
       this.syncMapViewFromEmptyStyle();
     } catch (error) {
@@ -863,6 +887,7 @@ export class MapService extends Service<MapServiceConfig> {
         transformRequest: mapOptions.transformRequest ?? transformRequestUrl,
         localIdeographFontFamily: mapOptions.localIdeographFontFamily ?? false,
         attributionControl: mapOptions.attributionControl ?? { compact: true },
+        validateStyle: this.shouldValidatePreviewStyle(rewritten.style as unknown as StyleSpecificationWithId),
       };
       try {
         if (this.config.createMap) {

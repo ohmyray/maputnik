@@ -23,12 +23,12 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 
 | 包 | 测试文件 | 用例数 | 重点覆盖 |
 | --- | --- | --- | --- |
-| `@maputnik/core` | 11 | 91 | 图层、属性函数（含无默认值属性类型安全表达式占位、数组/colorArray 表达式与 zoom 数据函数形态识别）、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、source 模式识别、引擎目录与版本解析、访问令牌解析（Stadia `api_key` 幂等/查询串/替换与源目录 Token 注入）、全局状态原型属性名保留、矢量目录 `prototype` 同名图层与字段安全读写、HTML 导出内联样式 `</script>` 转义 |
+| `@maputnik/core` | 11 | 93 | 图层、属性函数（含无默认值属性类型安全表达式占位、数组/colorArray 表达式与 zoom 数据函数形态识别）、过滤器、校验（含 `state`/`font-faces` 自有 `constructor` 键规避 style-spec 误判并还原错误路径）、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle（含撤销/重做可读差异消息，`addLayer` / `addSource` 不出现 `[object Object]`）、PMTiles 源目录、source 模式识别、引擎目录与版本解析、访问令牌解析（Stadia `api_key` 幂等/查询串/替换与源目录 Token 注入）、全局状态原型属性名保留、矢量目录 `prototype` 同名图层与字段安全读写、HTML 导出内联样式 `</script>` 转义 |
 | `@maputnik/cordis` | 2 | 22 | StyleService 提交/历史/选中/图层命令（含移动其他图层跨过选中项保持选中图层）/源目录合并（含 `constructor`/`toString`/`__proto__` 原型同名键）/diff infos、SpecService、sourceCatalogPlugin、assetCatalogPlugin |
-| `@maputnik/map` | 6 | 72 | MapService 生命周期、预览样式同步与 metadata 访问令牌解析（Stadia `api_key` / MapTiler `{key}`）、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测（含原型同名矢量图层）、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎（含 `__proto__` 源 ID）、OpenLayers |
+| `@maputnik/map` | 6 | 73 | MapService 生命周期、预览样式同步（含 `state`/`font-faces` 自有 `constructor` 键时跳过 MapLibre 内部 `validateStyle` 误判、普通样式恢复校验）与 metadata 访问令牌解析（Stadia `api_key` / MapTiler `{key}`）、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测（含原型同名矢量图层）、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎（含 `__proto__` 源 ID）、OpenLayers |
 | `@maputnik/vue-ui` | 27 | 202 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态、同名类型徽标去重与窄侧栏头部可访问标签）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏/重复与空 key 校验/JSON 字符串引号展示、快捷键帮助含全局状态、折叠分组保留选中图层、调试 maxZoom 关闭前 flush、画廊缩略图降级占位）、i18n 占位符插值与全套 SVG 图标、代码编辑器 `ModalCodeEditor` 使用 `lint-type="style"` 的 style-spec 语义校验、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构、`FieldBlock` 自动 `aria-labelledby` 关联与跳过规则、CodeMirror `.cm-content` 无障碍名称随 `ariaLabel` 更新、弹窗关闭焦点恢复与本地化无障碍文案、颜色选择器键盘打开/对话框与滑块 ARIA/Enter-Escape 焦点归还、字段默认本地化标签、symbol 图层 visibility、无默认值属性表达式占位与撤销、过滤器/数组/锚点/全局状态带行号唯一名称、数据源复选框「是/否」与经纬度坐标命名、函数停靠点稳定行 key 与清空 zoom 不重排、数据函数 property 源字段自动补全、`downloadText` 下载触发与异步释放 object URL、弹窗内自动补全 Esc 仅关菜单不关弹窗（含 keyup 不冒泡到 window）、`FontListInput` 规范默认字体栈展示与编辑/删除、`SpecValueInput` 为未设置 `text-font` 传入默认字体栈、`JsonLiteralInput` Enter 提交后失焦 `change` 去重与空值不重复提交 |
 | `@maputnik/vue-app` | 9 | 58 | 演示样式、表达式预设插件（`supports` 字段类型过滤、数值渐变范围夹取、生成结果 style-spec 校验）、App 外壳（分栏/快捷键与弹窗打开时抑制后台字母键/URL/多弹窗/消息面板）、工具栏与溢出（含主题切换与持久化、下载 JSON 走导出序列化填充令牌并替换非法文件名）、`map-popup` 弹窗边缘翻转/钳制纯函数、MapPreview（含搜索竞态/清空在途请求、查询词改写立即收起旧结果并取消请求、组合框键盘导航与 ARIA 语义、错误态不声明缺失 listbox、弹窗地图像素锚点跟随与移出视野关闭）、工具栏导入拒绝缺失/数组 sources、非对象 JSON、null/缺 id/type 图层与原始值 source 且不改动当前样式、useSidebarLayout（含分隔手柄预留）、toolbar-layout、useMapState；App/工具栏在 OpenLayers 下回退聚焦 `#skip-target-map` |
-| **合计** | **55** | **445** | 全部通过 |
+| **合计** | **55** | **448** | 全部通过 |
 
 新增测试后请同步更新本表与 `packages/README.md` 的测试统计。
 
@@ -91,6 +91,7 @@ mountWithCordis(Component, ctx, { props, slots, stubs });
 - 函数面板深度交互：fill-opacity 字面量 `0` 转 Z 缩放函数 / ∑ 数据函数后停靠点输出保持 `0`；修改 zoom 触发重排时行与聚焦输入跟随停靠点、缩放/数据函数停靠点重排后输出值不串行；添加/删除停靠点与剩一个停靠点退化字面量；数据函数 `default=0` 保留；数据函数 ⇄ 缩放函数保留 `base`、清空 base；数据函数转表达式、interpolate 表达式撤销禁用、删除回退规范默认值；identity 数据函数转 `[`get`, prop]` 表达式并可撤销回 identity；全程样式校验通过、0 控制台错误（Windows 无头 Chromium 43 项检查）；
 - 弹窗与数据源：设置弹窗字段、Vector source ID 映射、全局状态变量增删、数据源类型切换字段隔离/校验/添加图层组合框 source 与 source-layer；
 - 引擎切换：MapLibre / Mapbox GL JS v3 令牌缺失与填写 / 1.13 / 1.13-webgl2 / OpenLayers 的挂载、投影、调试弹窗与视图重置。
+- 第十一轮回归（39 项检查）：带 `constructor` 全局状态变量与 `font-faces` 条目、`__proto__`/`constructor`/`toString` 状态键的样式通过编辑器校验并在真实 MapLibre 预览中加载且无错误浮层；数据源 toggle、全局状态编辑/重载/导出往返保持自有键；图层复制/删除/撤销后校验仍通过；撤销状态栏展示可读的 `Undo addLayer red before green` 而非 `[object Object]`。
 
 这些浏览器验证脚本通常放在系统临时目录或作为本地验证工具使用，不进入仓库（文档站的长期回归脚本是 `docs-site/scripts/check-docs-browser.mjs`）；仓库内长期保留的是上表的 Vitest 测试套件。每次改动编辑器后应至少运行 `npm run test-workspace`、`npm run typecheck-workspace`、`npm run vue:build`，涉及真实交互的改动再补充浏览器回归。
 

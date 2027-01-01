@@ -156,7 +156,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 工具栏 `nav:global-state` 或 `g` 打开 `ModalGlobalState.vue`：
 
-- 编辑样式根级 `state` 字段中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value，存储结构为 `{ [key]: { default: value } }`；变量为空时移除 `state`）。变量 key 以自有数据属性写入，`__proto__` / `constructor` 等原型属性名也会保留且不污染对象原型。
+- 编辑样式根级 `state` 字段中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value，存储结构为 `{ [key]: { default: value } }`；变量为空时移除 `state`）。变量 key 以自有数据属性写入，`__proto__` / `constructor` 等原型属性名也会保留且不污染对象原型。含自有 `constructor` 键的 `state`（以及 `font-faces`）不会触发编辑器校验或 MapLibre 预览的 false positive，可正常校验、保存、重载与导出。
 - 支持新增/删除变量行（`global-state-add-variable`、`global-state-remove-variable`），行内字段带 `global-state-row:<index>` 等键名。
 - 全局状态变量可在表达式中通过 `["global-state", "key"]` 引用；同时对应样式规范中的 `$root` 扩展。
 - 空状态时展示 `SpecDoc` 说明文档。
@@ -174,4 +174,4 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - 每次提交都会运行 style-spec 校验，错误经 `MappedError` 映射为图层 / 源 / 过滤器的定位信息。
 - 无法直接用于地图预览的非法属性会被剔除，生成 `dirtyStyle` 交给 `ctx.map`；原始 `style` 保持不变。
 - 校验错误汇总到 `ctx.style.errors`，消息面板与图层列表徽标同步更新；点击消息可跳转到出错图层。
-- 撤销/重做会生成 diff 说明信息并通过 `style/infos` 展示在底部消息区。
+- 撤销/重做会生成 diff 说明信息并通过 `style/infos` 展示在底部消息区；`addLayer` 显示图层 id 与 before 位置、`addSource` 显示源 id，对象参数不会被显示成 `[object Object]`。

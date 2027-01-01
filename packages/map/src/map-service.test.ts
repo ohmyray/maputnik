@@ -35,6 +35,7 @@ class FakeMap {
   readonly options: MapOptions;
   readonly listeners = new Map<string, Array<(event: any) => void>>();
   readonly styleCalls: any[] = [];
+  readonly styleOptionsCalls: any[] = [];
   readonly cameraCalls: Array<[string, any]> = [];
   readonly controls: Array<[string, any, any]> = [];
   readonly queryCalls: Array<[any, any]> = [];
@@ -77,9 +78,10 @@ class FakeMap {
     this.removed++;
   }
 
-  setStyle(style: any): void {
+  setStyle(style: any, options?: any): void {
     if (this.styleError) throw this.styleError;
     this.styleCalls.push(style);
+    this.styleOptionsCalls.push(options);
   }
 
   getCenter() {
@@ -282,6 +284,44 @@ describe("MapService（ctx.map）", () => {
     const applied = map.styleCalls.at(-1) as any;
     expect(applied.layers[1].paint).not.toHaveProperty("fill-color");
     expect((ctx.style.style.layers[1] as any).paint["fill-color"]).toBe(123);
+  });
+
+  it("state/font-faces 自有 constructor 键时跳过 MapLibre 内部样式校验，普通状态变更恢复校验", async () => {
+    const withConstructor = makeStyle([
+      { id: "bg", type: "background" },
+    ], {
+      state: {
+        ["__proto__"]: { default: 1 },
+        constructor: { default: 2 },
+        primary: { default: "#fff" },
+      },
+    } as any);
+    const { ctx, maps, receivedOptions } = makeCtx({ initialStyle: withConstructor });
+    await ctx.map.attach(container());
+    expect(receivedOptions[0].validateStyle).toBe(false);
+    const map = maps[0];
+
+    // 移除 constructor 键后刷新：普通样式恢复引擎校验
+    ctx.style.setGlobalStateVariables([{ key: "primary", value: "#fff" }]);
+    expect(map.styleOptionsCalls.at(-1)).toEqual({ validate: true });
+    expect((map.styleCalls.at(-1) as any).state).toEqual({ primary: { default: "#fff" } });
+
+    // 再添加 constructor 键：刷新时跳过引擎校验，并保留完整 state 供 MapLibre 全局状态使用
+    ctx.style.setGlobalStateVariables([{ key: "primary", value: "#fff" }, { key: "constructor", value: 9 }]);
+    expect(map.styleOptionsCalls.at(-1)).toEqual({ validate: false });
+    const applied = map.styleCalls.at(-1) as any;
+    expect(Object.prototype.hasOwnProperty.call(applied.state, "constructor")).toBe(true);
+    expect(applied.state.constructor).toEqual({ default: 9 });
+
+    // font-faces 映射自有 constructor 键同样绕过误判，普通字体映射恢复校验
+    ctx.style.updateStyle(makeStyle([{ id: "bg", type: "background" }], {
+      "font-faces": { constructor: "https://example.com/constructor.ttf" },
+    } as any));
+    expect(map.styleOptionsCalls.at(-1)).toEqual({ validate: false });
+    ctx.style.updateStyle(makeStyle([{ id: "bg", type: "background" }], {
+      "font-faces": { Regular: [{ url: "https://example.com/regular.ttf", "unicode-range": ["U+0-FF"] }] },
+    } as any));
+    expect(map.styleOptionsCalls.at(-1)).toEqual({ validate: true });
   });
 
   it("应用样式前解析 metadata 访问令牌（含 Stadia api_key），不污染原始样式并随令牌更新刷新", async () => {

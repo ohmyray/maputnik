@@ -73,4 +73,37 @@ describe("urlopen / hashStyle / diff", () => {
     expect(redo.length).toBeGreaterThan(0);
     expect(redo.every(message => message.startsWith("Redo "))).toBe(true);
   });
+
+  it("undoMessages 对 addLayer / addSource 参数输出可读标识，不出现 [object Object] / null", () => {
+    const base = {
+      version: 8,
+      sources: {},
+      layers: [{ id: "green", type: "background" }],
+    };
+    const addedLayer = {
+      ...base,
+      layers: [{ id: "red", type: "background" }, { id: "green", type: "background" }],
+    };
+    const layerUndo = undoMessages(base, addedLayer);
+    expect(layerUndo).toContain("Undo addLayer red before green");
+    expect(layerUndo.join("\n")).not.toContain("[object Object]");
+    expect(layerUndo.join("\n")).not.toContain("null");
+
+    const addedSource = {
+      ...base,
+      sources: { src: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+    };
+    const sourceUndo = undoMessages(base, addedSource);
+    expect(sourceUndo).toContain("Undo addSource src");
+    expect(sourceUndo.join("\n")).not.toContain("[object Object]");
+
+    const stateChanged = {
+      ...base,
+      state: { constructor: { default: 2 } },
+    };
+    const stateUndo = undoMessages(base, stateChanged);
+    expect(stateUndo.some(message => message.startsWith("Undo setGlobalState "))).toBe(true);
+    expect(stateUndo.join("\n")).not.toContain("[object Object]");
+    expect(stateUndo.join("\n")).toContain("constructor");
+  });
 });

@@ -88,12 +88,64 @@ export function mapValidationErrors(
   });
 }
 
+/**
+ * style-spec 的 `isObjectLiteral()` 通过 `value.constructor === Object` 判断纯对象，
+ * 当 `state` / `font-faces` 这类映射自身拥有 `constructor` 键时会被误判为非普通对象。
+ * 校验前把自有 `constructor` 键改名为临时安全键，校验后再把错误消息里的路径还原。
+ */
+function normalizeValidationMap(value: unknown): { value: unknown; renamedKey?: string } {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return { value };
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    return { value };
+  }
+  const source = value as Record<string, unknown>;
+  const hasOwn = (target: object, key: string) => Object.prototype.hasOwnProperty.call(target, key);
+  if (proto === Object.prototype && !hasOwn(source, "constructor")) {
+    return { value };
+  }
+  let placeholder: string | undefined;
+  if (hasOwn(source, "constructor")) {
+    placeholder = "__maputnik_validation_constructor__";
+    while (hasOwn(source, placeholder)) placeholder += "_";
+  }
+  const copy: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) {
+    Object.defineProperty(copy, key === "constructor" ? placeholder! : key, {
+      value: source[key],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return { value: copy, renamedKey: placeholder };
+}
+
 /** 校验样式并返回映射后的错误列表与原始校验错误。 */
 export function validateStyle(style: StyleSpecification): {
   errors: MappedError[];
   validationErrors: ValidationErrorLike[];
 } {
-  const validationErrors = ((validateStyleMin(style as any) || []) as ValidationErrorLike[]);
+  const validationStyle: Record<string, unknown> = { ...(style as any) };
+  const renamedKeys: string[] = [];
+  for (const key of ["state", "font-faces"] as const) {
+    if (!Object.prototype.hasOwnProperty.call(validationStyle, key)) continue;
+    const normalized = normalizeValidationMap(validationStyle[key]);
+    validationStyle[key] = normalized.value;
+    if (normalized.renamedKey) renamedKeys.push(normalized.renamedKey);
+  }
+  const rawErrors = ((validateStyleMin(validationStyle as any) || []) as ValidationErrorLike[]);
+  const validationErrors = renamedKeys.length === 0
+    ? rawErrors
+    : rawErrors.map(error => {
+      let message = error.message;
+      for (const placeholder of renamedKeys) {
+        if (message.includes(placeholder)) message = message.split(placeholder).join("constructor");
+      }
+      return message === error.message ? error : { ...error, message };
+    });
   return {
     errors: mapValidationErrors(style, validationErrors),
     validationErrors,

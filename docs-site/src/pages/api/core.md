@@ -144,7 +144,7 @@ buildDirtyStyle(
 collectLayerErrors(errors: MappedError[], layerIndex: number): MappedLayerErrors;
 ```
 
-`validateStyle` 返回两层结果：`validationErrors` 是 style-spec 的原始错误消息，`errors` 是按图层/属性映射后的界面错误（另补充空字符串重复图层 id）。`buildDirtyStyle` 接收原始 `validationErrors`，按错误路径剔除导致校验失败的属性并返回可交给地图渲染的样式；`validationErrors` 为空时返回 `undefined`。`StyleService` 用这些函数生成 `dirtyStyle`。
+`validateStyle` 返回两层结果：`validationErrors` 是 style-spec 的原始错误消息，`errors` 是按图层/属性映射后的界面错误（另补充空字符串重复图层 id）。针对 style-spec `isObjectLiteral()` 只检查 `value.constructor === Object` 的误判，`validateStyle` 校验前会把根级 `state` 与 `font-faces` 映射自身的 `constructor` 键改名为临时安全键，校验后再将错误消息中的路径还原为 `constructor`，非对象 `state` 等真实错误仍照常返回。`buildDirtyStyle` 接收原始 `validationErrors`，按错误路径剔除导致校验失败的属性并返回可交给地图渲染的样式；`validationErrors` 为空时返回 `undefined`。`StyleService` 用这些函数生成 `dirtyStyle`。
 
 ## 历史记录
 
@@ -164,7 +164,7 @@ class RevisionStore {
 }
 ```
 
-`RevisionStore` 保存整份样式快照；`addRevision` 会丢弃当前位置之后的 redo 分支，`reset` 用单个版本重置历史。`undoMessages(beforeStyle, afterStyle)` 与 `redoMessages(beforeStyle, afterStyle)` 用 style-spec 的 diff 生成可读提示，供 `StyleService.infos` 与底部消息面板展示。
+`RevisionStore` 保存整份样式快照；`addRevision` 会丢弃当前位置之后的 redo 分支，`reset` 用单个版本重置历史。`undoMessages(beforeStyle, afterStyle)` 与 `redoMessages(beforeStyle, afterStyle)` 用 style-spec 的 diff 生成可读提示，供 `StyleService.infos` 与底部消息面板展示：`addLayer` 输出图层 id 与插入位置（如 `addLayer red before green`），`addSource` / `removeSource` / `removeLayer` 输出 id，其余对象参数以 JSON 文本呈现，不再出现 `[object Object]` 或 `null`。
 
 ## 属性函数转换
 

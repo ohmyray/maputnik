@@ -51,6 +51,40 @@ describe("validate 纯逻辑", () => {
     expect(errors.some(e => e.parsed?.data.key === "id" && e.parsed.data.index === 1)).toBe(true);
   });
 
+  it("state 与 font-faces 自有 constructor 键不触发样式规范误判，同时保留真实错误", () => {
+    const style: any = ensureStyleValidity({
+      version: 8,
+      id: "test",
+      sources: {},
+      layers: [],
+      state: {
+        ["__proto__"]: { default: 1 },
+        constructor: { default: 2 },
+        primary: { default: "#fff" },
+      },
+      "font-faces": {
+        constructor: "https://example.com/constructor.ttf",
+        Good: [{ url: "https://example.com/good.ttf", "unicode-range": ["U+0-FF"] }],
+      },
+    } as any);
+    expect(validateStyle(style).validationErrors).toEqual([]);
+
+    // 非对象 state 仍需报错
+    const badState: any = { ...style, state: [] };
+    expect(validateStyle(badState).validationErrors.some(e => e.message.startsWith("state: object expected"))).toBe(true);
+
+    // 被改名的 constructor 字体项仍按 font-faces 规则校验，错误路径还原为 constructor
+    const badFont: any = {
+      ...style,
+      "font-faces": {
+        constructor: { invalid: true },
+        Good: [{ url: "https://example.com/good.ttf", "unicode-range": ["U+0-FF"] }],
+      },
+    };
+    const messages = validateStyle(badFont).validationErrors.map(e => e.message);
+    expect(messages.some(m => m === "font-faces.constructor: string or array expected, object found")).toBe(true);
+  });
+
   it("mapValidationErrors 保留未解析的原始消息", () => {
     const mapped = mapValidationErrors(undefined, [{ message: "something else" }]);
     expect(mapped).toEqual([{ message: "something else" }]);
