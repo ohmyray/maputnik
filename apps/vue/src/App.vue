@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
     />
     <ModalAddLayer v-if="isModalOpen('addLayer')" @close="closeModal('addLayer')" />
     <ModalGlobalState v-if="isModalOpen('globalState')" @close="closeModal('globalState')" />
-    <ModalShortcuts v-if="isModalOpen('shortcuts')" @close="closeModal('shortcuts')" />
+    <ModalShortcuts v-if="isModalOpen('shortcuts')" :renderer="renderer" @close="closeModal('shortcuts')" />
     <ModalDebug
       v-if="isModalOpen('debug')"
       :debug-options="debug"

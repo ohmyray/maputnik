@@ -495,7 +495,7 @@ function closeMapError() {
           <template v-for="(row, index) in featureRows" :key="index">
             <tr>
               <th colspan="2" class="mut-map-popup__sublayer">
-                {{ row.source }}: {{ row.sourceLayer }}<span v-if="row.count > 1"> × {{ row.count }}</span>
+                {{ row.source }}{{ row.sourceLayer ? `: ${row.sourceLayer}` : "" }}<span v-if="row.count > 1"> × {{ row.count }}</span>
               </th>
             </tr>
             <tr><td>$type</td><td>{{ row.type }}</td></tr>

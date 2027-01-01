@@ -206,6 +206,7 @@
   "Name": "名称",
   "No global state variables defined. Add variables to create reusable values in your style.": "未定义全局状态变量。添加变量以在样式中创建可重用的值。",
   "Open": "打开",
+  "OpenLayers is a 2D renderer: pitch shortcuts are unavailable.": "OpenLayers 为二维渲染器，不支持俯仰快捷键。",
   "Open a local JSON style from your computer.": "从您的计算机打开本地JSON样式。",
   "Open local Style": "打开本地样式",
   "Open modal": "打开模态框",

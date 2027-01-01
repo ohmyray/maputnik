@@ -42,7 +42,7 @@ export function filterNameForView(view: MapViewMode): string | null {
 /** 聚焦当前渲染器的地图交互面；OpenLayers 的 viewport 本身不可聚焦时回退到外层地图容器。 */
 export function focusMapSurface(): void {
   if (typeof document === "undefined") return;
-  for (const selector of [".maplibregl-canvas", ".mapboxgl-canvas", ".ol-viewport"]) {
+  for (const selector of [".maplibregl-canvas", ".mapboxgl-canvas", ".mut-map-preview__canvas", ".ol-viewport"]) {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element) continue;
     element.focus();

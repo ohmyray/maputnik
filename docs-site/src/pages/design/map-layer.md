@@ -218,6 +218,7 @@ unproject(point: MapQueryPoint): MapLngLat | null
 
 - `setInspectMode(enabled)` / `toggleInspectMode()` 切换检查器；`inspectModeEnabled` 与 `mapMode` getter 同步更新。
 - 检查器模式使用 `buildInspectStyle` 生成高亮样式：通过 `groupInspectFeatures`、`normalizeInspectLayerId`、`featureColor` 等函数为不同图层/要素生成可区分的颜色，并插入高亮层与背景层（`INSPECT_BACKGROUND_LAYER_ID`、`INSPECT_HIGHLIGHT_SUFFIX`）。
+- 键盘交互：`openlayers-keyboard.ts` 统一处理 `+`/`=`/`-`/`_`/小键盘加减（Shift 为双步长）、方向键 100px 屏幕像素平移与 `Shift+左右` 旋转 ±15°，统一取消动画后 300ms 缓动；`OpenLayersBackend` attach 时给地图容器设置 `tabindex="0"` 并监听 keydown（忽略输入控件/按钮/链接/contenteditable），同时以 `defaults({ keyboard: false })` 关闭 OpenLayers 默认键盘交互避免重复处理，detach 时移除监听并恢复原 `tabindex`。
 - OpenLayers 下检查器被禁用，界面回到普通视图。
 
 ## 运行时矢量图层探测
@@ -240,4 +241,4 @@ unproject(point: MapQueryPoint): MapLngLat | null
 
 ## 测试注入点
 
-`@maputnik/map` 的测试（6 个文件、79 个用例）验证了：attach/detach 幂等与竞态、预览样式与 `dirtyStyle` 同步（含 `state`/`font-faces` 自有 `constructor` 键时跳过 MapLibre 内部校验、普通样式恢复校验；MapLibre / OpenLayers 预览原型同名 source / layer ID 重映射且不修改原始样式，仅 source ID 不安全时仍重写 `layer.source`，查询/运行时目录/检查器高亮还原原始 ID）、metadata 访问令牌解析（Stadia `api_key`、MapTiler `{key}`、更新令牌刷新、不污染原样式）、错误通道、相机/控件、点击/悬停事件、查询/投影、运行时矢量图层探测与清理、检查器/调试/搜索、Mapbox 令牌与 v3/1.13/1.13-webgl2 切换、PMTiles 在四个引擎上的行为、OpenLayers 分支与渲染器互切。新增后端或引擎版本时应同步补齐这些测试与 [编辑器引擎回归](/maintenance/testing/)。
+`@maputnik/map` 的测试（7 个文件、83 个用例）验证了：attach/detach 幂等与竞态、预览样式与 `dirtyStyle` 同步（含 `state`/`font-faces` 自有 `constructor` 键时跳过 MapLibre 内部校验、普通样式恢复校验；MapLibre / OpenLayers 预览原型同名 source / layer ID 重映射且不修改原始样式，仅 source ID 不安全时仍重写 `layer.source`，查询/运行时目录/检查器高亮还原原始 ID）、metadata 访问令牌解析（Stadia `api_key`、MapTiler `{key}`、更新令牌刷新、不污染原样式）、错误通道、相机/控件、点击/悬停事件、查询/投影、运行时矢量图层探测与清理、检查器/调试/搜索、Mapbox 令牌与 v3/1.13/1.13-webgl2 切换、PMTiles 在四个引擎上的行为、OpenLayers 分支与渲染器互切、OpenLayers 自定义键盘导航（缩放步长、100px 屏幕像素平移映射、±15° 旋转与修饰键过滤、未就绪安全返回）。新增后端或引擎版本时应同步补齐这些测试与 [编辑器引擎回归](/maintenance/testing/)。

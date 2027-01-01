@@ -85,6 +85,7 @@ maputnik:renderer 内联版本后缀
 - 使用 `transformRequest` 为 `Source` / `Tiles` 返回合成 `Response`，使 PMTiles 也能在 OpenLayers 后端加载。
 - 相机方法中 `setPitch` 为 no-op（OpenLayers 视图不支持 pitch，保持 0）；`addZoomControl` / `addNavigationControl` 为安全 no-op，由 OpenLayers 自带默认控件。
 - 使用与 React 版一致的 `.maputnik-ol-zoom` 缩放文本浮层与 `.maputnik-ol-debug` 调试浮层（`debugToolbox`: cursor / center / rotation）。
+- 键盘导航由 `openlayers-keyboard.ts` 统一接管：地图容器设置 `tabindex="0"` 并可被 `m` 聚焦，`+`/`-`（含 `Shift` 双步长）缩放、方向键 100px 平移、`Shift+左右方向键` 旋转 ±15°；OpenLayers 默认键盘交互以 `defaults({ keyboard: false })` 关闭避免双触发；二维视图不支持 `Shift+上下` 俯仰，快捷键帮助弹窗同步隐藏俯仰项并显示说明。
 - 检查器模式在 OpenLayers 下禁用，并自动回到普通地图视图。
 
 ## 数据源访问令牌（OpenMapTiles / MapTiler、Thunderforest、Stadia、LocationIQ）

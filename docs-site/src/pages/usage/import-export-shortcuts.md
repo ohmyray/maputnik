@@ -98,10 +98,26 @@ Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
 | `s` | 打开/关闭「样式设置」弹窗 |
 | `g` | 打开/关闭「全局状态」弹窗 |
 | `i` | 在普通地图与检查器视图之间切换 |
-| `m` | 聚焦地图画布（`.maplibregl-canvas` 或 `.mapboxgl-canvas`） |
+| `m` | 聚焦地图交互面：MapLibre/Mapbox 为 `.maplibregl-canvas` / `.mapboxgl-canvas`，OpenLayers 为可聚焦的地图容器 `.mut-map-preview__canvas` |
 | `!` | 打开/关闭调试弹窗 |
 
 单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略；其他弹窗打开时也会忽略后台单键快捷键（但仍可用 `?` 叠加打开快捷键帮助或按 `Escape` 关闭），快捷键帮助弹窗（`modal:shortcuts`）打开期间不做该编辑态抑制。`Cmd/Ctrl + Z` 系列在编辑控件聚焦时交给浏览器/控件自身处理，单键快捷键与 `Escape` 在 `keyup` 触发；弹窗打开时由 `ModalShell` 在 `keydown` 处理 `Escape` 并归还焦点，`App.vue` 的 `keyup` 仅在 `Escape` 目标为可编辑控件或 `.maplibregl-canvas` 时 blur，避免误清除刚归还的触发按钮焦点。
+
+### 地图键盘导航（地图聚焦后）
+
+`m` 聚焦地图后，MapLibre、Mapbox 与 OpenLayers 使用统一的键盘操作：
+
+| 快捷键 | 行为 |
+| --- | --- |
+| `+` / `=` | 放大 1 级 |
+| `Shift` + `+` | 放大 2 级 |
+| `-` / `_` | 缩小 1 级 |
+| `Shift` + `-` | 缩小 2 级 |
+| 方向键 | 向上/下/左/右平移约 100 屏幕像素 |
+| `Shift` + `ArrowLeft` / `ArrowRight` | 逆时针/顺时针旋转 15° |
+| `Shift` + `ArrowUp` / `ArrowDown` | 调整俯仰角（仅 MapLibre / Mapbox；OpenLayers 为二维渲染器不支持） |
+
+OpenLayers 后端会接管地图容器的键盘事件（`tabindex="0"`），并关闭 OpenLayers 默认键盘交互避免重复处理；快捷键帮助弹窗在 OpenLayers 下隐藏两条俯仰快捷键并显示「OpenLayers 为二维渲染器，不支持俯仰快捷键。」说明，同时保留缩放/平移/旋转 10 项地图快捷键。切回其他渲染器时会清理容器 `tabindex` 与监听。
 
 ### 图层编辑器菜单
 

@@ -133,6 +133,7 @@ setDebugOptions(options: Partial<MapDebugOptions>): this;
 clearError(): void;
 ```
 
+- 键盘交互：`OpenLayersBackend` 在 attach 时记录并设置地图容器 `tabindex="0"`，绑定自定义 keydown（缩放、100px 平移、±15° 旋转），并以 `defaults({ keyboard: false })` 关闭 OpenLayers 默认键盘交互；detach 时移除监听并恢复原 `tabindex`。
 - 检查器在 OpenLayers 下自动禁用并回到 `map` 模式。
 - `setDebugOptions` 支持 `showTileBoundaries` / `showCollisionBoxes` / `showOverdrawInspector` / `maxZoom`（GL 后端）与 `debugToolbox`（OpenLayers）。
 

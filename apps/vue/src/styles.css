@@ -1325,6 +1325,10 @@ body {
 .mut-toolbar__menu-button:focus-visible,
 .mut-toolbar__logo-link:focus-visible,
 .mut-toolbar__skip:focus-visible,
+.mut-map-preview__canvas:focus-visible {
+  outline: 2px solid var(--mut-accent);
+  outline-offset: -2px;
+}
 .mut-map-preview__search-item:focus-visible,
 .mut-map-preview__search-btn:focus-visible,
 .mut-map-popup__close:focus-visible,

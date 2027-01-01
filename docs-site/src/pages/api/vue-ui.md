@@ -183,7 +183,7 @@ export interface ExpressionPresetContribution {
 | `ModalExport` | 导出样式弹窗 |
 | `ModalAddLayer` | 添加图层弹窗 |
 | `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮；变量 key 支持 `__proto__` 等原型属性名并保持行可见） |
-| `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键） |
+| `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键；可选 `renderer` prop 在 `ol` 下隐藏俯仰项并显示二维渲染器说明） |
 | `ModalDebug` | 调试选项弹窗 |
 | `ModalCodeEditor` | 整份样式代码编辑器弹窗（`JsonCodeEditor` 固定 `lintType="style"`，通过 `lintStyle` 标出 style-spec 语义错误；提交前校验图层/source 条目结构，拒绝数组 `sources`、`null` 图层与原始值 source） |
 

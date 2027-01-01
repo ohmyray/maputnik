@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
 
 /** 快捷键说明弹窗（对应 React 版 ModalShortcuts.tsx） */
+const props = withDefaults(defineProps<{ renderer?: string }>(), { renderer: "mlgljs" });
 const emit = defineEmits<{ (e: "close"): void }>();
+const isOpenLayers = computed(() => props.renderer === "ol");
 
 const help = [
   { keys: ["?"], text: "Shortcuts menu" },
@@ -28,9 +31,12 @@ const mapShortcuts = [
   { keys: ["Right"], text: "Pan right by 100 pixels." },
   { keys: ["Shift", "Right"], text: "Increase the rotation by 15 degrees." },
   { keys: ["Shift", "Left"], text: "Decrease the rotation by 15 degrees." },
-  { keys: ["Shift", "Up"], text: "Increase the pitch by 10 degrees." },
-  { keys: ["Shift", "Down"], text: "Decrease the pitch by 10 degrees." },
+  { keys: ["Shift", "Up"], text: "Increase the pitch by 10 degrees.", pitch: true },
+  { keys: ["Shift", "Down"], text: "Decrease the pitch by 10 degrees.", pitch: true },
 ];
+const visibleMapShortcuts = computed(() => isOpenLayers.value
+  ? mapShortcuts.filter(item => !("pitch" in item))
+  : mapShortcuts);
 </script>
 
 <template>
@@ -44,8 +50,9 @@ const mapShortcuts = [
         </div>
       </dl>
       <p>{{ t("If the Map is in focused you can use the following shortcuts") }}</p>
+      <p v-if="isOpenLayers" class="mut-modal-hint" data-wd-key="shortcuts-ol-note">{{ t("OpenLayers is a 2D renderer: pitch shortcuts are unavailable.") }}</p>
       <ul class="mut-shortcuts__list">
-        <li v-for="item in mapShortcuts" :key="item.keys.join('+') + item.text">
+        <li v-for="item in visibleMapShortcuts" :key="item.keys.join('+') + item.text">
           <span class="mut-shortcuts__keys"><kbd v-for="key in item.keys" :key="key">{{ key }}</kbd></span>
           {{ t(item.text) }}
         </li>

@@ -380,6 +380,20 @@ describe("MapPreview 组件", () => {
     expect(popup.text()).toContain("classlake");
     expect(popup.text()).toContain("meta{\"a\":1}");
 
+    // GeoJSON 图层没有 source-layer 时，标题只显示 source，不留下孤立的冒号
+    map.features = [{
+      id: 9,
+      source: "places",
+      sourceLayer: "",
+      layer: { id: "dot-circle", type: "circle", source: "places" },
+      properties: { name: "center" },
+      geometry: { type: "Point" },
+    }];
+    map.emit("mousemove", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-property-popup']").text()).toContain("places");
+    expect(wrapper.find("[data-wd-key='feature-property-popup'] .mut-map-popup__sublayer").text()).not.toContain("places:");
+
     // 点击会固定属性弹窗（blockHoverPopupOnClick），移出要素/鼠标离开画布都不再关闭
     map.emit("click", { point: { x: 30, y: 40 }, lngLat: { lng: 113.3, lat: 23.1 } });
     await nextTick();

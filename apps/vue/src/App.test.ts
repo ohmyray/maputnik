@@ -290,6 +290,24 @@ describe("App 外壳", () => {
     wrapper.unmount();
   });
 
+  it("m 快捷键优先聚焦可键盘交互的 OpenLayers 地图容器", async () => {
+    const ctx = createCtx();
+    const wrapper = mountApp(ctx);
+    history.replaceState(null, "", "/");
+    const container = document.createElement("div");
+    container.className = "mut-map-preview__canvas";
+    container.tabIndex = 0;
+    document.body.appendChild(container);
+    try {
+      window.dispatchEvent(new KeyboardEvent("keyup", { key: "m" }));
+      await wrapper.vm.$nextTick();
+      expect(document.activeElement).toBe(container);
+    } finally {
+      container.remove();
+      wrapper.unmount();
+    }
+  });
+
   it("m 快捷键在 OpenLayers viewport 不可聚焦时回退聚焦地图容器", async () => {
     const ctx = createCtx();
     const wrapper = mountApp(ctx);

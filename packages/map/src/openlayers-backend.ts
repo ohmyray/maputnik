@@ -1,5 +1,6 @@
 import type { StyleSpecificationWithId } from "@maputnik/core";
 import { pmtilesResponseForUrl, rewritePmtilesSources } from "./pmtiles";
+import { handleOpenLayersKeyboardShortcut } from "./openlayers-keyboard";
 import type {
   MapBounds,
   MapFeatureInfo,
@@ -63,6 +64,7 @@ interface OlModules {
   OlMap: any;
   OlView: any;
   GeoJSON: any;
+  defaultsInteractions: (options?: any) => any;
   apply: (map: any, style: any, options?: any) => Promise<any>;
   toLonLat: (coordinate: number[]) => number[];
   fromLonLat: (coordinate: number[]) => number[];
@@ -79,10 +81,12 @@ function loadOlModules(): Promise<OlModules> {
       import("ol/format/GeoJSON.js"),
       import("ol/proj.js"),
       import("ol-mapbox-style"),
-    ]).then(([mapModule, viewModule, geoJsonModule, projModule, mapboxStyleModule]) => ({
+      import("ol/interaction/defaults.js"),
+    ]).then(([mapModule, viewModule, geoJsonModule, projModule, mapboxStyleModule, interactionsModule]) => ({
       OlMap: mapModule.default,
       OlView: viewModule.default,
       GeoJSON: geoJsonModule.default,
+      defaultsInteractions: interactionsModule.defaults as OlModules["defaultsInteractions"],
       apply: mapboxStyleModule.apply as OlModules["apply"],
       toLonLat: projModule.toLonLat as OlModules["toLonLat"],
       fromLonLat: projModule.fromLonLat as OlModules["fromLonLat"],
@@ -204,6 +208,8 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
   private lastCursor: MapLngLat | null = null;
   private viewportLeaveListener: (() => void) | undefined;
   private viewportContextMenuListener: ((event: MouseEvent) => void) | undefined;
+  private keydownListener: ((event: KeyboardEvent) => void) | undefined;
+  private previousTabIndex: string | null | undefined;
 
   constructor(callbacks: OpenLayersCallbacks) {
     this.callbacks = callbacks;
@@ -238,12 +244,24 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     const map = new modules.OlMap({
       target: container,
       view,
+      interactions: modules.defaultsInteractions({ keyboard: false }),
     });
     this.view = view;
     this.map = map;
 
     this.createOverlayElements(container);
     this.bindMapEvents(map);
+
+    // OpenLayers 默认键盘交互只监听 map target 容器，而容器默认不可聚焦；
+    // 让容器可聚焦并接管快捷键，才能与 MapLibre 渲染器一样通过 `m` 聚焦后键盘缩放/平移/旋转。
+    this.previousTabIndex = container.getAttribute("tabindex");
+    if (this.previousTabIndex === null) container.setAttribute("tabindex", "0");
+    this.keydownListener = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target !== container && target.closest?.("input, textarea, select, button, a, [contenteditable='true']")) return;
+      if (handleOpenLayersKeyboardShortcut(event, map, view)) event.preventDefault();
+    };
+    container.addEventListener("keydown", this.keydownListener);
 
     const viewport = map.getViewport?.();
     if (viewport && typeof viewport.addEventListener === "function") {
@@ -280,6 +298,16 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     this.applyAgain = false;
     this.pmtilesUrls = [];
     const map = this.map;
+    const container = this.container;
+    if (container && this.keydownListener) {
+      container.removeEventListener("keydown", this.keydownListener);
+    }
+    this.keydownListener = undefined;
+    if (container) {
+      if (this.previousTabIndex === null || this.previousTabIndex === undefined) container.removeAttribute("tabindex");
+      else container.setAttribute("tabindex", this.previousTabIndex);
+    }
+    this.previousTabIndex = undefined;
     const viewport = map?.getViewport?.();
     if (viewport) {
       if (this.viewportLeaveListener) viewport.removeEventListener("mouseleave", this.viewportLeaveListener);

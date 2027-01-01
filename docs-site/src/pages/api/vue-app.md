@@ -102,7 +102,7 @@ apps/vue/
 - 顶部 `<AppToolbar>` 打开/切换弹窗、切换地图视图。
 - 挂载全部弹窗组件（`ModalSettings`、`ModalSources`、`ModalOpen`、`ModalExport`、`ModalAddLayer`、`ModalGlobalState`、`ModalShortcuts`、`ModalDebug`、`ModalCodeEditor`），维护 `openModals: ModalName[]`，支持同时打开多个。
 - 底部消息面板：`errors`（来自 `useStyleState`）与 `infos`（来自 `style/infos` 事件），仅在非空时显示；点击错误消息调用 `ctx.style.selectLayer`。
-- 快捷键：`Cmd/Ctrl+Z`、`Cmd/Ctrl+Shift+Z`、`Ctrl+Y`、`Escape`、`?`、`o`、`e`、`d`、`s`、`g`、`i`、`m`、`!`；输入控件/CodeMirror 聚焦时不触发单键快捷键（快捷键帮助弹窗打开期间除外）。
+- 快捷键：`Cmd/Ctrl+Z`、`Cmd/Ctrl+Shift+Z`、`Ctrl+Y`、`Escape`、`?`、`o`、`e`、`d`、`s`、`g`、`i`、`m`、`!`；`ModalShortcuts` 接收 `renderer` prop，OpenLayers 下隐藏俯仰快捷键并显示二维渲染器说明；输入控件/CodeMirror 聚焦时不触发单键快捷键（快捷键帮助弹窗打开期间除外）。
 - URL 同步：`syncUrl()` 写入 `modal` / `view` / `layer=<hashStyle>~<index>`；启动时 `restoreFromUrl()` 恢复并校验哈希与索引。
 - 渲染器切换时若当前不在 `map` 视图则回到 `map`。
 
@@ -131,7 +131,7 @@ export function filterNameForView(view: MapViewMode): string | null;
 export function focusMapSurface(): void;
 ```
 
-`focusMapSurface()` 依次聚焦当前渲染器的地图交互面（`.maplibregl-canvas` / `.mapboxgl-canvas` / `.ol-viewport`），若该元素仍不可聚焦（如 OpenLayers viewport 未设置 tabindex，聚焦后 `document.activeElement` 仍不是它），则回退聚焦 `#skip-target-map`（地图面板容器带 `tabindex="-1"`）。工具栏跳过链接 `layer-list` / `layer-editor` / `map-view` 与 `m` 聚焦地图快捷键都走该函数。
+`focusMapSurface()` 依次聚焦当前渲染器的地图交互面（`.maplibregl-canvas` / `.mapboxgl-canvas` / `.mut-map-preview__canvas` / `.ol-viewport`），若该元素仍不可聚焦（聚焦后 `document.activeElement` 仍不是它），则回退聚焦 `#skip-target-map`（地图面板容器带 `tabindex="-1"`）。OpenLayers 后端会为 `.mut-map-preview__canvas` 设置 `tabindex="0"`，因此 `m` 与跳过链接可直接聚焦它并使用地图键盘快捷键。工具栏跳过链接 `layer-list` / `layer-editor` / `map-view` 与 `m` 聚焦地图快捷键都走该函数。
 
 `App.vue` 给根元素加 `mut-app--view-filter-<name>` 类实现色觉滤镜，并通过 `data-map-view` 暴露当前视图。
 
