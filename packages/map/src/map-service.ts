@@ -558,10 +558,11 @@ export class MapService extends Service<MapServiceConfig> {
   }
 
   /**
-   * 实际交给 GL 引擎前，把源头/图层中与 Object.prototype 同名的 ID 换成安全预览 ID，
-   * 并记录双向映射；公开的 getPreviewStyle/getActiveStyle 仍返回原始 ID 的样式。
+   * 实际交给地图引擎（MapLibre / Mapbox / OpenLayers）前，把 source / layer 中与
+   * Object.prototype 同名的 ID 换成安全预览 ID 并记录双向映射；公开的
+   * getPreviewStyle/getActiveStyle 仍返回原始 ID 的样式。
    */
-  private remapStyleForGlPreview(style: StyleSpecificationWithId): StyleSpecificationWithId {
+  private remapStyleForPreview(style: StyleSpecificationWithId): StyleSpecificationWithId {
     const remapped = remapPreviewStyleIds(style);
     this.previewIdMap = remapped.ids;
     return remapped.style;
@@ -644,9 +645,8 @@ export class MapService extends Service<MapServiceConfig> {
       return;
     }
     if (this.ol) {
-      this.previewIdMap = createEmptyPreviewStyleIdMap();
       try {
-        this.ol.setStyle(style);
+        this.ol.setStyle(this.remapStyleForPreview(style));
         this.clearError();
       } catch (error) {
         this.setError(errorMessage(error));
@@ -655,7 +655,7 @@ export class MapService extends Service<MapServiceConfig> {
     }
     if (!this.map) return;
     try {
-      const mappedStyle = this.remapStyleForGlPreview(style);
+      const mappedStyle = this.remapStyleForPreview(style);
       const rewritten = targetRenderer === "mapboxgl"
         ? adaptStyleForMapbox(mappedStyle, targetEngine.id)
         : rewritePmtilesSources(mappedStyle, "native");
@@ -809,7 +809,11 @@ export class MapService extends Service<MapServiceConfig> {
         onFeatureEvent: (type, lngLat, point) => {
           const backend = backendRef.current;
           if (!backend || this.ol !== backend) return;
-          const payload: MapFeatureEvent = { lngLat, point, features: backend.queryFeatures(point) };
+          const payload: MapFeatureEvent = {
+            lngLat,
+            point,
+            features: backend.queryFeatures(point).map(feature => this.resolvePreviewFeatureInfo(feature)),
+          };
           if (type === "click") this.ctx.emit("map/click", payload);
           else if (type === "dblclick") this.ctx.emit("map/dblclick", payload);
           else this.ctx.emit("map/contextmenu", payload);
@@ -825,7 +829,7 @@ export class MapService extends Service<MapServiceConfig> {
           this.ctx.emit("map/hover", {
             lngLat: event.lngLat,
             point: event.point,
-            features: backend.queryFeatures(event.point),
+            features: backend.queryFeatures(event.point).map(feature => this.resolvePreviewFeatureInfo(feature)),
           } satisfies MapFeatureEvent);
         },
       };
@@ -835,7 +839,8 @@ export class MapService extends Service<MapServiceConfig> {
       backendRef.current = backend;
       this.ol = backend;
       try {
-        await backend.attach(container, style, {
+        const mappedStyle = this.remapStyleForPreview(style);
+        await backend.attach(container, mappedStyle, {
           center,
           zoom,
           debugToolbox: Boolean(this.debugOptions.debugToolbox),
@@ -876,7 +881,7 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
       const scriptEngine = this.resolveMapboxScriptEngine(targetEngine.id);
-      const mappedStyle = this.remapStyleForGlPreview(style);
+      const mappedStyle = this.remapStyleForPreview(style);
       const rewritten = adaptStyleForMapbox(mappedStyle, targetEngine.id);
       const mapOptions = {
         ...(scriptEngine?.mapOptions ?? {}),
@@ -924,7 +929,7 @@ export class MapService extends Service<MapServiceConfig> {
         return;
       }
     } else {
-      const mappedStyle = this.remapStyleForGlPreview(style);
+      const mappedStyle = this.remapStyleForPreview(style);
       const rewritten = rewritePmtilesSources(mappedStyle, "native");
       const mapOptions = this.config.mapOptions ?? {};
       const options: MapOptions = {
@@ -1208,8 +1213,12 @@ export class MapService extends Service<MapServiceConfig> {
   ): MapFeatureInfo[] {
     if (this.ol) {
       if (geometryOrOptions === undefined || this.isQueryOptions(geometryOrOptions)) return [];
-      const layers = options?.layers != null ? Array.from(options.layers as Iterable<string>) : undefined;
-      return this.ol.queryFeatures(geometryOrOptions, layers ? { layers } : undefined);
+      const layers = options?.layers != null
+        ? Array.from(options.layers as Iterable<string>).map(id => this.toPreviewLayerId(id))
+        : undefined;
+      return this.ol
+        .queryFeatures(geometryOrOptions, layers ? { layers } : undefined)
+        .map(feature => this.resolvePreviewFeatureInfo(feature));
     }
     if (!this.map) return [];
     const map = this.map as any;
@@ -1463,6 +1472,15 @@ export class MapService extends Service<MapServiceConfig> {
       return;
     }
     this.ctx.emit("map/view", this.getViewState());
+  }
+
+  /** 把 OpenLayers 后端按预览 ID 返回的要素信息还原为用户原始 layer / source ID。 */
+  private resolvePreviewFeatureInfo(feature: MapFeatureInfo): MapFeatureInfo {
+    return {
+      ...feature,
+      layerId: normalizeInspectLayerId(this.resolveLayerId(feature.layerId)),
+      source: typeof feature.source === "string" ? this.resolveSourceId(feature.source) : feature.source,
+    };
   }
 
   private toFeatureInfo(feature: any): MapFeatureInfo {

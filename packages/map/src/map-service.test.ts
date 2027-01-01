@@ -996,4 +996,144 @@ describe("MapService 原型同名 source / layer ID 预览重映射", () => {
     expect(queried.map(feature => feature.layerId)).toEqual(["constructor", "constructor"]);
     expect(queried.every(feature => feature.source === "constructor")).toBe(true);
   });
+
+  it("仅 source ID 为原型同名、图层 ID 安全时仍重写 layer.source 引用", async () => {
+    const style = JSON.parse(`{
+      "version": 8,
+      "id": "unsafe-source-safe-layer-ids",
+      "sources": {
+        "constructor": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+        "__proto__": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+        "safe": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
+      },
+      "layers": [
+        { "id": "layerA", "type": "circle", "source": "constructor", "paint": { "circle-color": "#f00" } },
+        { "id": "layerB", "type": "circle", "source": "__proto__", "paint": { "circle-color": "#0f0" } },
+        { "id": "layerC", "type": "circle", "source": "safe", "paint": { "circle-color": "#00f" } }
+      ]
+    }`) as StyleSpecificationWithId;
+    const { ctx, receivedOptions } = makeCtx({ initialStyle: style });
+    await ctx.map.attach(container());
+    const applied = receivedOptions[0].style as any;
+
+    expect(applied.layers.map((layer: any) => layer.id)).toEqual(["layerA", "layerB", "layerC"]);
+    for (const layer of applied.layers) {
+      expect(UNSAFE_IDS.has(layer.source)).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(applied.sources, layer.source)).toBe(true);
+    }
+    expect(applied.layers[0].source.startsWith("__maputnik_source_")).toBe(true);
+    expect(applied.layers[1].source.startsWith("__maputnik_source_")).toBe(true);
+    expect(applied.layers[2].source).toBe("safe");
+    expect(Object.prototype.hasOwnProperty.call(applied.sources, "__proto__")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(applied.sources, "constructor")).toBe(false);
+
+    // 公开样式仍保留用户输入的原始 source ID
+    const publicStyle = ctx.map.getActiveStyle() as any;
+    expect(publicStyle.layers.map((layer: any) => layer.source)).toEqual(["constructor", "__proto__", "safe"]);
+  });
+
+  it("仅图层 ID 为原型同名、source ID 安全时只重映射图层 ID 并保留 source 引用", async () => {
+    const style = JSON.parse(`{
+      "version": 8,
+      "id": "safe-sources-unsafe-layer-ids",
+      "sources": { "safe": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } } },
+      "layers": [
+        { "id": "constructor", "type": "circle", "source": "safe", "paint": { "circle-color": "#f00" } },
+        { "id": "toString", "type": "circle", "source": "safe", "paint": { "circle-color": "#0f0" } }
+      ]
+    }`) as StyleSpecificationWithId;
+    const { ctx, receivedOptions } = makeCtx({ initialStyle: style });
+    await ctx.map.attach(container());
+    const applied = receivedOptions[0].style as any;
+
+    expect(Object.keys(applied.sources)).toEqual(["safe"]);
+    for (const layer of applied.layers) {
+      expect(UNSAFE_IDS.has(layer.id)).toBe(false);
+      expect(layer.id.startsWith("__maputnik_layer_")).toBe(true);
+      expect(layer.source).toBe("safe");
+    }
+    expect((ctx.map.getActiveStyle() as any).layers.map((layer: any) => layer.id)).toEqual(["constructor", "toString"]);
+  });
+
+  it("OpenLayers 预览同样重映射原型同名 source / layer ID，并在查询、事件与样式刷新后还原原始 ID", async () => {
+    const olStyle = (): StyleSpecificationWithId => {
+      const style = rawUnsafeStyle();
+      (style as any).metadata = { "maputnik:renderer": "ol" };
+      return style;
+    };
+    let callbacks: any;
+    const attached: any[] = [];
+    const setStyles: any[] = [];
+    const queryCalls: Array<[any, any]> = [];
+    const currentStyle = () => setStyles.at(-1) ?? attached.at(-1);
+    const backend = {
+      attach: async (_container: HTMLElement, style: any) => { attached.push(style); },
+      detach: () => {},
+      setStyle: (style: any) => { setStyles.push(style); },
+      flyTo: () => {}, easeTo: () => {}, jumpTo: () => {}, fitBounds: () => {},
+      zoomIn: () => {}, zoomOut: () => {}, setZoom: () => {}, setCenter: () => {},
+      setBearing: () => {}, setPitch: () => {}, resetNorth: () => {}, stop: () => {},
+      resize: () => {},
+      queryFeatures: (geometry?: any, options?: any) => {
+        queryCalls.push([geometry, options]);
+        const layer = currentStyle().layers[0];
+        return [{
+          id: 1,
+          layerId: layer.id,
+          layerType: layer.type,
+          source: layer.source,
+          sourceLayer: layer["source-layer"],
+          properties: { class: "river" },
+          geometry: null,
+        }];
+      },
+      project: () => null,
+      unproject: () => null,
+    };
+    const { ctx } = makeCtx({
+      initialStyle: olStyle(),
+      config: {
+        createOpenLayersBackend: (cb: any) => {
+          callbacks = cb;
+          return backend as any;
+        },
+      },
+    });
+    await ctx.map.attach(container());
+    const applied = attached[0] as any;
+    expect(applied.layers).toHaveLength(3);
+    for (const sourceId of Object.keys(applied.sources)) {
+      expect(UNSAFE_IDS.has(sourceId)).toBe(false);
+      expect(sourceId.startsWith("__maputnik_source_")).toBe(true);
+    }
+    for (const layer of applied.layers) {
+      expect(UNSAFE_IDS.has(layer.id)).toBe(false);
+      expect(layer.id.startsWith("__maputnik_layer_")).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(applied.sources, layer.source)).toBe(true);
+    }
+    expect((ctx.map.getActiveStyle() as any).layers.map((layer: any) => layer.id)).toEqual(["constructor", "toString", "__proto__"]);
+
+    const queried = ctx.map.queryFeatures({ x: 1, y: 2 }, { layers: ["constructor"] });
+    expect(queryCalls.at(-1)?.[1]).toEqual({ layers: [applied.layers[0].id] });
+    expect(queried[0]).toMatchObject({ layerId: "constructor", source: "constructor", sourceLayer: "water" });
+
+    const clicks: any[] = [];
+    ctx.on("map/click", (event: any) => clicks.push(event));
+    callbacks.onFeatureEvent("click", [113.3, 23.127], { x: 1, y: 2 });
+    expect(clicks.at(-1).features[0]).toMatchObject({ layerId: "constructor", source: "constructor" });
+
+    // 样式变化后 OL 收到的新样式仍按当前映射重写前缀/引用；查询继续还原为新映射对应的原始 ID
+    ctx.style.updateStyle(olStyle());
+    expect(setStyles.length).toBeGreaterThan(0);
+    const refreshed = setStyles.at(-1) as any;
+    for (const layer of refreshed.layers) {
+      expect(UNSAFE_IDS.has(layer.id)).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(refreshed.sources, layer.source)).toBe(true);
+    }
+    const queriedAgain = ctx.map.queryFeatures({ x: 1, y: 2 }, { layers: ["constructor"] });
+    expect(queryCalls.at(-1)?.[1]).toEqual({ layers: [refreshed.layers[0].id] });
+    expect(queriedAgain[0]).toMatchObject({ layerId: "constructor", source: "constructor" });
+
+    ctx.map.detach();
+  });
 });

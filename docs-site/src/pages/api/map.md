@@ -122,7 +122,7 @@ refreshStyle(): void;
 - `attach` 按当前样式引擎惰性创建并挂载后端；同一容器且引擎不变时幂等；切换容器或引擎会先卸载旧后端；创建期间 `detach` 会销毁迟到实例。
 - `getPreviewStyle` 基于当前 `ctx.style`（优先 `dirtyStyle`，否则 `style`，都没有时为空样式）经 `buildPreviewStyle` 补齐空图层背景层；`getActiveStyle` 在普通模式返回预览样式，检查器模式改用 `buildInspectStyle` 并高亮当前选中图层。两者都会先对样式副本执行 `replaceAccessTokens(style, { allowFallback: true })`（MapTiler / Thunderforest / LocationIQ 替换 `{key}`，Stadia 追加或更新 `api_key` 查询参数，与 React 版传给地图的样式一致），且都不修改原始样式或 `ctx.style`。
 - `refreshStyle` 手动重新应用当前样式；源定义变化时先清空运行时源目录探测结果，并处理缺少 Mapbox 令牌后补齐令牌的重新挂载。
-- 交给 MapLibre / Mapbox 前，`MapService` 会把与 `Object.prototype` 同名的 source ID / layer ID（如 `__proto__`、`constructor`、`toString`）重映射为安全预览别名并同步图层 `source` 引用；`getPreviewStyle` / `getActiveStyle` 本身仍返回原始 ID。查询入参 `layers` 与 `sourceId` 会自动转换为预览别名，`MapFeatureInfo`、`map/click` / `map/hover` / `map/contextmenu` 载荷、`map/vectorlayers` / `getSourceAnalysis()` 及检查器高亮图层还原为原始 ID；保存与导出不出现预览别名。
+- 交给 MapLibre / Mapbox / OpenLayers 前，`MapService` 会把与 `Object.prototype` 同名的 source ID / layer ID（如 `__proto__`、`constructor`、`toString`）重映射为安全预览别名；只要存在被重映射的 source ID，就重建图层并同步改写每层 `source` 引用（即使所有图层 ID 都安全）。`getPreviewStyle` / `getActiveStyle` 本身仍返回原始 ID；OpenLayers 在 `attach()` 与 `refreshStyle()` 前执行同一重映射。查询入参 `layers` 与 `sourceId` 会自动转换为预览别名，`MapFeatureInfo`、`map/click` / `map/hover` / `map/contextmenu` 载荷、`map/vectorlayers` / `getSourceAnalysis()` 及检查器高亮图层还原为原始 ID；保存与导出不出现预览别名。OpenLayers 与 Mapbox 1.13 / 1.13-webgl2 的原生依赖不支持与 `Object.prototype` 同名的矢量 `source-layer`（MapLibre 与 Mapbox v3 支持）。
 
 ### 模式、调试与错误
 
@@ -195,7 +195,7 @@ unproject(point: MapQueryPoint): MapLngLat | null;
 
 - `geometryOrOptions` 支持 `{ x, y }`、`[x, y]`（点）与 `[[x1, y1], [x2, y2]]`（矩形），或 `queryRenderedFeatures` 的查询参数对象（如 `{ layers, filter }`）。OpenLayers 后端只支持几何查询（点/矩形），传查询参数对象时返回 `[]`。
 - 返回的 `MapFeatureInfo` 统一为 `{ id?, layerId, layerType?, source, sourceLayer?, properties, geometry }`，按渲染结果顺序（通常最上层在前）返回。
-- 未挂载或查询失败返回 `[]` 或 `null`；`querySourceFeatures` 仅 GL 后端可用，OpenLayers 下返回 `[]`。传入原始 `layers` / `sourceId` 时会按当前预览映射转换为 GL 实际使用的 ID，返回结果中的 `layerId` 与 `source` 已还原为原始 ID。
+- 未挂载或查询失败返回 `[]` 或 `null`；`querySourceFeatures` 仅 GL 后端可用，OpenLayers 下返回 `[]`。传入原始 `layers` / `sourceId` 时会按当前预览映射转换为实际使用的 ID（OpenLayers 的几何查询 `layers` 过滤同样转换），返回结果中的 `layerId` 与 `source` 已在 MapLibre / Mapbox / OpenLayers 三条路径还原为原始 ID。
 
 ### MapService 事件载荷
 

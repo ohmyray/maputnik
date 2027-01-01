@@ -29,10 +29,10 @@ export function createEmptyPreviewStyleIdMap(): PreviewStyleIdMap {
 }
 
 /**
- * MapLibre / Mapbox 内部以普通对象保存 source 与 layer；`__proto__`、`constructor`、
- * `toString` 等 Object.prototype 同名 ID 会命中原型属性而不是自身条目，导致预览报错
- * （如 `loadData is not a function`、`hasTransition is not a function`）。
- * 这里只对这类 ID 做确定性重映射，普通样式原样返回。
+ * MapLibre / Mapbox / OpenLayers（ol-mapbox-style）内部以普通对象保存 source 与 layer；
+ * `__proto__`、`constructor`、`toString` 等 Object.prototype 同名 ID 会命中原型属性而不是
+ * 自身条目，导致预览报错（如 `loadData is not a function`、`hasTransition is not a function`、
+ * `e.then is not a function`）。这里只对这类 ID 做确定性重映射，普通样式原样返回。
  */
 export function isUnsafePreviewObjectId(id: unknown): id is string {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(Object.prototype, id);
@@ -91,8 +91,9 @@ export function remapPreviewStyleIds(style: StyleSpecificationWithId): RemappedP
     }
   }
 
+  // 即使没有不安全图层 ID，只要 source ID 被重映射，也必须重建图层以重写 layer.source 引用
   let nextLayers: any[] | undefined;
-  if (ids.layerToPreview.size > 0) {
+  if (ids.layerToPreview.size > 0 || ids.sourceToPreview.size > 0) {
     nextLayers = rawLayers.map(layer => {
       const nextLayer = { ...(layer as any) };
       if (typeof nextLayer.id === "string") {
