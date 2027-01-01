@@ -271,13 +271,16 @@ describe("SourceTypeEditor", () => {
 
   it("raster 设置 tileSize / encoding；vector 的 promoteId 映射校验", async () => {
     const wrapper = mount(SourceTypeEditor, {
-      props: { mode: "tilexyz_raster-dem" as const, source: { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"] } },
+      props: { mode: "tilexyz_raster-dem" as const, source: { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"], scheme: "xyz" } },
     });
     await wrapper.find("[data-wd-key='modal:sources.add.tile_size']").setValue("128");
-    await applySourceEmit(wrapper);
+    const firstEdit = await applySourceEmit(wrapper);
+    expect(firstEdit.tileSize).toBe(128);
+    expect(firstEdit).not.toHaveProperty("scheme");
     await wrapper.find("[data-wd-key='source-encoding']").setValue("terrarium");
     await applySourceEmit(wrapper);
     expect(wrapper.emitted("update:source")!.at(-1)![0]).toMatchObject({ tileSize: 128, encoding: "terrarium" });
+    expect(wrapper.find("[data-wd-key='modal:sources.add.scheme_type']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='source-attribution']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='source-volatile']").exists()).toBe(false);
 
@@ -357,6 +360,10 @@ describe("ModalSources", () => {
       data: "",
       cluster: false,
     });
+    // 新建的 JSON GeoJSON source 添加后仍应停留在 JSON 编辑器，而不是误判成 URL 编辑器
+    const gjCard = wrapper.find("[data-wd-key='source-item:gj']");
+    expect(gjCard.find("[data-wd-key='source-url']").exists()).toBe(false);
+    expect(gjCard.find(".json-editor-stub").exists()).toBe(true);
 
     // 切到 tile_vector 不应带入 url，也不应带入上一步的 cluster
     await typeSelect.setValue("tile_vector");

@@ -117,14 +117,14 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 | 源类型 | 可填字段 | 说明 |
 | --- | --- | --- |
-数据源新增表单的 ID/类型输入使用本地化的「源ID」「源类型」名称；GeoJSON 复选框（聚合/线条度量/生成要素 ID）带本地化无障碍名称并显示「是/否」，图片/视频坐标输入带「左上角坐标 经度/纬度」等本地化名称。
-
 | TileJSON | URL | 通过 TileJSON 端点获取瓦片与矢量图层目录 |
-| Tile URLs | `tiles` URL 列表、minzoom / maxzoom、scheme、tileSize | 多个瓦片 URL 可增删（`source-tile-url` / `source-tile-url-add`） |
+| Tile URLs | `tiles` URL 列表、minzoom / maxzoom、scheme、tileSize | 多个瓦片 URL 可增删（`source-tile-url` / `source-tile-url-add`）；Raster DEM (XYZ URLs) 按 style-spec 不显示 `scheme`，默认 `tileSize` 为 512 |
 | PMTiles | `.pmtiles` 或 `pmtiles://` URL | 源目录与源编辑器都识别两种写法；样式预览由各引擎后端特殊处理（见引擎文档） |
-| GeoJSON | URL 或内联 JSON（`geojson_json`）、cluster、clusterRadius 等 | 内联 JSON 通过文本编辑 |
+| GeoJSON | URL 或内联 JSON（`geojson_json`）、cluster、clusterRadius 等 | 内联 JSON 通过文本编辑；新建时默认 `data: ""` 仍显示 JSON 编辑器，不会被误判为 URL 编辑器 |
 | Image | 图片 URL、coordinates | 单张图片叠加 |
 | Video | 视频 URL 列表、coordinates | 多个视频 URL 可增删（`source-video-url` / `source-video-url-add`） |
+
+数据源新增表单的 ID/类型输入使用本地化的「源ID」「源类型」名称；GeoJSON 复选框（聚合/线条度量/生成要素 ID）带本地化无障碍名称并显示「是/否」，图片/视频坐标输入带「左上角坐标 经度/纬度」等本地化名称。
 
 通用选项：
 

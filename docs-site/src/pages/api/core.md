@@ -268,7 +268,7 @@ detachSourceFromLayers(
 ): StyleSpecificationWithId["layers"];
 ```
 
-`fetchSourceCatalog` 支持 TileJSON URL、PMTiles URL（`pmtiles://` 与 `.pmtiles`）以及内联 GeoJSON，返回每个源可用的 `layers` 与 `fields`；矢量 TileJSON 读取 `vector_layers`，PMTiles 读取归档的 TileJSON，失败与非矢量源返回空目录并标记 `catalogLoaded`。抓取矢量源前会先用 `replaceAccessTokens(style, { allowFallback: true })` 解析 metadata 中的访问令牌（包括 Stadia 的 `api_key` 查询参数），只影响请求 URL 而不修改传入的样式对象。`createDefaultSource` 在切换新建源类型时只复用同类模式的字段（`url`、`tiles`、缩放、`scheme`、`tileSize`、`cluster`），避免把 `url` 与 `tiles` 混在一起。`detachSourceFromLayers` 只清理图层上的 `source` / `source-layer`，不删除图层。
+`fetchSourceCatalog` 支持 TileJSON URL、PMTiles URL（`pmtiles://` 与 `.pmtiles`）以及内联 GeoJSON，返回每个源可用的 `layers` 与 `fields`；矢量 TileJSON 读取 `vector_layers`，PMTiles 读取归档的 TileJSON，失败与非矢量源返回空目录并标记 `catalogLoaded`。抓取矢量源前会先用 `replaceAccessTokens(style, { allowFallback: true })` 解析 metadata 中的访问令牌（包括 Stadia 的 `api_key` 查询参数），只影响请求 URL 而不修改传入的样式对象。`sourceEditorMode` 仅在 `type: "geojson"` 的 `data` 为非空字符串时判定为 `geojson_url`，空字符串（新建 `geojson_json` 的默认值）或非字符串均判定为 `geojson_json`。`createDefaultSource` 在切换新建源类型时只复用同类模式的字段（`url`、`tiles`、缩放、`scheme`、`tileSize`、`cluster`），避免把 `url` 与 `tiles` 混在一起；`tilexyz_raster-dem` 默认源不包含 style-spec 不支持的 `scheme` 字段。`detachSourceFromLayers` 只清理图层上的 `source` / `source-layer`，不删除图层。
 
 ## 存储
 

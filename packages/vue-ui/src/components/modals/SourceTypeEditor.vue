@@ -26,6 +26,8 @@ const coordinateNames = ["Coord top left", "Coord top right", "Coord bottom righ
 
 function patch(partial: Record<string, any>) {
   const next = { ...props.source, ...partial };
+  // 兼容旧版本已经保存的 raster-dem source：style-spec 不支持 scheme，编辑任意字段时顺手移除。
+  if (next.type === "raster-dem") delete next.scheme;
   for (const key of Object.keys(next)) {
     if (next[key] === undefined) delete next[key];
   }
@@ -186,7 +188,7 @@ function onPromoteIdMapping(value: unknown) {
           @update:model-value="patch({ tiles: $event })"
         />
       </FieldBlock>
-      <FieldBlock :label="t('Scheme Type')">
+      <FieldBlock v-if="!isRasterDemMode" :label="t('Scheme Type')">
         <select class="mut-select" :value="source.scheme ?? 'xyz'" data-wd-key="modal:sources.add.scheme_type" @change="setString('scheme', $event)">
           <option value="xyz">xyz (Slippy map tilenames scheme)</option>
           <option value="tms">tms (OSGeo spec scheme)</option>
@@ -200,7 +202,7 @@ function onPromoteIdMapping(value: unknown) {
       </FieldBlock>
       <FieldBlock v-if="isTileSizeMode" :label="t('Tile Size')">
         <NumberInput
-          :model-value="typeof source.tileSize === 'number' ? source.tileSize : (isRasterDemMode ? 256 : 512)"
+          :model-value="typeof source.tileSize === 'number' ? source.tileSize : 512"
           data-wd-key="modal:sources.add.tile_size"
           @update:model-value="setNumber('tileSize', $event)"
         />

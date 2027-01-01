@@ -24,6 +24,7 @@ import {
   setStyleSectionProperty,
   sourceEditorMode,
   spriteSources,
+  validateStyle,
 } from "./index";
 
 function jsonResponse(body: unknown, ok = true) {
@@ -98,18 +99,23 @@ describe("数据源管理与编辑模式", () => {
     expect(sourceEditorMode({ type: "geojson", data: { type: "FeatureCollection", features: [] } } as any)).toBe("geojson_json");
     expect(sourceEditorMode({ type: "image", url: "a", coordinates: [] } as any)).toBe("image");
     expect(sourceEditorMode({ type: "video", urls: [], coordinates: [] } as any)).toBe("video");
-    expect(sourceEditorMode({ type: "geojson", data: "" } as any)).toBe("geojson_url");
+    expect(sourceEditorMode({ type: "geojson", data: "" } as any)).toBe("geojson_json");
+    expect(sourceEditorMode({ type: "geojson", data: "   " } as any)).toBe("geojson_json");
   });
 
   it("createDefaultSource 为各种模式生成合法默认源", () => {
-    for (const mode of ["geojson_url", "tilejson_vector", "tile_vector", "tilejson_raster", "tile_raster", "tilejson_raster-dem", "tilexyz_raster-dem", "pmtiles_vector", "image", "video"] as const) {
+    for (const mode of ["geojson_json", "geojson_url", "tilejson_vector", "tile_vector", "tilejson_raster", "tile_raster", "tilejson_raster-dem", "tilexyz_raster-dem", "pmtiles_vector", "image", "video"] as const) {
       const source = createDefaultSource(mode, "http:");
       expect(sourceEditorMode(source)).toBeTruthy();
-      expect(JSON.stringify(source)).toContain("http://localhost:3000");
+      if (mode !== "geojson_json") expect(JSON.stringify(source)).toContain("http://localhost:3000");
+      const style = createEmptyStyle();
+      style.sources = { source };
+      expect(validateStyle(style).validationErrors, mode).toEqual([]);
     }
-    expect(sourceEditorMode(createDefaultSource("geojson_json", "http:"))).toBe("geojson_url");
+    expect(sourceEditorMode(createDefaultSource("geojson_json", "http:"))).toBe("geojson_json");
     expect((createDefaultSource("tile_vector") as any).type).toBe("vector");
     expect((createDefaultSource("tile_raster") as any).tileSize).toBe(512);
+    expect(createDefaultSource("tilexyz_raster-dem", "http:")).not.toHaveProperty("scheme");
   });
 
   it("createDefaultSource 切换模式只继承同类字段，不泄漏 url/tiles 等无关字段", () => {
@@ -186,7 +192,6 @@ describe("数据源管理与编辑模式", () => {
       tiles: prev.tiles,
       minzoom: 3,
       maxzoom: 11,
-      scheme: "xyz",
       tileSize: 256,
     });
     expect(createDefaultSource("image", "https:", prev)).toEqual({

@@ -87,7 +87,9 @@ export function sourceEditorMode(source: SourceSpecification): SourceEditorMode 
       if (isPmtilesSourceUrl(src.url)) return "pmtiles_vector";
       return "tilejson_vector";
     case "geojson":
-      return typeof src.data === "string" ? "geojson_url" : "geojson_json";
+      // 空字符串是新建 geojson_json source 的默认值；若按字符串误判为 geojson_url，
+      // 新建卡片会显示 URL 编辑器而无法编辑 GeoJSON 内容。
+      return typeof src.data === "string" && src.data.trim() !== "" ? "geojson_url" : "geojson_json";
     case "image":
       return "image";
     case "video":
@@ -148,12 +150,12 @@ export function createDefaultSource(
     case "tilejson_raster-dem":
       return { type: "raster-dem", url: prevUrl || `${base}/tilejson.json` } as SourceSpecification;
     case "tilexyz_raster-dem":
+      // style-spec 的 raster-dem source 不支持 scheme 字段；写入 scheme 会导致样式校验失败。
       return {
         type: "raster-dem",
         tiles: prevTiles || [`${base}/{x}/{y}/{z}.png`],
         minzoom: prevMinzoom ?? 0,
         maxzoom: prevMaxzoom ?? 14,
-        scheme: "xyz",
         tileSize: prevTileSize ?? 512,
       } as SourceSpecification;
     case "image":
