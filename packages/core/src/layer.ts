@@ -2,8 +2,12 @@ import { styleSpec } from "./spec";
 import { cloneJson } from "./helpers";
 import type { SourceWithLayers, StyleLayer } from "./types";
 
-/** 不支持 source-layer 的图层类型（与 React 版 libs/non-source-layers 保持一致）。 */
-export const NON_SOURCE_LAYERS = ["background", "raster", "hillshade", "heatmap", "color-relief"];
+/**
+ * 不支持 source-layer 的图层类型。
+ * heatmap 在 vector 源上必须提供 source-layer（style-spec 校验要求），因此不在此列表中；
+ * 使用 GeoJSON 源时 source-layer 可留空并由 createLayer 省略。
+ */
+export const NON_SOURCE_LAYERS = ["background", "raster", "hillshade", "color-relief"];
 
 /**
  * 修改图层类型，同时清理新类型不再支持的 paint/layout 属性；
@@ -133,7 +137,9 @@ export function duplicateLayer(layers: StyleLayer[], index: number): StyleLayer[
   const next = layers.slice();
   if (index < 0 || index >= next.length) return next;
   const cloned = cloneJson(next[index]) as StyleLayer;
-  cloned.id = `${cloned.id}-copy`;
+  // 副本 id 默认追加 `-copy`；若已存在（例如重复复制同一原始图层）则继续生成 `-copy-2`、`-copy-3`…，
+  // 避免产生重复图层 id 导致样式校验失败。
+  cloned.id = nextLayerId(next, `${cloned.id}-copy`);
   next.splice(index, 0, cloned);
   return next;
 }

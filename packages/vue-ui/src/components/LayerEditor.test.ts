@@ -208,6 +208,25 @@ describe("LayerEditor", () => {
     expect((ctx.style.layers[1] as any)["source-layer"]).toBe("road");
   });
 
+  it("heatmap 图层显示 source-layer 字段并可补齐 vector 源缺失的 source-layer", async () => {
+    const ctx = createTestContext({
+      version: 8,
+      id: "heatmap-editor-test",
+      sources: { roads: { type: "vector", url: "https://example.com/tiles.json" } },
+      layers: [{ id: "heat", type: "heatmap", source: "roads" }],
+    } as any);
+    ctx.style.setSourceCatalog({
+      ...ctx.style.sourceCatalog,
+      roads: { ...(ctx.style.sourceCatalog.roads as any), layers: ["heat-points"], fields: {} },
+    });
+    const wrapper = mountEditor(ctx, 0);
+    const field = wrapper.find("[data-wd-key='layer-source-layer']");
+    expect(field.exists()).toBe(true);
+    const input = field.find("input");
+    await input.setValue("heat-points");
+    expect((ctx.style.layers[0] as any)["source-layer"]).toBe("heat-points");
+  });
+
   it("图层基础字段使用与 React 一致的 block/input data-wd-key 和语义角色", async () => {
     const wrapper = mountEditor(createTestContext(groupedStyle()), 1);
     const root = wrapper.find("[data-wd-key='layer-editor']");

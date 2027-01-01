@@ -11,8 +11,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 ### 添加与删除
 
-- **添加**：点击图层列表顶部 **Add Layer**，在弹窗中选择图层类型（只列出当前 style-spec 支持的图层类型）、填写唯一 ID、选择兼容的数据源；除 `background` 外都必须选数据源，仅 source-backed 类型显示 `source-layer`。
-- **删除 / 复制 / 显隐 / 移动**：使用图层行内按钮或图层编辑器头部的 **Layer options** 菜单。
+- **添加**：点击图层列表顶部 **Add Layer**，在弹窗中选择图层类型（只列出当前 style-spec 支持的图层类型）、填写唯一 ID、选择兼容的数据源；除 `background` 外都必须选数据源；除 `background` / `raster` / `hillshade` / `color-relief` 外显示 `source-layer`（含 `heatmap`：使用 vector 源时自动选首个 vector layer，使用 GeoJSON 源时可留空）。
+- **删除 / 复制 / 显隐 / 移动**：使用图层行内按钮或图层编辑器头部的 **Layer options** 菜单。复制出的副本 ID 默认追加 `-copy`；若已存在则依次使用 `-copy-2`、`-copy-3`…，不会产生重复图层 ID。
 - **拖拽排序**：在图层列表中拖拽行手柄；`ctx.style.moveLayer({ oldIndex, newIndex })` 不仅修正选中索引，还能在拖动其他图层跨过选中项时保持同一选中图层（ID 不变）。
 - **重命名**：在图层编辑器 ID 字段修改；重名或非法 ID 会在字段与消息面板给出校验错误。
 
@@ -23,7 +23,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 图层 ID | 样式内唯一；重复时会在字段下方报错 |
 | 图层类型 | 切换类型时自动清理新类型不支持的 paint / layout 属性与过滤器 |
 | 数据源 | 组合框自动补全，列出样式中所有 source 及 `source-layer` 目录 |
-| source-layer | 仅 source-backed 图层可用；候选项来自 TileJSON 与地图运行时探测结果的并集 |
+| source-layer | 除 `background` / `raster` / `hillshade` / `color-relief` 外的图层可用（含 `heatmap`；vector 源必须提供，GeoJSON 源可留空）；候选项来自 TileJSON 与地图运行时探测结果的并集 |
 | Min / Max zoom | 范围滑块 + 数字输入，`data-wd-key` 为 `min-zoom` / `max-zoom` 及 `.input` 后缀 |
 | 备注（comment） | 写入图层 metadata `maputnik:comment`，键名 `layer-comment` |
 | 过滤器 | 见下文「过滤器」 |

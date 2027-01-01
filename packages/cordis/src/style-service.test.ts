@@ -117,8 +117,28 @@ describe("StyleService（Cordis 服务）", () => {
     expect(ctx.style.selectedLayerIndex).toBe(2);
     expect(ctx.style.layers[2]).toMatchObject({ id: "new-fill", type: "fill", source: "vec", "source-layer": "water" });
 
+    // heatmap 也能从 vector 源自动带入首个 source-layer（style-spec 要求 vector 图层必须提供）
+    const heatIdx = ctx.style.addLayer("heatmap");
+    expect(ctx.style.layers[heatIdx]).toMatchObject({
+      id: "new-heatmap",
+      type: "heatmap",
+      source: "vec",
+      "source-layer": "water",
+    });
+
     const bgIdx = ctx.style.addLayer("background");
     expect(ctx.style.layers[bgIdx]).toEqual({ id: "new-background", type: "background" });
+  });
+
+  it("duplicateLayer 在目标 id 已存在时继续生成唯一副本 id 并选中副本", () => {
+    const ctx = makeCtx({ initialStyle: demoStyle() });
+    ctx.style.selectLayer(1);
+    expect(ctx.style.duplicateLayer(1)).toBe(1); // water-copy
+    const idx = ctx.style.duplicateLayer(2); // 再次复制原始 water
+    expect(idx).toBe(2);
+    expect(ctx.style.selectedLayerIndex).toBe(2);
+    expect(ctx.style.layers.map(l => l.id)).toEqual(["bg", "water-copy", "water-copy-2", "water"]);
+    expect(ctx.style.errors).toEqual([]);
   });
 
   it("removeLayer / duplicateLayer / renameLayer / toggleLayerVisibility / changeLayerType", () => {

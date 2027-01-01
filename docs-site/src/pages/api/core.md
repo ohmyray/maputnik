@@ -28,6 +28,8 @@ import {
 | 工具函数 | `helpers.ts` | `capitalize`、`labelFromFieldName`、`sortNumerically`、`formatLayerId`、`isDeepEqual`、`cloneJson`、`stringHash`、`hashStyle`、`generateUid` |
 | 样式规范 | `spec.ts` | `styleSpec`、`ICON_PROPERTIES`、`getFieldSpec`、`getGroupName`、`getPropertyValue`、`updateRootSpec`、`getLayoutGroupsForType`、`getLayerEditorGroups`、`getLayerTypes`、`getFilterOperators` |
 | 图层操作 | `layer.ts` | `NON_SOURCE_LAYERS`、`changeType`、`changeProperty`、`layerPrefix`、`findClosestCommonPrefix`、`moveLayer`、`removeLayer`、`duplicateLayer`、`toggleLayerVisibility`、`renameLayer`、`getSourcesForLayerType`、`nextLayerId`、`createLayer` |
+
+图层操作中，`NON_SOURCE_LAYERS` 为 `background` / `raster` / `hillshade` / `color-relief`（`heatmap` 在 vector 源上需要 `source-layer`，因此不在列表中）；`duplicateLayer` 通过 `nextLayerId` 生成不冲突的 `-copy` 系列副本 ID。
 | 样式与 token | `style.ts` | `ensureStyleValidity`、`createEmptyStyle`、`emptyStyle`、`getAccessToken`、`replaceAccessTokens`、`stripAccessTokens`、`setFetchAccessToken`、`applyFetchAccessTokens`、`setDefaultValues`、`generateId`（`replaceAccessTokens` 对 Stadia URL 追加/替换 `api_key`：已有查询串用 `&`、旧值替换、重复调用幂等） |
 | 规范辅助 | `spec-helper.ts` | `VariableAnchorOffsetCollection`、`isVariableAnchorOffsetCollection`、`findDefaultFromSpec` |
 | 属性函数 | `field-function.ts` | `isLiteralExpression`、`isGetExpression`、`isZoomField`、`isIdentityProperty`、`isDataStopProperty`、`isDataField`、`getDataType`、`getFieldFunctionType`、`getDataFunctionTypes`、`getZoomFunctionTypes`、`canUndoExpression`、`undoExpression`、`deleteExpression`、`makeExpression`、`makeElevationFunction`、`addStop`、`deleteStop`、`makeZoomFunction`、`makeDataFunction`、`normalizeDataFunction`、`changeDataFunctionType`、`changeFunctionBase`、`changeDataProperty`、`sortDataStops`、`sortZoomStops`、`setDataStop`、`setZoomStop` |

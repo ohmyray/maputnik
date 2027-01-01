@@ -787,7 +787,52 @@ describe("ModalAddLayer", () => {
     expect(ctx.style.layers.at(-1)).toMatchObject({ id: "bg2", type: "background" });
   });
 
-  it("raster / hillshade / heatmap / color-relief 仍要求选择 source，但不显示 source-layer", async () => {
+  it("heatmap 使用 vector 源时显示 source-layer 并写入图层，使用 GeoJSON 源时可留空", async () => {
+    const ctx = createTestContext();
+    ctx.style.addSource("roads", { type: "vector", url: "https://x/t.json" } as any);
+    ctx.style.setSourceCatalog({
+      places: { ...(ctx.style.sourceCatalog.places as any), layers: [], fields: {} },
+      roads: { ...(ctx.style.sourceCatalog.roads as any), layers: ["road", "water"], fields: {} },
+    });
+    const wrapper = mountWithCordis(ModalAddLayer, ctx);
+    await wrapper.find("[data-wd-key='add-layer.layer-type.select']").setValue("heatmap");
+    await nextTick();
+
+    const sourceLayerBlock = fieldBlock(wrapper, "layer-source-layer");
+    expect(sourceLayerBlock.exists()).toBe(true);
+    // 默认选中的是 GeoJSON 源 places，没有 vector_layers，source-layer 可留空
+    expect((sourceLayerBlock.find("input[role='combobox']").element as HTMLInputElement).value).toBe("");
+    await wrapper.find("[data-wd-key='add-layer.layer-id.input']").setValue("heat-geojson");
+    await wrapper.find("[data-wd-key='add-layer']").trigger("click");
+    expect(ctx.style.layers.at(-1)).toMatchObject({ id: "heat-geojson", type: "heatmap", source: "places" });
+    expect(ctx.style.layers.at(-1)).not.toHaveProperty("source-layer");
+
+    // 切换到 vector 源后自动填入首个 vector layer，并随图层一起提交
+    const wrapper2 = mountWithCordis(ModalAddLayer, ctx);
+    await wrapper2.find("[data-wd-key='add-layer.layer-type.select']").setValue("heatmap");
+    await nextTick();
+    const sourceInput = fieldBlock(wrapper2, "add-layer.layer-source-block").find("input[role='combobox']");
+    await sourceInput.trigger("focus");
+    await sourceInput.setValue("roads");
+    await fieldBlock(wrapper2, "add-layer.layer-source-block").find(".maputnik-autocomplete-menu-item").trigger("click");
+    await nextTick();
+    const sourceLayerInput = fieldBlock(wrapper2, "layer-source-layer").find("input[role='combobox']");
+    expect((sourceLayerInput.element as HTMLInputElement).value).toBe("road");
+    await sourceLayerInput.setValue("");
+    await sourceLayerInput.trigger("focus");
+    expect(optionsOf(wrapper2, "layer-source-layer")).toEqual(["road", "water"]);
+    await sourceLayerInput.setValue("water");
+    await wrapper2.find("[data-wd-key='add-layer.layer-id.input']").setValue("heat-vector");
+    await wrapper2.find("[data-wd-key='add-layer']").trigger("click");
+    expect(ctx.style.layers.at(-1)).toMatchObject({
+      id: "heat-vector",
+      type: "heatmap",
+      source: "roads",
+      "source-layer": "water",
+    });
+  });
+
+  it("raster / hillshade / color-relief 仍要求选择 source，但不显示 source-layer", async () => {
     const ctx = createTestContext();
     ctx.style.addSource("raster-src", { type: "raster", tiles: ["https://x/{z}/{x}/{y}.png"] } as any);
     ctx.style.addSource("dem-src", { type: "raster-dem", tiles: ["https://x/{z}/{x}/{y}.png"] } as any);
@@ -804,7 +849,6 @@ describe("ModalAddLayer", () => {
     expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
 
     for (const [type, expectedSources] of [
-      ["heatmap", ["places", "geo-src"]],
       ["hillshade", ["dem-src"]],
       ["color-relief", ["dem-src"]],
     ] as const) {

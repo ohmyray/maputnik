@@ -8,6 +8,7 @@ import {
   getSourcesForLayerType,
   layerPrefix,
   moveLayer,
+  NON_SOURCE_LAYERS,
   nextLayerId,
   removeLayer,
   renameLayer,
@@ -91,6 +92,13 @@ describe("layer 纯逻辑", () => {
     expect((next[0] as any).paint).not.toBe((layers[0] as any).paint);
   });
 
+  it("duplicateLayer 在 -copy 已存在时生成不冲突的副本 id", () => {
+    const layers = [fillLayer({ id: "a-copy" }), fillLayer({ id: "a" }), fillLayer({ id: "a-copy-2" })];
+    const next = duplicateLayer(layers, 1);
+    expect(next.map(l => l.id)).toEqual(["a-copy", "a-copy-3", "a", "a-copy-2"]);
+    expect(next[1]).toMatchObject({ type: "fill", source: "openmaptiles", "source-layer": "water" });
+  });
+
   it("layerPrefix / findClosestCommonPrefix", () => {
     const layers = [fillLayer({ id: "road_main" }), fillLayer({ id: "road-second" }), fillLayer({ id: "water" })];
     expect(layerPrefix("road_main")).toBe("road");
@@ -113,6 +121,19 @@ describe("layer 纯逻辑", () => {
       source: "s",
       "source-layer": "water",
     });
+    // heatmap 使用 vector 源时必须保留 source-layer；使用 GeoJSON 源未选 source-layer 时省略
+    expect(createLayer({ id: "h", type: "heatmap", source: "vec", sourceLayer: "water" })).toEqual({
+      id: "h",
+      type: "heatmap",
+      source: "vec",
+      "source-layer": "water",
+    });
+    expect(createLayer({ id: "h-geo", type: "heatmap", source: "geo" })).toEqual({
+      id: "h-geo",
+      type: "heatmap",
+      source: "geo",
+    });
+    expect(NON_SOURCE_LAYERS).not.toContain("heatmap");
   });
 
   it("getSourcesForLayerType 按源类型过滤", () => {
