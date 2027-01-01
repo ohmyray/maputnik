@@ -24,6 +24,7 @@ import LayerEditorMenu, { type LayerEditorMenuItem } from "./LayerEditorMenu.vue
 import Icon from "./Icon.vue";
 import NumberInput from "./NumberInput.vue";
 import { t } from "../i18n";
+import { formatLayerType } from "../labels";
 
 /**
  * 图层属性编辑器（对应 React 版 LayerEditor.tsx）。
@@ -229,10 +230,6 @@ function onIdChange(event: Event) {
 
 function onTypeChange(event: Event) {
   ctx.style.changeLayerType(index.value, (event.target as HTMLSelectElement).value);
-}
-
-function formatLayerType(type: string): string {
-  return type.replace(/-/g, " ").replace(/\b\w/g, char => char.toUpperCase());
 }
 
 function onSourceChange(value: string | undefined) {

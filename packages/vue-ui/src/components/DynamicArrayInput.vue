@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { capitalize, type FieldSpec } from "@maputnik/core";
+import type { FieldSpec } from "@maputnik/core";
 import EnumInput from "./EnumInput.vue";
 import ColorInput from "./ColorInput.vue";
 import UrlInput from "./UrlInput.vue";
 import NumberInput from "./NumberInput.vue";
 import Icon from "./Icon.vue";
 import { t } from "../i18n";
+import { enumOptionLabel } from "../labels";
 
 /**
  * 动态数组输入（对应 React InputDynamicArray）：
@@ -40,9 +41,9 @@ const enumOptions = computed(() => {
   const specValues = props.fieldSpec?.values as Record<string, unknown> | unknown[] | undefined;
   if (!specValues) return [];
   if (Array.isArray(specValues)) {
-    return specValues.map(value => ({ value: String(value), label: String(value) }));
+    return specValues.map(value => ({ value: String(value), label: enumOptionLabel(String(value)) }));
   }
-  return Object.keys(specValues).map(key => ({ value: key, label: capitalize(key) }));
+  return Object.keys(specValues).map(key => ({ value: key, label: enumOptionLabel(key) }));
 });
 
 function changeValue(index: number, value: unknown) {

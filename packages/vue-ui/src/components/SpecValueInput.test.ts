@@ -96,6 +96,42 @@ describe("SpecValueInput", () => {
     expect(wrapper.emitted("update:modelValue")![0]).toEqual(["none"]);
   });
 
+  it("enum：常见样式枚举值与图层类型标签按中文词典展示，未收录值仍回退首字母大写", async () => {
+    const placement = mount(SpecValueInput, {
+      props: {
+        modelValue: "point",
+        fieldName: "symbol-placement",
+        fieldSpec: {
+          type: "enum",
+          values: { point: { doc: "" }, line: { doc: "" }, "line-center": { doc: "" } },
+        },
+      },
+    });
+    expect(placement.findAll(".mut-enum-radio label").map(label => label.text())).toEqual(["点", "线", "线中心"]);
+
+    const anchor = mount(SpecValueInput, {
+      props: {
+        modelValue: "center",
+        fieldName: "icon-anchor",
+        fieldSpec: {
+          type: "enum",
+          values: { center: {}, left: {}, right: {}, top: {} },
+        },
+      },
+    });
+    const anchorOptions = anchor.find("select").findAll("option");
+    expect(anchorOptions.map(option => option.text())).toEqual(["中心", "左", "右", "顶部"]);
+
+    const unknown = mount(SpecValueInput, {
+      props: {
+        modelValue: "a",
+        fieldName: "custom-enum",
+        fieldSpec: { type: "enum", values: { a: {}, b: {}, c: {}, d: {} } },
+      },
+    });
+    expect(unknown.find("select").findAll("option").map(option => option.text())).toEqual(["A", "B", "C", "D"]);
+  });
+
   it("enum：超过 3 个选项时渲染原生下拉框且无空选项", async () => {
     const wrapper = mount(SpecValueInput, {
       props: {

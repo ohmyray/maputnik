@@ -7,6 +7,7 @@ import FieldBlock from "../FieldBlock.vue";
 import Icon from "../Icon.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
+import { formatLayerType } from "../../labels";
 
 /**
  * 添加图层弹窗（对应 React 版 ModalAdd.tsx）：
@@ -18,13 +19,10 @@ const ctx = useCordis();
 const state = useStyleState(ctx);
 
 const layerTypes = getLayerTypes();
-const layerTypeOptions = layerTypes.map(type => ({
+const layerTypeOptions = computed(() => layerTypes.map(type => ({
   value: type,
-  label: type
-    .split("-")
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" "),
-}));
+  label: formatLayerType(type),
+})));
 const type = ref("fill");
 const id = ref("");
 const source = ref("");

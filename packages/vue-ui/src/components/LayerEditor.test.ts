@@ -237,6 +237,9 @@ describe("LayerEditor", () => {
     expect(wrapper.find("[data-wd-key='layer-editor.layer-id'] [data-wd-key='layer-editor.layer-id.input']").element.tagName).toBe("INPUT");
     expect(wrapper.find("[data-wd-key='layer-editor.layer-type']").element.tagName).toBe("DIV");
     expect(wrapper.find("[data-wd-key='layer-editor.layer-type'] [data-wd-key='layer-editor.layer-type.select']").element.tagName).toBe("SELECT");
+    const typeOptions = wrapper.find("[data-wd-key='layer-editor.layer-type.select']").findAll("option");
+    expect(typeOptions.find(option => option.attributes("value") === "background")?.text()).toBe("背景");
+    expect(typeOptions.find(option => option.attributes("value") === "fill-extrusion")?.text()).toBe("三维填充");
     expect(wrapper.find("[data-wd-key='layer-editor.layer-source']").element.tagName).toBe("DIV");
     expect(wrapper.find("[data-wd-key='layer-editor.layer-source'] input").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='layer-editor.layer-source'] input").attributes("data-wd-key")).toBeUndefined();

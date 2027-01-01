@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onScopeDispose, shallowRef } from "vue";
-import { capitalize, ICON_PROPERTIES, labelFromFieldName, type FieldSpec, type SpriteInfo } from "@maputnik/core";
+import { ICON_PROPERTIES, labelFromFieldName, type FieldSpec, type SpriteInfo } from "@maputnik/core";
 import FontListInput from "./FontListInput.vue";
 import SpritePicker from "./SpritePicker.vue";
 import JsonLiteralInput from "./JsonLiteralInput.vue";
@@ -12,6 +12,7 @@ import VariableAnchorOffsetCollectionInput from "./VariableAnchorOffsetCollectio
 import NumberInput from "./NumberInput.vue";
 import { cordisContextKey } from "../context";
 import { t } from "../i18n";
+import { enumOptionLabel } from "../labels";
 
 /**
  * 按样式规范里的属性类型渲染对应的字面量输入控件（对应 React InputSpec）：
@@ -57,15 +58,14 @@ const enumOptions = computed(() => {
   const values = props.fieldSpec?.values;
   if (!values) return [];
   if (Array.isArray(values)) {
-    return values.map(value => ({ value: String(value), label: String(value) }));
+    return values.map(value => ({ value: String(value), label: enumOptionLabel(String(value)) }));
   }
   return Object.keys(values).map(key => {
     if (props.fieldName === "visibility") {
       if (key === "visible") return { value: key, label: t("Show") };
       if (key === "none") return { value: key, label: t("Hide") };
     }
-    const label = capitalize(key);
-    return { value: key, label: t(label) };
+    return { value: key, label: enumOptionLabel(key) };
   });
 });
 

@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import EnumInput from "./EnumInput.vue";
 import { t } from "../i18n";
+import { enumOptionLabel } from "../labels";
 import NumberInput from "./NumberInput.vue";
 import Icon from "./Icon.vue";
 
@@ -19,10 +20,10 @@ const emit = defineEmits<{
   (e: "update:modelValue", value: unknown[] | undefined): void;
 }>();
 
-const anchorOptions = [
+const anchorOptions = computed(() => [
   "center", "left", "right", "top", "bottom",
   "top-left", "top-right", "bottom-left", "bottom-right",
-].map(value => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
+].map(value => ({ value, label: enumOptionLabel(value) })));
 
 const values = computed<any[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
 const ariaLabelBase = computed(() => props.ariaLabel || t("Value"));
@@ -30,7 +31,7 @@ const ariaLabelBase = computed(() => props.ariaLabel || t("Value"));
 const rows = computed(() => {
   const list: Array<{ anchor: string; x: number; y: number }> = [];
   for (let index = 0; index < Math.floor(values.value.length / 2); index++) {
-    const anchor = String(values.value[index * 2] ?? anchorOptions[0].value);
+    const anchor = String(values.value[index * 2] ?? anchorOptions.value[0].value);
     const offset = Array.isArray(values.value[index * 2 + 1]) ? values.value[index * 2 + 1] : [0, 0];
     list.push({ anchor, x: Number(offset[0] ?? 0), y: Number(offset[1] ?? 0) });
   }
@@ -52,7 +53,7 @@ function changeOffset(rowIndex: number, axis: 0 | 1, value: number | undefined) 
 }
 
 function addValue() {
-  emit("update:modelValue", [...values.value, anchorOptions[0].value, [0, 0]]);
+  emit("update:modelValue", [...values.value, anchorOptions.value[0].value, [0, 0]]);
 }
 
 function deleteValue(rowIndex: number) {

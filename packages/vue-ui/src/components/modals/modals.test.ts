@@ -920,8 +920,9 @@ describe("ModalAddLayer", () => {
     const types = options.map(o => o.attributes("value"));
     expect(types).toEqual(getLayerTypes());
     expect(types).not.toContain("sky");
-    // 对应 React FieldType 的 startCase 展示：fill-extrusion -> Fill Extrusion
-    expect(options.find(o => o.attributes("value") === "fill-extrusion")?.text()).toBe("Fill Extrusion");
+    // 保持 React FieldType 的 startCase 键格式并查中文词典：fill-extrusion -> Fill Extrusion -> 三维填充
+    expect(options.find(o => o.attributes("value") === "fill-extrusion")?.text()).toBe("三维填充");
+    expect(options.find(o => o.attributes("value") === "symbol")?.text()).toBe("符号");
   });
 });
 

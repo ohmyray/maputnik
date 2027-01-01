@@ -8,6 +8,7 @@ import ModalAddLayer from "./modals/ModalAddLayer.vue";
 import Icon from "./Icon.vue";
 import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
+import { formatLayerType } from "../labels";
 
 /**
  * 图层列表（对应 React 版 LayerList.tsx）：
@@ -71,7 +72,7 @@ const layerFilterActive = computed(() => layerFilterQuery.value.length > 0);
 function matchesLayerFilter(layer: StyleLayer): boolean {
   if (!layerFilterActive.value) return true;
   const query = layerFilterQuery.value;
-  const fields = [layer.id, layer.type, (layer as any).source, (layer as any)["source-layer"]];
+  const fields = [layer.id, layer.type, layer.type ? formatLayerType(layer.type) : "", (layer as any).source, (layer as any)["source-layer"]];
   return fields.some(value => typeof value === "string" && value.toLowerCase().includes(query));
 }
 
@@ -323,7 +324,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
 
     <div class="mut-layer-list__add">
       <select v-model="newLayerType" class="mut-select" :aria-label="t('Layer type')" data-wd-key="layer-type-select">
-        <option v-for="type in layerTypes" :key="type" :value="type">{{ type }}</option>
+        <option v-for="type in layerTypes" :key="type" :value="type">{{ formatLayerType(type) }}</option>
       </select>
       <button
         type="button"
@@ -437,7 +438,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 >
                   <span class="mut-layer-item__id"><HighlightText :text="row.layer.id || '[empty_string]'" :query="layerFilterQuery" /></span>
                   <span class="mut-layer-item__meta">
-                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type"><HighlightText :text="row.layer.type" :query="layerFilterQuery" /></span>
+                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type" :title="row.layer.type"><HighlightText :text="formatLayerType(row.layer.type)" :query="layerFilterQuery" /></span>
                     <span
                       v-if="row.errorCount > 0"
                       class="mut-layer-item__errors"

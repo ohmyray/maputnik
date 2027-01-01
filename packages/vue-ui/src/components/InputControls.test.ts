@@ -87,6 +87,24 @@ describe("对齐 React InputSpec 的输入控件", () => {
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([undefined]);
   });
 
+  it("DynamicArrayInput / VariableAnchorOffsetCollectionInput：枚举与锚点选项标签中文化", () => {
+    const dynamic = mount(DynamicArrayInput, {
+      props: {
+        modelValue: ["bevel"],
+        type: "enum",
+        fieldSpec: { type: "enum", values: { bevel: {}, miter: {}, round: {}, butt: {} } },
+      },
+    });
+    expect(dynamic.find("select").findAll("option").map(option => option.text())).toEqual(["斜角", "尖角", "圆角", "平头"]);
+
+    const anchor = mount(VariableAnchorOffsetCollectionInput, {
+      props: { modelValue: ["top-left", [1, 2]] },
+    });
+    expect(anchor.find(".mut-anchor-offset__row select").findAll("option").map(option => option.text())).toEqual([
+      "中心", "左", "右", "顶部", "底部", "左上", "右上", "左下", "右下",
+    ]);
+  });
+
   it("AutocompleteInput：聚焦展示过滤菜单，支持键盘选择、实时提交与 Escape 关闭", async () => {
     const wrapper = mount(AutocompleteInput, {
       props: { modelValue: "roads", options: [["roads", "Roads"], "rail"], dataWdKey: "demo-ac", ariaLabel: "Source Layer" },

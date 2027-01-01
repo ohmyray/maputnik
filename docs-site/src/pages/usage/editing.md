@@ -11,7 +11,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 ### 添加与删除
 
-- **添加**：点击图层列表顶部 **Add Layer**，在弹窗中选择图层类型（只列出当前 style-spec 支持的图层类型）、填写唯一 ID、选择兼容的数据源；除 `background` 外都必须选数据源；除 `background` / `raster` / `hillshade` / `color-relief` 外显示 `source-layer`（含 `heatmap`：使用 vector 源时自动选首个 vector layer，使用 GeoJSON 源时可留空）。
+- **添加**：点击图层列表顶部 **Add Layer**，在弹窗中选择图层类型（只列出当前 style-spec 支持的图层类型，选项中文显示为「背景 / 填充 / 线 / 符号 / 栅格 / 圆 / 三维填充 / 热力图 / 山体阴影 / 颜色浮雕」，`value` 仍为规范原始类型）、填写唯一 ID、选择兼容的数据源；图层列表左上角的快捷添加下拉同样使用中文类型名；除 `background` 外都必须选数据源；除 `background` / `raster` / `hillshade` / `color-relief` 外显示 `source-layer`（含 `heatmap`：使用 vector 源时自动选首个 vector layer，使用 GeoJSON 源时可留空）。
+- **类型显示与筛选**：图层行右侧类型徽标显示中文类型名（鼠标悬停 `title` 保留 `fill`、`symbol` 等原始类型值）；图层筛选框既可按中文类型名（如「圆」「符号」）也可按原始英文类型值（如 `circle`、`symbol`）匹配并高亮。
 - **删除 / 复制 / 显隐 / 移动**：使用图层行内按钮或图层编辑器头部的 **Layer options** 菜单。复制出的副本 ID 默认追加 `-copy`；若已存在则依次使用 `-copy-2`、`-copy-3`…，不会产生重复图层 ID。
 - **拖拽排序**：在图层列表中拖拽行手柄；`ctx.style.moveLayer({ oldIndex, newIndex })` 不仅修正选中索引，还能在拖动其他图层跨过选中项时保持同一选中图层（ID 不变）。
 - **重命名**：在图层编辑器 ID 字段修改；重名或非法 ID 会在字段与消息面板给出校验错误。
@@ -21,7 +22,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 字段 | 说明 |
 | --- | --- |
 | 图层 ID | 样式内唯一；重复时会在字段下方报错 |
-| 图层类型 | 切换类型时自动清理新类型不支持的 paint / layout 属性与过滤器 |
+| 图层类型 | 选项按中文图层类型展示（背景/填充/线/符号/栅格/圆/三维填充/热力图/山体阴影/颜色浮雕），切换类型时自动清理新类型不支持的 paint / layout 属性与过滤器 |
 | 数据源 | 组合框自动补全，列出样式中所有 source 及 `source-layer` 目录 |
 | source-layer | 除 `background` / `raster` / `hillshade` / `color-relief` 外的图层可用（含 `heatmap`；vector 源必须提供，GeoJSON 源可留空）；候选项来自 TileJSON 与地图运行时探测结果的并集 |
 | Min / Max zoom | 范围滑块 + 数字输入，`data-wd-key` 为 `min-zoom` / `max-zoom` 及 `.input` 后缀 |
@@ -46,12 +47,12 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | --- | --- | --- |
 | `number` | `NumberInput` | `type="text" inputmode="decimal"` 草稿输入：保留 `"0."`、越界文本等草稿，仅合法值实时提交，失焦规范化或恢复；范围字段（如 zoom）同时渲染滑块与文本框，按步长吸附，键盘 ±步长，滑块无障碍名称带本地化「范围」后缀 |
 | `boolean` | 开关/复选框 | 未设置时显示规范默认值，可见状态文本为「是/否」，无障碍名称使用本地化字段标签；提交写入显式布尔值 |
-| 短 `enum` | 原生单选框组 | 选项 ≤ 3 且标签总长 ≤ 20 时使用原生 radio 单选框（如图层可见性「显示 / 隐藏」） |
-| 长 `enum` | 原生下拉选择 | 无空选项，按规范枚举值渲染 |
+| 短 `enum` | 原生单选框组 | 选项 ≤ 3 且标签总长 ≤ 20 时使用原生 radio 单选框，例如图层可见性「显示 / 隐藏」、布局位置「点 / 线 / 线中心」、高度锚点「地面 / 绝对」、排序键「自动 / 视口 Y / 源」、文本转换「无 / 大写 / 小写」、重叠「从不 / 始终 / 协作」；支持方向键在组内切换 |
+| 长 `enum` | 原生下拉选择 | 无空选项，按规范枚举值渲染并全部中文化（如文本对齐「自动 / 左 / 中心 / 右」、旋转对齐「地图 / 视口 / 视口字形 / 自动」、图层对齐「地图 / 视口」、文本适配「无 / 宽度 / 高度 / 宽高」） |
 | `color` | `ColorInput` | 色块 + 文本联动，支持 `#rgb` 短 hex 展开；点击色块/输入或按 `Enter`/`ArrowDown` 打开取色对话框（`role="dialog"`），焦点进入饱和度/明度面板，可按 `Tab` 依次到色相、透明度与 HEX/R/G/B/A；饱和度/明度用方向键（Shift 10 步），色相/透明度支持方向键、`Shift`、`Home`/`End`、`PageUp`/`PageDown`；面板输入框按 `Enter` 或任意处按 `Escape` 关闭并归还颜色输入焦点；支持遮罩关闭、视口边界钳制与 RTL 定位 |
 | 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空；槽位无障碍名称为「字段名 序号」或传入的 `itemAriaLabels`（如「左上角坐标 经度」） |
-| 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined`；行输入与删除按钮名称带行号（如「移除数组项目 1」） |
-| 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移，行内控件使用本地化的「… 第 N 行锚点/第 N 行 X 偏移/第 N 行 Y 偏移」名称，删除按钮带行号 |
+| 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined`；enum 选项同样中文化（如 `text-writing-mode` 的「水平 / 垂直」）；行输入与删除按钮名称带行号（如「移除数组项目 1」） |
+| 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移，锚点选项中文化为「中心 / 左 / 右 / 顶部 / 底部 / 左上 / 右上 / 左下 / 右下」，行内控件使用本地化的「… 第 N 行锚点/第 N 行 X 偏移/第 N 行 Y 偏移」名称，删除按钮带行号 |
 | 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入）；输入框名称为「字体 1」等带行号的本地化名称，移除按钮为「移除字体 N」；未显式设置 `text-font` 时按规范 `default` 展示可编辑的默认字体栈（如 `Open Sans Regular` / `Arial Unicode MS Regular`），只有实际编辑或删除后才写回 `layout.text-font` |
 | 图标（sprite） | `SpritePicker` | 下拉搜索 + 键盘循环（上下/Enter/Escape/Tab）、空间不足向上翻转、36px 固定预览并适配 DPR 图集 |
 | 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭；候选菜单展开时按 `Escape` 只关闭菜单并拦截对应的 keyup，不会连带关闭所在弹窗，再次按 `Escape` 才关闭弹窗 |
