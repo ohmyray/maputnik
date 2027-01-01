@@ -45,13 +45,13 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 规范类型 | 输入控件 | 行为要点 |
 | --- | --- | --- |
 | `number` | `NumberInput` | `type="text" inputmode="decimal"` 草稿输入：保留 `"0."`、越界文本等草稿，仅合法值实时提交，失焦规范化或恢复；范围字段（如 zoom）同时渲染滑块与文本框，按步长吸附，键盘 ±步长，滑块无障碍名称带本地化「范围」后缀 |
-| `boolean` | 开关/复选框 | 未设置时显示规范默认值；提交写入显式布尔值 |
+| `boolean` | 开关/复选框 | 未设置时显示规范默认值，可见状态文本为「是/否」，无障碍名称使用本地化字段标签；提交写入显式布尔值 |
 | 短 `enum` | 按钮式单选 | 选项 ≤ 3 且标签总长 ≤ 20 时使用按钮单选 |
 | 长 `enum` | 原生下拉选择 | 无空选项，按规范枚举值渲染 |
-| `color` | `ColorInput` | 色块 + 文本联动，支持 `#rgb` 短 hex 展开；打开颜色面板调整饱和度/明度、色相、透明度与 RGBA/HEX 通道；支持遮罩关闭、视口边界钳制与 RTL 定位 |
-| 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空 |
-| 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined` |
-| 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移 |
+| `color` | `ColorInput` | 色块 + 文本联动，支持 `#rgb` 短 hex 展开；点击色块/输入或按 `Enter`/`ArrowDown` 打开取色对话框（`role="dialog"`），焦点进入饱和度/明度面板，可按 `Tab` 依次到色相、透明度与 HEX/R/G/B/A；饱和度/明度用方向键（Shift 10 步），色相/透明度支持方向键、`Shift`、`Home`/`End`、`PageUp`/`PageDown`；面板输入框按 `Enter` 或任意处按 `Escape` 关闭并归还颜色输入焦点；支持遮罩关闭、视口边界钳制与 RTL 定位 |
+| 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空；槽位无障碍名称为「字段名 序号」或传入的 `itemAriaLabels`（如「左上角坐标 经度」） |
+| 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined`；行输入与删除按钮名称带行号（如「移除数组项目 1」） |
+| 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移，行内控件使用本地化的「… 第 N 行锚点/第 N 行 X 偏移/第 N 行 Y 偏移」名称，删除按钮带行号 |
 | 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入） |
 | 图标（sprite） | `SpritePicker` | 下拉搜索 + 键盘循环（上下/Enter/Escape/Tab）、空间不足向上翻转、36px 固定预览并适配 DPR 图集 |
 | 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭 |
@@ -103,7 +103,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 过滤器编辑由 `FilterEditor.vue`、`SingleFilterEditor.vue` 与 `FilterBlock.vue` 组成：
 
-- 简单条件：属性名（组合框自动补全，来自当前 source 字段目录）＋ 操作符（`==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`!in`、`has`、`!has` 等）＋ 值。
+- 简单条件：属性名（组合框自动补全，来自当前 source 字段目录，占位符「属性」）＋ 操作符（`==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`!in`、`has`、`!has` 等）＋ 值；每行控件无障碍名称为「过滤器 N 属性/运算符/值」，删除按钮为「删除过滤器块 N」。
 - 组合条件：`all` / `any` / `none` 组合，支持嵌套。
 - 嵌套或复杂过滤器会提示并可转换为表达式过滤器（`filter-convert-to-expression`），也支持从旧式 `has` / `!has` 写法的迁移提示。
 - 图层级别入口为图层编辑器中的过滤器折叠分组（`layer-filter-button`）。
@@ -116,6 +116,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 | 源类型 | 可填字段 | 说明 |
 | --- | --- | --- |
+数据源新增表单的 ID/类型输入使用本地化的「源ID」「源类型」名称；GeoJSON 复选框（聚合/线条度量/生成要素 ID）带本地化无障碍名称并显示「是/否」，图片/视频坐标输入带「左上角坐标 经度/纬度」等本地化名称。
+
 | TileJSON | URL | 通过 TileJSON 端点获取瓦片与矢量图层目录 |
 | Tile URLs | `tiles` URL 列表、minzoom / maxzoom、scheme、tileSize | 多个瓦片 URL 可增删（`source-tile-url` / `source-tile-url-add`） |
 | PMTiles | `.pmtiles` 或 `pmtiles://` URL | 源目录与源编辑器都识别两种写法；样式预览由各引擎后端特殊处理（见引擎文档） |

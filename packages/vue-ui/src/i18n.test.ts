@@ -24,6 +24,7 @@ describe("Vue i18n", () => {
     expect(t("Imported {name}", { name: "demo.json" })).toBe("已导入 demo.json");
     expect(t("Map preview")).toBe("地图预览");
     expect(t("{count} validation errors", {})).toBe("{count} 个校验错误");
+    expect(t("{{label}} row {{row}} X offset", { label: "值", row: 2 })).toBe("值 第 2 行 X 偏移");
     expect(t("__missing_key__: {x}", { x: 1 })).toBe("__missing_key__: 1");
   });
 

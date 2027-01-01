@@ -13,5 +13,13 @@ describe("FilterBlock", () => {
     expect(button.find("[data-icon='x']").exists()).toBe(true);
     await button.trigger("click");
     expect(wrapper.emitted("delete")).toHaveLength(1);
+
+    const indexed = mount(FilterBlock, {
+      props: { index: 1 },
+      slots: { default: "<p class='inner'>第二个过滤器</p>" },
+    });
+    const indexedButton = indexed.find("button.mut-icon-btn--danger");
+    expect(indexedButton.attributes("title")).toBe("删除过滤器块 2");
+    expect(indexedButton.attributes("aria-label")).toBe("删除过滤器块 2");
   });
 });

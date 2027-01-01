@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import NumberInput from "./NumberInput.vue";
+import { t } from "../i18n";
 
 /**
  * 固定长度数组输入（对应 React InputArray / FieldSpec length 场景）：
@@ -82,7 +83,7 @@ function onInput(index: number, event: Event) {
         :model-value="typeof draft[index] === 'number' ? draft[index] as number : undefined"
         :default-value="!hasAnyValue && Array.isArray(defaultValue) && typeof defaultValue[index] === 'number' ? defaultValue[index] as number : undefined"
         :required="hasAnyValue"
-        :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel ?? 'value'} ${index + 1}`"
+        :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel || t('Value')} ${index + 1}`"
         :data-wd-key="`array-input:${index}`"
         @update:model-value="onNumberInput(index, $event)"
       />
@@ -93,7 +94,7 @@ function onInput(index: number, event: Event) {
         :value="draft[index] ?? ''"
         :placeholder="placeholder(index)"
         :required="hasAnyValue"
-        :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel ?? 'value'} ${index + 1}`"
+        :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel || t('Value')} ${index + 1}`"
         :data-wd-key="`array-input:${index}`"
         @change="onInput(index, $event)"
       />

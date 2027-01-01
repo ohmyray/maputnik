@@ -206,7 +206,7 @@ function removeSourceLabel(id: string): string {
               class="mut-input mut-input--mono"
               type="text"
               placeholder="source-id"
-              aria-label="Source ID"
+              :aria-label="t('Source ID')"
               data-wd-key="modal:sources.add.source_id"
             />
             <button type="button" class="mut-btn" @click="suggestSourceId">{{ t("Generate") }}</button>
@@ -216,7 +216,7 @@ function removeSourceLabel(id: string): string {
           <select
             v-model="newSourceMode"
             class="mut-select"
-            aria-label="Source Type"
+            :aria-label="t('Source Type')"
             data-wd-key="modal:sources.add.source_type"
             @change="onNewModeChange"
           >

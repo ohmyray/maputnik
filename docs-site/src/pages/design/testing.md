@@ -26,9 +26,9 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 | `@maputnik/core` | 11 | 87 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、source 模式识别、引擎目录与版本解析、访问令牌解析（Stadia `api_key` 幂等/查询串/替换与源目录 Token 注入） |
 | `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录合并/diff infos、SpecService、sourceCatalogPlugin、assetCatalogPlugin |
 | `@maputnik/map` | 6 | 69 | MapService 生命周期、预览样式同步与 metadata 访问令牌解析（Stadia `api_key` / MapTiler `{key}`）、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎、OpenLayers |
-| `@maputnik/vue-ui` | 26 | 182 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态、同名类型徽标去重与窄侧栏头部可访问标签）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏/重复与空 key 校验/JSON 字符串引号展示、快捷键帮助含全局状态、折叠分组保留选中图层、调试 maxZoom 关闭前 flush、画廊缩略图降级占位）、i18n 占位符插值与全套 SVG 图标、代码编辑器 `ModalCodeEditor` 使用 `lint-type="style"` 的 style-spec 语义校验、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构、`FieldBlock` 自动 `aria-labelledby` 关联与跳过规则、CodeMirror `.cm-content` 无障碍名称随 `ariaLabel` 更新、弹窗关闭焦点恢复与本地化无障碍文案 |
+| `@maputnik/vue-ui` | 26 | 186 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态、同名类型徽标去重与窄侧栏头部可访问标签）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏/重复与空 key 校验/JSON 字符串引号展示、快捷键帮助含全局状态、折叠分组保留选中图层、调试 maxZoom 关闭前 flush、画廊缩略图降级占位）、i18n 占位符插值与全套 SVG 图标、代码编辑器 `ModalCodeEditor` 使用 `lint-type="style"` 的 style-spec 语义校验、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构、`FieldBlock` 自动 `aria-labelledby` 关联与跳过规则、CodeMirror `.cm-content` 无障碍名称随 `ariaLabel` 更新、弹窗关闭焦点恢复与本地化无障碍文案、颜色选择器键盘打开/对话框与滑块 ARIA/Enter-Escape 焦点归还、字段默认本地化标签、过滤器/数组/锚点/全局状态带行号唯一名称、数据源复选框「是/否」与经纬度坐标命名 |
 | `@maputnik/vue-app` | 7 | 47 | 演示样式、App 外壳（分栏/快捷键与弹窗打开时抑制后台字母键/URL/多弹窗/消息面板）、工具栏与溢出（含主题切换与持久化）、MapPreview（含搜索竞态/清空在途请求、组合框键盘导航与 ARIA 语义，含错误态不声明缺失 listbox）、useSidebarLayout（含分隔手柄预留）、toolbar-layout、useMapState；App/工具栏在 OpenLayers 下回退聚焦 `#skip-target-map` |
-| **合计** | **52** | **405** | 全部通过 |
+| **合计** | **52** | **409** | 全部通过 |
 
 新增测试后请同步更新本表与 `packages/README.md` 的测试统计。
 
@@ -81,11 +81,11 @@ mountWithCordis(Component, ctx, { props, slots, stubs });
 
 - 图层列表：分组折叠/展开、选中与 URL 深链、复制/删除/显隐、拖拽排序、重命名与重复 ID / 非法 paint 校验、图层类型切换与 paint 清理；
 - 快捷键与弹窗：单键快捷键、多弹窗、Escape 关闭、输入框聚焦抑制、打开弹窗空 URL 禁用与 Enter 提示、添加图层错误横幅与关闭；
-- 无障碍与焦点：设置/数据源/添加图层/调试/导出/全局状态/代码编辑器/图层编辑器等视图全部控件均有可访问名称（原生控件通过 `aria-label`、`aria-labelledby` 或外层 `<label>`），`Escape`（含输入框内）与关闭按钮关闭后焦点归还触发按钮，Tab/Shift+Tab 锁定在最顶层弹窗内，CodeMirror `.cm-content` 无障碍名称与字段标签/本地化文案一致；
+- 无障碍与焦点：设置/数据源/添加图层/调试/导出/全局状态/代码编辑器/图层编辑器等视图全部控件均有可访问名称（原生控件通过 `aria-label`、`aria-labelledby` 或外层 `<label>`），`Escape`（含输入框内）与关闭按钮关闭后焦点归还触发按钮，Tab/Shift+Tab 锁定在最顶层弹窗内，CodeMirror `.cm-content` 无障碍名称与字段标签/本地化文案一致；图层属性不再暴露原始英文 key，过滤器两行/动态数组/锚点/全局状态删除按钮名称唯一且带行号，数据源复选框显示「是/否」并带「聚合/线条度量/生成要素 ID」名称，图片坐标带「左上角坐标 经度/纬度」；
 - 工具栏：溢出菜单、下载/导入 JSON、演示与空白样式；
 - 无障碍滤镜与侧栏拖拽（键盘/双击重置/窄视口约束）；
 - 地图交互：要素弹窗、检查器悬停/点击固定与关闭、搜索定位与空提交清理、使用当前地图视图；
-- 全部输入控件：数字草稿 `"0."` 与越界恢复、范围滑块吸附与键盘步进、颜色选择面板通道/遮罩/视口钳制/RTL、SpritePicker 键盘/翻转/DPR、自动补全组合框、URL 即时校验与 Enter 提交；
+- 全部输入控件：数字草稿 `"0."` 与越界恢复、范围滑块吸附与键盘步进、颜色选择面板通道/遮罩/视口钳制/RTL、颜色输入 Enter/ArrowDown 打开对话框并聚焦饱和度面板、Tab 顺序（饱和度/明度→色相→透明度→HEX）、SV/色相/透明度键盘调整与 `aria-valuenow`/`aria-valuetext` 更新、Enter/Escape 关闭并归还触发输入焦点且 keyup 不冒泡到全局、SpritePicker 键盘/翻转/DPR、自动补全组合框、URL 即时校验与 Enter 提交；
 - 图层编辑器：Layer options 菜单键盘与禁用项、触发按钮/菜单本地化「图层选项」aria、字段文档按钮本地化 aria、范围滑块「范围」后缀、折叠状态在切换图层时重置/移动重命名保持、表达式编辑器 `.cm-content` `aria-label` 对齐字段标签；
 - 弹窗与数据源：设置弹窗字段、Vector source ID 映射、全局状态变量增删、数据源类型切换字段隔离/校验/添加图层组合框 source 与 source-layer；
 - 引擎切换：MapLibre / Mapbox GL JS v3 令牌缺失与填写 / 1.13 / 1.13-webgl2 / OpenLayers 的挂载、投影、调试弹窗与视图重置。

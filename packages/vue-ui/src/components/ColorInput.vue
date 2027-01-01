@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch, type CSSProperties } from "vue";
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, reactive, ref, watch, type CSSProperties } from "vue";
 import Color from "color";
+import { t } from "../i18n";
 
 /**
  * 颜色输入（对应 React InputColor + react-color ChromePicker）：
@@ -24,6 +25,12 @@ const pickerOpened = ref(false);
 const pickerPosition = ref<{ end: number; top: number; rtl: boolean } | undefined>();
 const colorInput = ref<HTMLInputElement | null>(null);
 const pickerPanel = ref<HTMLDivElement | null>(null);
+const svPanel = ref<HTMLDivElement | null>(null);
+const instance = getCurrentInstance();
+const pickerId = `mut-color-picker-${instance?.uid ?? 0}`;
+const pickerLabel = computed(() => (
+  props.ariaLabel ? `${props.ariaLabel} ${t("Color picker")}` : t("Color picker")
+));
 const editingField = ref<string | null>(null);
 
 const textValue = computed(() => (typeof props.modelValue === "string" ? props.modelValue : ""));
@@ -77,9 +84,74 @@ function onTextInput(event: Event) {
   emit("update:modelValue", raw === "" ? undefined : raw);
 }
 
+function closePicker(options: { restoreFocus?: boolean } = {}) {
+  pickerOpened.value = false;
+  pickerPosition.value = undefined;
+  if (options.restoreFocus) nextTick(() => colorInput.value?.focus());
+}
+
+function isFocusInsidePicker(): boolean {
+  return Boolean(
+    pickerPanel.value
+    && typeof document !== "undefined"
+    && document.activeElement
+    && pickerPanel.value.contains(document.activeElement),
+  );
+}
+
 function togglePicker() {
-  pickerOpened.value = !pickerOpened.value;
-  if (!pickerOpened.value) pickerPosition.value = undefined;
+  if (pickerOpened.value) {
+    closePicker({ restoreFocus: isFocusInsidePicker() });
+  } else {
+    pickerOpened.value = true;
+  }
+}
+
+function openPickerFromKeyboard() {
+  if (!pickerOpened.value) pickerOpened.value = true;
+  nextTick(() => {
+    positionPicker();
+    // 等待 fixed 定位与 visible 样式写入 DOM 后再聚焦，浏览器才会把焦点落在面板内。
+    nextTick(() => {
+      if (pickerOpened.value) svPanel.value?.focus();
+    });
+  });
+}
+
+function onTextKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  if (event.key === "Enter" || (event.key === "ArrowDown" && !event.shiftKey)) {
+    event.preventDefault();
+    event.stopPropagation();
+    openPickerFromKeyboard();
+  }
+}
+
+function onTextKeyup(event: KeyboardEvent) {
+  if (event.key !== "Escape" || !pickerOpened.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closePicker();
+}
+
+function onPickerKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+    event.preventDefault();
+    event.stopPropagation();
+    closePicker({ restoreFocus: true });
+  }
+}
+
+function onPickerKeyup(event: KeyboardEvent) {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  closePicker({ restoreFocus: true });
 }
 
 function removePositionListeners() {
@@ -233,6 +305,55 @@ function onAlphaDown(event: PointerEvent) {
   startDragging(update);
 }
 
+function onSvKeydown(event: KeyboardEvent) {
+  const base = currentColor.value.hsv();
+  const step = event.shiftKey ? 10 : 1;
+  let saturation = base.saturationv();
+  let value = base.value();
+  if (event.key === "ArrowLeft") saturation = clamp(saturation - step, 0, 100);
+  else if (event.key === "ArrowRight") saturation = clamp(saturation + step, 0, 100);
+  else if (event.key === "ArrowDown") value = clamp(value - step, 0, 100);
+  else if (event.key === "ArrowUp") value = clamp(value + step, 0, 100);
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+  emitColor(Color.hsv(base.hue(), saturation, value).alpha(base.alpha()));
+}
+
+function setHue(next: number) {
+  const normalized = ((next % 360) + 360) % 360;
+  const base = currentColor.value;
+  emitColor(Color.hsv(normalized, base.saturationv(), base.value()).alpha(base.alpha()));
+}
+
+function onHueKeydown(event: KeyboardEvent) {
+  const step = event.shiftKey ? 10 : 1;
+  const current = hue.value;
+  if (event.key === "ArrowLeft" || event.key === "ArrowDown") setHue(current - step);
+  else if (event.key === "ArrowRight" || event.key === "ArrowUp") setHue(current + step);
+  else if (event.key === "Home") setHue(0);
+  else if (event.key === "End") setHue(359);
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function onAlphaKeydown(event: KeyboardEvent) {
+  const step = event.shiftKey ? 0.1 : 0.01;
+  const current = rgba.value.a;
+  let next: number;
+  if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = current - step;
+  else if (event.key === "ArrowRight" || event.key === "ArrowUp") next = current + step;
+  else if (event.key === "PageDown") next = current - 0.1;
+  else if (event.key === "PageUp") next = current + 0.1;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = 1;
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+  updateRgb({ a: clamp(Number(next.toFixed(3)), 0, 1) });
+}
+
 const pickerStyle = computed<CSSProperties>(() => {
   const position = pickerPosition.value;
   if (!position) {
@@ -281,12 +402,27 @@ const alphaTrackStyle = computed(() => {
 <template>
   <div class="mut-color-input maputnik-color-wrapper">
     <div v-if="pickerOpened" class="maputnik-color-picker-offset" :style="pickerStyle">
-      <div ref="pickerPanel" class="maputnik-color-picker-panel" :style="panelStyle">
+      <div
+        :id="pickerId"
+        ref="pickerPanel"
+        class="maputnik-color-picker-panel"
+        role="dialog"
+        :aria-label="pickerLabel"
+        :style="panelStyle"
+        @keydown="onPickerKeydown"
+        @keyup="onPickerKeyup"
+      >
         <div class="chrome-picker mut-color-picker">
           <div
+            ref="svPanel"
             class="mut-color-picker__sv"
+            role="group"
+            tabindex="0"
+            :aria-label="t('Saturation and brightness')"
+            :aria-description="t('Use arrow keys to adjust')"
             :style="svStyle"
             @pointerdown="onSaturationValueDown"
+            @keydown="onSvKeydown"
           >
             <span
               class="mut-color-picker__sv-knob"
@@ -295,10 +431,33 @@ const alphaTrackStyle = computed(() => {
           </div>
           <div class="mut-color-picker__controls">
             <div class="mut-color-picker__sliders">
-              <div class="mut-color-picker__slider mut-color-picker__hue" @pointerdown="onHueDown">
+              <div
+                class="mut-color-picker__slider mut-color-picker__hue"
+                role="slider"
+                tabindex="0"
+                :aria-label="t('Hue')"
+                aria-valuemin="0"
+                aria-valuemax="360"
+                :aria-valuenow="Math.round(hue)"
+                :aria-valuetext="`${Math.round(hue)}°`"
+                @pointerdown="onHueDown"
+                @keydown="onHueKeydown"
+              >
                 <span class="mut-color-picker__slider-thumb" :style="{ left: huePercent }"></span>
               </div>
-              <div class="mut-color-picker__slider mut-color-picker__alpha" :style="alphaTrackStyle" @pointerdown="onAlphaDown">
+              <div
+                class="mut-color-picker__slider mut-color-picker__alpha"
+                role="slider"
+                tabindex="0"
+                :aria-label="t('Alpha')"
+                aria-valuemin="0"
+                aria-valuemax="1"
+                :aria-valuenow="Number(rgba.a.toFixed(2))"
+                :aria-valuetext="`${Math.round(rgba.a * 100)}%`"
+                :style="alphaTrackStyle"
+                @pointerdown="onAlphaDown"
+                @keydown="onAlphaKeydown"
+              >
                 <span class="mut-color-picker__slider-thumb" :style="{ left: alphaPercent }"></span>
               </div>
             </div>
@@ -394,12 +553,17 @@ const alphaTrackStyle = computed(() => {
       class="maputnik-color mut-color-input__text mut-input mut-input--mono"
       type="text"
       :aria-label="ariaLabel"
+      aria-haspopup="dialog"
+      :aria-expanded="pickerOpened ? 'true' : 'false'"
+      :aria-controls="pickerOpened ? pickerId : undefined"
       spellcheck="false"
       autocomplete="off"
       :placeholder="defaultValue !== undefined ? String(defaultValue) : ''"
       :value="textValue"
       :data-wd-key="dataWdKey"
       @click="togglePicker"
+      @keydown="onTextKeydown"
+      @keyup="onTextKeyup"
       @input="onTextInput"
     />
   </div>

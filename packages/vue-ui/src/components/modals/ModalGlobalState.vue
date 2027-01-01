@@ -106,8 +106,8 @@ function remove(index: number) {
       <button
         type="button"
         class="mut-icon-btn mut-icon-btn--danger"
-        :aria-label="t('Remove variable')"
-        :title="t('Remove variable')"
+        :aria-label="`${t('Remove variable')} ${index + 1}`"
+        :title="`${t('Remove variable')} ${index + 1}`"
         data-wd-key="global-state-remove-variable"
         @click="remove(index)"
       ><Icon name="x" :size="14" /></button>

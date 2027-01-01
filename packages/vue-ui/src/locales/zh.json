@@ -387,5 +387,16 @@
   "range": "范围",
   "Layer options": "图层选项",
   "Close error": "关闭错误提示",
-  "Style JSON": "样式 JSON"
+  "Style JSON": "样式 JSON",
+  "Color picker": "取色器",
+  "Hue": "色相",
+  "Alpha": "透明度",
+  "Saturation and brightness": "饱和度与明度",
+  "Use arrow keys to adjust": "可用方向键调整",
+  "Operator": "运算符",
+  "Style file": "样式文件",
+  "Longitude": "经度",
+  "Latitude": "纬度",
+  "Yes": "是",
+  "No": "否"
 }

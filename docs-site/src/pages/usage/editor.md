@@ -148,9 +148,9 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 
 ## 语言与无障碍
 
-- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（389 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
+- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（400 个 key），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
 - 工具栏右侧 `toolbar-theme-toggle` 可在浅色与深色主题间切换，偏好保存在 `localStorage` 的 `maputnik:vue:theme`；首次访问跟随系统 `prefers-color-scheme`，深色主题同步覆盖弹窗、CodeMirror 代码编辑器与地图控件。
 - 工具栏提供键盘跳转链接：`root:skip:layer-list`、`root:skip:layer-editor`、`root:skip:map-view`，分别跳到图层列表、图层编辑器与地图预览。
 - 主要交互控件都有 `aria-label`、`aria-expanded`、`aria-current` 等属性；`FieldBlock` 会把可见字段标签自动通过 `aria-labelledby` 关联到主体内未显式命名的输入框/下拉框/文本域，因此设置、数据源、添加图层、调试、导出、全局状态与图层编辑器中的原生控件都具备可访问名称。
-- 弹窗打开时焦点进入对话框，`Tab` / `Shift+Tab` 在最顶层弹窗内循环，`Escape` 或关闭按钮关闭后焦点回到触发按钮；弹窗内的无障碍文案（如「图层选项」「关闭错误提示」「范围」）与 CodeMirror 内容区的可访问名称也使用本地化词典。
+- 弹窗打开时焦点进入对话框，`Tab` / `Shift+Tab` 在最顶层弹窗内循环，`Escape` 或关闭按钮关闭后焦点回到触发按钮；弹窗内的无障碍文案（如「图层选项」「关闭错误提示」「范围」「样式文件」「样式URL」「源ID」「源类型」）与 CodeMirror 内容区的可访问名称也使用本地化词典；颜色输入支持 Enter/ArrowDown 打开取色对话框、Tab 在饱和度/明度→色相→透明度→HEX→RGBA 间移动、方向键/Shift/Home/End/PageUp/PageDown 调整取色滑块，Enter/Escape 关闭后焦点回到颜色输入；过滤器、动态数组/锚点与全局状态删除按钮等重复控件带行号的本地化名称，复选框状态显示「是/否」。
 - 完整键名与语义见 [DOM 契约与 data-wd-key](/api/dom-contracts/)。

@@ -28,6 +28,10 @@ describe("FilterEditor", () => {
     expect((part.findAll("input")[1].element as HTMLInputElement).value).toBe("city");
     expect(wrapper.find("[data-wd-key='layer-filter-button']").text()).toContain("添加过滤器");
     expect(wrapper.find("[data-wd-key='layer-filter-button'] [data-icon='plus']").exists()).toBe(true);
+    expect(wrapper.find(".mut-single-filter__prop").attributes("aria-label")).toBe("过滤器 1 属性");
+    expect(wrapper.find(".mut-single-filter__op").attributes("aria-label")).toBe("过滤器 1 运算符");
+    expect(wrapper.find(".mut-single-filter__args").attributes("aria-label")).toBe("过滤器 1 值");
+    expect(wrapper.find(".mut-filter-block > button").attributes("aria-label")).toBe("删除过滤器块 1");
   });
 
   it("切换组合运算符、修改子过滤器、删除子过滤器与添加子过滤器", async () => {
@@ -44,6 +48,16 @@ describe("FilterEditor", () => {
 
     await wrapper.find("[data-wd-key='layer-filter-button']").trigger("click");
     expect(wrapper.emitted("update:modelValue")![3]).toEqual([["all", ["==", "kind", "city"], ["==", "name", ""]]]);
+    await wrapper.setProps({ filter: ["all", ["==", "kind", "city"], ["!has", "name"]] });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll(".mut-filter-block > button").map(button => button.attributes("aria-label"))).toEqual([
+      "删除过滤器块 1",
+      "删除过滤器块 2",
+    ]);
+    expect(wrapper.findAll(".mut-single-filter__prop").map(input => input.attributes("aria-label"))).toEqual([
+      "过滤器 1 属性",
+      "过滤器 2 属性",
+    ]);
   });
 
   it("展示 `filter[idx+1]` 对应的子过滤器错误", () => {

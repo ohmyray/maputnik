@@ -18,6 +18,22 @@ describe("SingleFilterEditor", () => {
     expect(options).toEqual(otherFilterOps);
   });
 
+  it("带行号时生成唯一且本地化的属性/运算符/值名称与属性占位符", () => {
+    const wrapper = mount(SingleFilterEditor, {
+      props: { filter: ["==", "kind", "city"], properties: { kind: {} }, index: 0 },
+    });
+    const prop = wrapper.find(".mut-single-filter__prop");
+    expect(prop.attributes("aria-label")).toBe("过滤器 1 属性");
+    expect(prop.attributes("placeholder")).toBe("属性");
+    expect(wrapper.find("select").attributes("aria-label")).toBe("过滤器 1 运算符");
+    expect(wrapper.findAll("input")[1].attributes("aria-label")).toBe("过滤器 1 值");
+
+    const standalone = mount(SingleFilterEditor, { props: { filter: ["==", "kind", "city"] } });
+    expect(standalone.find(".mut-single-filter__prop").attributes("aria-label")).toBe("属性");
+    expect(standalone.find("select").attributes("aria-label")).toBe("运算符");
+    expect(standalone.findAll("input")[1].attributes("aria-label")).toBe("值");
+  });
+
   it("修改属性名生成新的过滤器", async () => {
     const wrapper = mount(SingleFilterEditor, {
       props: { filter: ["==", "kind", "city"], properties: { kind: {}, name: {} } },

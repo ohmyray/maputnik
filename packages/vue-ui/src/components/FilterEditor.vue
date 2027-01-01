@@ -148,9 +148,10 @@ function onDeleteExpression() {
       </FieldBlock>
 
       <div v-for="(part, idx) in parts" :key="idx" class="mut-filter-part">
-        <FilterBlock @delete="onDeletePart(idx)">
+        <FilterBlock :index="idx" @delete="onDeletePart(idx)">
           <SingleFilterEditor
             :filter="part"
+            :index="idx"
             :properties="properties"
             @update:model-value="(next) => onPartChange(idx, next)"
           />

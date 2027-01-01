@@ -39,7 +39,7 @@ export function setLanguage(language: string): boolean {
 export function t(key: string, params?: Record<string, string | number>): string {
   const template = locales[locale.value]?.[key] ?? zh[key] ?? key;
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => (
+  return template.replace(/\{\{?(\w+)\}\}?/g, (placeholder, name: string) => (
     Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : placeholder
   ));
 }

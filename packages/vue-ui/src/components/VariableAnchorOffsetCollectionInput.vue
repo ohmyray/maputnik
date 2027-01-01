@@ -25,6 +25,7 @@ const anchorOptions = [
 ].map(value => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
 
 const values = computed<any[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
+const ariaLabelBase = computed(() => props.ariaLabel || t("Value"));
 
 const rows = computed(() => {
   const list: Array<{ anchor: string; x: number; y: number }> = [];
@@ -72,24 +73,24 @@ function deleteValue(rowIndex: number) {
       <EnumInput
         :model-value="row.anchor"
         :options="anchorOptions"
-        :aria-label="`${ariaLabel ?? 'value'} row ${index + 1} anchor`"
+        :aria-label="t('{{label}} row {{row}} anchor', { label: ariaLabelBase, row: index + 1 })"
         @update:model-value="changeAnchor(index, $event)"
       />
       <NumberInput
         :model-value="row.x"
-        :aria-label="`${ariaLabel ?? 'value'} row ${index + 1} X offset`"
+        :aria-label="t('{{label}} row {{row}} X offset', { label: ariaLabelBase, row: index + 1 })"
         @update:model-value="changeOffset(index, 0, $event)"
       />
       <NumberInput
         :model-value="row.y"
-        :aria-label="`${ariaLabel ?? 'value'} row ${index + 1} Y offset`"
+        :aria-label="t('{{label}} row {{row}} Y offset', { label: ariaLabelBase, row: index + 1 })"
         @update:model-value="changeOffset(index, 1, $event)"
       />
       <button
         type="button"
         class="mut-icon-btn mut-icon-btn--danger"
-        :title="t('Remove array item')"
-        :aria-label="t('Remove array item')"
+        :title="`${t('Remove array item')} ${index + 1}`"
+        :aria-label="`${t('Remove array item')} ${index + 1}`"
         :data-wd-key="`anchor-offset-remove:${index}`"
         @click="deleteValue(index)"
       ><Icon name="x" :size="14" /></button>

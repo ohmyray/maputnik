@@ -13,7 +13,7 @@ describe("SpecValueInput", () => {
     expect(input.attributes("aria-valuemin")).toBe("0");
     expect(input.attributes("aria-valuemax")).toBe("10");
     expect(input.attributes("placeholder")).toBe("1");
-    expect(input.attributes("aria-label")).toBe("fill-opacity");
+    expect(input.attributes("aria-label")).toBe("不透明度");
     expect((input.element as HTMLInputElement).value).toBe("2");
 
     await input.setValue("0.");
@@ -34,6 +34,23 @@ describe("SpecValueInput", () => {
     expect(wrapper.emitted("update:modelValue")![2]).toEqual([undefined]);
   });
 
+  it("未传 ariaLabel 时使用本地化字段标签，显式 ariaLabel 优先，无字段名回退为通用值名称", () => {
+    const localized = mount(SpecValueInput, {
+      props: { modelValue: 1, fieldSpec: { type: "number" }, fieldName: "fill-opacity" },
+    });
+    expect(localized.find("input").attributes("aria-label")).toBe("不透明度");
+
+    const explicit = mount(SpecValueInput, {
+      props: { modelValue: 1, fieldSpec: { type: "number" }, fieldName: "fill-opacity", ariaLabel: "自定义名称" },
+    });
+    expect(explicit.find("input").attributes("aria-label")).toBe("自定义名称");
+
+    const fallback = mount(SpecValueInput, {
+      props: { modelValue: "x", fieldSpec: { type: "string" } },
+    });
+    expect(fallback.find("input").attributes("aria-label")).toBe("值");
+  });
+
   it("boolean：勾选切换为布尔值，未设置时使用字段默认值", async () => {
     const wrapper = mount(SpecValueInput, {
       props: { modelValue: false, fieldSpec: { type: "boolean" }, fieldName: "fill-antialias" },
@@ -42,7 +59,7 @@ describe("SpecValueInput", () => {
     expect(wrapper.find("[data-wd-key='spec-field:fill-antialias']").exists()).toBe(true);
     expect(checkbox.attributes("data-wd-key")).toBe("spec-field-input:fill-antialias");
     expect((checkbox.element as HTMLInputElement).checked).toBe(false);
-    expect(wrapper.text()).toContain("false");
+    expect(wrapper.text()).toContain("否");
 
     await checkbox.setValue(true);
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([true]);
@@ -52,7 +69,7 @@ describe("SpecValueInput", () => {
     });
     const defaultedCheckbox = defaulted.find("input[type='checkbox']");
     expect((defaultedCheckbox.element as HTMLInputElement).checked).toBe(true);
-    expect(defaulted.text()).toContain("true");
+    expect(defaulted.text()).toContain("是");
     await defaultedCheckbox.setValue(false);
     expect(defaulted.emitted("update:modelValue")![0]).toEqual([false]);
   });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onScopeDispose, shallowRef } from "vue";
-import { capitalize, ICON_PROPERTIES, type FieldSpec, type SpriteInfo } from "@maputnik/core";
+import { capitalize, ICON_PROPERTIES, labelFromFieldName, type FieldSpec, type SpriteInfo } from "@maputnik/core";
 import FontListInput from "./FontListInput.vue";
 import SpritePicker from "./SpritePicker.vue";
 import JsonLiteralInput from "./JsonLiteralInput.vue";
@@ -40,7 +40,11 @@ if (ctx) {
 }
 
 const type = computed(() => props.fieldSpec?.type ?? "string");
-const ariaLabel = computed(() => props.ariaLabel ?? props.fieldName ?? "value");
+const ariaLabel = computed(() => {
+  if (props.ariaLabel) return props.ariaLabel;
+  if (props.fieldName) return t(labelFromFieldName(props.fieldName));
+  return t("Value");
+});
 const dataWdKey = computed(() => props.fieldName ? `spec-field-input:${props.fieldName}` : undefined);
 const fieldWdKey = computed(() => props.fieldName ? `spec-field:${props.fieldName}` : undefined);
 const booleanValue = computed(() => (
@@ -138,7 +142,7 @@ function onLiteralChange(value: unknown) {
           :data-wd-key="dataWdKey"
           @change="onCheckboxChange"
         />
-        <span>{{ booleanValue ? "true" : "false" }}</span>
+        <span>{{ booleanValue ? t("Yes") : t("No") }}</span>
       </label>
     </template>
 

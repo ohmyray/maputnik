@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { buildSingleFilter, otherFilterOps } from "@maputnik/core";
 import AutocompleteInput from "./AutocompleteInput.vue";
+import { t } from "../i18n";
 
 /**
  * 单条旧式过滤器编辑器（对应 React 版 SingleFilterEditor.tsx）：
@@ -10,6 +11,7 @@ import AutocompleteInput from "./AutocompleteInput.vue";
 const props = defineProps<{
   filter: any[];
   properties?: Record<string, unknown>;
+  index?: number;
 }>();
 
 const emit = defineEmits<{
@@ -20,6 +22,7 @@ const filterOp = computed<string>(() => props.filter[0]);
 const propertyName = computed<string | undefined>(() => props.filter[1]);
 const filterArgs = computed<any[]>(() => props.filter.slice(2));
 const propertyOptions = computed(() => Object.keys(props.properties ?? {}));
+const ariaPrefix = computed(() => (props.index !== undefined ? `${t("Filter")} ${props.index + 1} ` : ""));
 
 function change(op: string, prop: string, args: any[]) {
   emit("update:modelValue", buildSingleFilter(op, prop, args));
@@ -44,8 +47,8 @@ function onArgsChange(event: Event) {
     <AutocompleteInput
       :model-value="propertyName"
       :options="propertyOptions"
-      aria-label="key"
-      placeholder="property"
+      :aria-label="`${ariaPrefix}${t('Property')}`"
+      :placeholder="t('Property')"
       input-class="mut-single-filter__prop"
       @update:model-value="onPropertyChange"
     />
@@ -53,7 +56,7 @@ function onArgsChange(event: Event) {
     <select
       class="mut-select mut-single-filter__op"
       :value="filterOp"
-      aria-label="function"
+      :aria-label="`${ariaPrefix}${t('Operator')}`"
       @change="onOperatorChange"
     >
       <option v-for="op in otherFilterOps" :key="op" :value="op">{{ op }}</option>
@@ -64,7 +67,7 @@ function onArgsChange(event: Event) {
       class="mut-input mut-input--mono mut-single-filter__args"
       type="text"
       :value="filterArgs.join(',')"
-      aria-label="value"
+      :aria-label="`${ariaPrefix}${t('Value')}`"
       spellcheck="false"
       @change="onArgsChange"
     />

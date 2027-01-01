@@ -214,7 +214,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
             class="mut-visually-hidden"
             type="file"
             accept=".json,application/json"
-            aria-label="Style file"
+            :aria-label="t('Style file')"
             data-wd-key="modal:open.file.input"
             @click.stop
             @change="onFileChange"
@@ -228,7 +228,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
           <UrlInput
             :model-value="url"
             placeholder="https://example.com/style.json"
-            aria-label="Style URL"
+            :aria-label="t('Style URL')"
             data-wd-key="modal:open.url.input"
             @input="url = $event ?? ''"
             @update:model-value="url = $event ?? ''"
@@ -249,7 +249,7 @@ function onDropzoneKeydown(event: KeyboardEvent) {
 
     <p v-if="error" class="mut-modal-error maputnik-modal-error" role="alert" data-wd-key="modal:open.error">
       {{ error }}
-      <button type="button" class="mut-icon-btn mut-modal-error__close" aria-label="Close error" @click="error = ''"><Icon name="x" :size="14" /></button>
+      <button type="button" class="mut-icon-btn mut-modal-error__close" :aria-label="t('Close error')" @click="error = ''"><Icon name="x" :size="14" /></button>
     </p>
 
     <section class="mut-modal-section">

@@ -229,6 +229,9 @@ describe("SourceTypeEditor", () => {
     expect(wrapper.find("[data-wd-key='source-cluster']").exists()).toBe(false);
 
     await wrapper.setProps({ mode: "geojson_json", source: { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: false } });
+    expect(wrapper.find("[data-wd-key='source-cluster']").attributes("aria-label")).toBe("聚合");
+    expect(wrapper.find("[data-wd-key='source-line-metrics']").attributes("aria-label")).toBe("线条度量");
+    expect(wrapper.find("[data-wd-key='source-generate-id']").attributes("aria-label")).toBe("生成要素 ID");
     await wrapper.find("[data-wd-key='source-cluster']").setValue(true);
     expect(await applySourceEmit(wrapper)).toMatchObject({ cluster: true });
     await wrapper.find("[data-wd-key='source-promote-id']").setValue("id");
@@ -243,6 +246,8 @@ describe("SourceTypeEditor", () => {
     await wrapper.find("[data-wd-key='source-url']").setValue("https://x/b.png");
     expect(await applySourceEmit(wrapper)).toMatchObject({ url: "https://x/b.png" });
     const coordInputs = wrapper.findAll(".mut-number-input");
+    expect(coordInputs[0].attributes("aria-label")).toBe("左上角坐标 经度");
+    expect(coordInputs[1].attributes("aria-label")).toBe("左上角坐标 纬度");
     await coordInputs[0].setValue("1");
     expect(await applySourceEmit(wrapper)).toMatchObject({ coordinates: [[1, 0], [0, 0], [0, 0], [0, 0]] });
     await coordInputs[1].setValue("2");
@@ -293,6 +298,8 @@ describe("ModalSources", () => {
       stubs: { JsonCodeEditor: { name: "JsonCodeEditor", template: "<div class='json-editor-stub' />" } },
     });
     expect(wrapper.find("[data-wd-key='source-item:places']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='modal:sources.add.source_id']").attributes("aria-label")).toBe("源ID");
+    expect(wrapper.find("[data-wd-key='modal:sources.add.source_type']").attributes("aria-label")).toBe("源类型");
 
     const editor = wrapper.find("[data-wd-key='source-item:places']").findComponent({ name: "JsonCodeEditor" });
     editor.vm.$emit("update:modelValue", "https://example.com/new.geojson");
@@ -441,6 +448,8 @@ describe("ModalOpen", () => {
     const style = testStyle();
     vi.stubGlobal("fetch", vi.fn(async () => response(style)));
     const wrapper = mount(ModalOpen);
+    expect(wrapper.find("[data-wd-key='modal:open.file.input']").attributes("aria-label")).toBe("样式文件");
+    expect(wrapper.find("[data-wd-key='modal:open.url.input']").attributes("aria-label")).toBe("样式URL");
     await wrapper.find("[data-wd-key='modal:open.url.input']").setValue("https://example.com/style.json");
     await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
     await vi.waitFor(() => expect(wrapper.emitted("open")).toBeTruthy());
@@ -503,6 +512,7 @@ describe("ModalOpen", () => {
     await wrapper.find("[data-wd-key='modal:open.url.input']").trigger("keydown", { key: "Enter" });
     const close = wrapper.find("[data-wd-key='modal:open.error'] .mut-modal-error__close");
     expect(close.exists()).toBe(true);
+    expect(close.attributes("aria-label")).toBe("关闭错误提示");
     expect(close.find("[data-icon='x']").exists()).toBe(true);
   });
 
@@ -800,6 +810,8 @@ describe("ModalGlobalState", () => {
     await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
     const rows2 = wrapper.findAll("[data-wd-key^='global-state-row:']");
     expect(rows2).toHaveLength(2);
+    expect(rows2[0].find("[data-wd-key='global-state-remove-variable']").attributes("aria-label")).toBe("移除变量 1");
+    expect(rows2[1].find("[data-wd-key='global-state-remove-variable']").attributes("aria-label")).toBe("移除变量 2");
     await rows2[1].find("[data-wd-key='global-state-variable-value:1']").setValue("3");
     expect(getGlobalStateVariables(ctx.style.style)).toEqual([
       { key: "primary", value: "#ff0000" },

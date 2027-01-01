@@ -95,7 +95,7 @@ function deleteValue(index: number) {
         <NumberInput
           v-if="type === 'number'"
           :model-value="typeof value === 'number' ? value : undefined"
-          :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+          :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           :data-wd-key="itemDataWdKey ?? `dynamic-array-number:${index}`"
           @update:model-value="onNumberChange(index, $event)"
         />
@@ -103,20 +103,20 @@ function deleteValue(index: number) {
           v-else-if="type === 'enum'"
           :model-value="String(value ?? '')"
           :options="enumOptions"
-          :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+          :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           @update:model-value="onEnumChange(index, $event)"
         />
         <ColorInput
           v-else-if="type === 'color'"
           :model-value="value"
-          :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+          :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           :data-wd-key="itemDataWdKey"
           @update:model-value="onColorChange(index, $event)"
         />
         <UrlInput
           v-else-if="type === 'url'"
           :model-value="value"
-          :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+          :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           :data-wd-key="itemDataWdKey"
           @update:model-value="onTextChange(index, $event)"
         />
@@ -125,7 +125,7 @@ function deleteValue(index: number) {
           class="mut-input mut-input--mono"
           type="text"
           :value="value ?? ''"
-          :aria-label="`${ariaLabel ?? 'value'} ${index + 1}`"
+          :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           :data-wd-key="itemDataWdKey"
           spellcheck="false"
           @change="onTextChange(index, ($event.target as HTMLInputElement).value)"
@@ -134,8 +134,8 @@ function deleteValue(index: number) {
       <button
         type="button"
         class="mut-icon-btn mut-icon-btn--danger mut-dynamic-array__remove"
-        :title="t('Remove array item')"
-        :aria-label="t('Remove array item')"
+        :title="`${t('Remove array item')} ${index + 1}`"
+        :aria-label="`${t('Remove array item')} ${index + 1}`"
         :data-wd-key="`dynamic-array-remove:${index}`"
         @click="deleteValue(index)"
       ><Icon name="x" :size="14" /></button>
