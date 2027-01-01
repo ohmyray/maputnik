@@ -59,7 +59,14 @@ const enumOptions = computed(() => {
   if (Array.isArray(values)) {
     return values.map(value => ({ value: String(value), label: String(value) }));
   }
-  return Object.keys(values).map(key => ({ value: key, label: capitalize(key) }));
+  return Object.keys(values).map(key => {
+    if (props.fieldName === "visibility") {
+      if (key === "visible") return { value: key, label: t("Show") };
+      if (key === "none") return { value: key, label: t("Hide") };
+    }
+    const label = capitalize(key);
+    return { value: key, label: t(label) };
+  });
 });
 
 const stringSuggestions = computed<string[]>(() => (

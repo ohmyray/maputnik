@@ -30,12 +30,44 @@ function reportSaveError(err: unknown) {
   status.value = `${t("Save failed")}: ${err instanceof Error ? err.message : String(err)}`;
 }
 
-const tokens = [
-  { key: "maputnik:openmaptiles_access_token", label: "OpenMapTiles / MapTiler access token" },
-  { key: "maputnik:thunderforest_access_token", label: "Thunderforest access token" },
-  { key: "maputnik:stadia_access_token", label: "Stadia access token" },
-  { key: "maputnik:locationiq_access_token", label: "LocationIQ access token" },
-];
+const tokens = computed(() => [
+  {
+    key: "maputnik:openmaptiles_access_token",
+    fieldSpec: {
+      label: t("MapTiler Access Token"),
+      doc: t("Public access token for MapTiler Cloud."),
+      docUrl: "https://docs.maptiler.com/cloud/api/authentication-key/",
+      docUrlLinkText: t("Learn More"),
+    },
+  },
+  {
+    key: "maputnik:thunderforest_access_token",
+    fieldSpec: {
+      label: t("Thunderforest Access Token"),
+      doc: t("Public access token for Thunderforest services."),
+      docUrl: "https://www.thunderforest.com/docs/apikeys/",
+      docUrlLinkText: t("Learn More"),
+    },
+  },
+  {
+    key: "maputnik:stadia_access_token",
+    fieldSpec: {
+      label: t("Stadia Maps API Key"),
+      doc: t("API key for Stadia Maps."),
+      docUrl: "https://docs.stadiamaps.com/authentication/",
+      docUrlLinkText: t("Learn More"),
+    },
+  },
+  {
+    key: "maputnik:locationiq_access_token",
+    fieldSpec: {
+      label: t("LocationIQ Access Token"),
+      doc: t("Public access token for LocationIQ services."),
+      docUrl: "https://docs.locationiq.com/docs/maps",
+      docUrlLinkText: t("Learn More"),
+    },
+  },
+]);
 
 function setToken(key: string, value: string) {
   ctx.style.setStyleMetadataProperty(key, value === "" ? undefined : value);
@@ -123,14 +155,14 @@ function exportHTML() {
         <FieldBlock
           v-for="token in tokens"
           :key="token.key"
-          :label="t(token.label)"
-          :field-spec="{ doc: t('Access token stored in style metadata for URL templates containing {key}.') }"
+          :label="token.fieldSpec.label"
+          :field-spec="token.fieldSpec"
         >
           <input
             class="mut-input mut-input--mono"
             type="text"
             :value="metadata[token.key] ?? ''"
-            :aria-label="t(token.label)"
+            :aria-label="token.fieldSpec.label"
             :data-wd-key="`modal:export.${token.key}`"
             @change="setToken(token.key, ($event.target as HTMLInputElement).value)"
           />

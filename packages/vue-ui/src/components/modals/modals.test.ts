@@ -75,6 +75,13 @@ describe("ModalSettings", () => {
     expect(wrapper.find("[data-wd-key='modal:settings.sprite'] input").attributes("data-wd-key")).toBeUndefined();
     expect(wrapper.find("[data-wd-key='modal:settings.font-faces']").element.tagName).toBe("DIV");
     expect(wrapper.find("[data-wd-key='modal:settings.font-faces'] input").attributes("data-wd-key")).toBeUndefined();
+    const tokenInput = wrapper.find("[data-wd-key='modal:settings.maputnik:openmaptiles_access_token']");
+    expect(tokenInput.attributes("aria-label")).toBe("MapTiler 访问令牌");
+    const centerLabels = wrapper.findAll(".mut-inline-fields input").slice(0, 2).map(input => input.attributes("aria-label"));
+    expect(centerLabels).toEqual(["中心 经度", "中心 纬度"]);
+    await wrapper.find("[data-wd-key='field-doc-button-MapTiler 访问令牌']").trigger("click");
+    const tokenField = tokenInput.element.closest(".mut-field") as HTMLElement;
+    expect(tokenField.querySelector(".mut-spec-doc__learn-more a")?.getAttribute("href")).toBe("https://docs.maptiler.com/cloud/api/authentication-key/");
     await wrapper.find("[data-wd-key='modal:settings.name']").setValue("我的样式");
     await wrapper.find("[data-wd-key='modal:settings.owner']").setValue("owner-id");
     await wrapper.find("[data-wd-key='modal:settings.sprite'] input").setValue("https://cdn.example.com/sprite");
@@ -558,6 +565,8 @@ describe("ModalExport", () => {
   it("维护 access token，下载 JSON 与 HTML，另存为在无 picker 时退化为下载", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalExport, ctx, { props: { maplibreVersion: "6.0.0" } });
+    expect(wrapper.find("[data-wd-key='modal:export.maputnik:openmaptiles_access_token']").attributes("aria-label")).toBe("MapTiler 访问令牌");
+    expect(wrapper.text()).toContain("MapTiler 访问令牌");
     await wrapper.find("[data-wd-key='modal:export.maputnik:openmaptiles_access_token']").setValue("secret-token");
     expect((ctx.style.style.metadata as any)["maputnik:openmaptiles_access_token"]).toBe("secret-token");
 

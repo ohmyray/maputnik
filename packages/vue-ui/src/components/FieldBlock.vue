@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { FieldSpec } from "@maputnik/core";
 import SpecDoc from "./SpecDoc.vue";
 import HighlightText from "./HighlightText.vue";
@@ -19,6 +19,10 @@ const props = withDefaults(defineProps<{
 });
 
 const showDoc = ref(false);
+const docButtonLabel = computed(() => {
+  const base = showDoc.value ? t("Close property documentation") : t("Open property documentation");
+  return props.label ? `${base}：${props.label}` : base;
+});
 const instance = getCurrentInstance();
 const labelId = `mut-field-label-${instance?.uid ?? 0}`;
 const rootEl = ref<HTMLElement | null>(null);
@@ -74,8 +78,8 @@ watch(() => props.label, () => bindFieldLabels());
           type="button"
           class="mut-field__doc-btn"
           :class="{ 'is-active': showDoc }"
-          :title="t('Show documentation')"
-          :aria-label="showDoc ? t('Close property documentation') : t('Open property documentation')"
+          :title="docButtonLabel"
+          :aria-label="docButtonLabel"
           :aria-expanded="showDoc"
           :data-wd-key="`field-doc-button-${label}`"
           @click="showDoc = !showDoc"

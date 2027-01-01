@@ -52,13 +52,13 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空；槽位无障碍名称为「字段名 序号」或传入的 `itemAriaLabels`（如「左上角坐标 经度」） |
 | 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined`；行输入与删除按钮名称带行号（如「移除数组项目 1」） |
 | 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移，行内控件使用本地化的「… 第 N 行锚点/第 N 行 X 偏移/第 N 行 Y 偏移」名称，删除按钮带行号 |
-| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入） |
+| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入）；输入框名称为「字体 1」等带行号的本地化名称，移除按钮为「移除字体 N」 |
 | 图标（sprite） | `SpritePicker` | 下拉搜索 + 键盘循环（上下/Enter/Escape/Tab）、空间不足向上翻转、36px 固定预览并适配 DPR 图集 |
 | 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭 |
 | URL 字符串 | `UrlInput` | 输入时实时做协议 / CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue` |
 | 复杂字面量 | `JsonLiteralInput` | 直接编辑 JSON 字面量 |
 
-每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`，展开/收起标签本地化为「展开属性文档」/「收起属性文档」）、操作插槽、错误提示与主体插槽。可见标签带稳定 id，并自动为插槽内未显式命名的 `input` / `select` / `textarea` 写入 `aria-labelledby`（已有 `aria-label` / `aria-labelledby`、被 `<label>` 包裹或 hidden 的控件不覆盖；动态控件由 `MutationObserver` 补齐）。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
+每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`，无障碍名称与 `title` 为「展开属性文档：字段名」/「收起属性文档：字段名」，随展开状态同步）、操作插槽、错误提示与主体插槽。可见标签带稳定 id，并自动为插槽内未显式命名的 `input` / `select` / `textarea` 写入 `aria-labelledby`（已有 `aria-label` / `aria-labelledby`、被 `<label>` 包裹或 hidden 的控件不覆盖；动态控件由 `MutationObserver` 补齐）。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
 
 ## 函数与表达式
 

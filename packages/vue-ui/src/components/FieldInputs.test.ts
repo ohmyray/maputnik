@@ -15,6 +15,9 @@ describe("FontListInput", () => {
     });
     const inputs = wrapper.findAll("input");
     expect(inputs).toHaveLength(2);
+    expect(inputs.map(input => input.attributes("aria-label"))).toEqual(["字体 1", "字体 2"]);
+    expect(wrapper.find("button").attributes("aria-label")).toBe("移除字体 1");
+    expect(wrapper.find("button").attributes("title")).toBe("移除字体 1");
     expect(wrapper.find("datalist").exists()).toBe(false);
     await inputs[1].trigger("focus");
     expect(wrapper.findAll(".maputnik-autocomplete-menu-item").map(item => item.text())).toEqual(["Open Sans Regular", "Noto Sans"]);

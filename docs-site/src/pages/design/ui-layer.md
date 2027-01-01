@@ -193,8 +193,8 @@ export const layerStatsPlugin: Plugin.Object = {
 
 ### 输入控件族
 
-- `FieldBlock.vue`：统一字段包装（标签、文档折叠、操作插槽、错误、主体）；可见标签带稳定 id 并自动用 `aria-labelledby` 关联主体内未显式命名的 `input` / `select` / `textarea`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件；`MutationObserver` 覆盖动态插入控件）；文档按钮带 `field-doc-button-<label>`、`aria-expanded` 与本地化的展开/收起属性文档无障碍标签。
-- `SpecValueInput.vue`：按 `FieldSpec` 分派到 `NumberInput` / `EnumInput` / `ColorInput` / `ArrayInput` / `DynamicArrayInput` / `VariableAnchorOffsetCollectionInput` / `FontListInput` / `SpritePicker` / `AutocompleteInput` / `UrlInput` / `JsonLiteralInput` 等。
+- `FieldBlock.vue`：统一字段包装（标签、文档折叠、操作插槽、错误、主体）；可见标签带稳定 id 并自动用 `aria-labelledby` 关联主体内未显式命名的 `input` / `select` / `textarea`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件；`MutationObserver` 覆盖动态插入控件）；文档按钮带 `field-doc-button-<label>`、`aria-expanded` 与带字段名、随展开状态同步的本地化 `aria-label`/`title`（「展开属性文档：字段名」/「收起属性文档：字段名」）。
+- `SpecValueInput.vue`：按 `FieldSpec` 分派到 `NumberInput` / `EnumInput` / `ColorInput` / `ArrayInput` / `DynamicArrayInput` / `VariableAnchorOffsetCollectionInput` / `FontListInput` / `SpritePicker` / `AutocompleteInput` / `UrlInput` / `JsonLiteralInput` 等；枚举标签经 `t()` 解析并保留原值回退，`visibility` 的 `visible`/`none` 显示为「显示/隐藏」；`FontListInput` 的输入与移除按钮带本地化行号名称。
 - `NumberInput.vue`：草稿式数字输入（`type="text" inputmode="decimal"`），范围模式同时渲染滑块与文本框，`data-wd-key` 保留在容器并派生 `-range` / `-text`；范围滑块 `aria-label` 使用本地化「范围」后缀。
 - `ColorInput.vue`：色块 + 文本联动，颜色面板支持 HSV/Alpha 与 RGBA/HEX 通道、遮罩关闭、视口边界钳制与 RTL 定位；触发输入带 `aria-haspopup="dialog"` / `aria-expanded` / `aria-controls`，Enter/ArrowDown 打开本地化 `role="dialog"` 并将焦点移入饱和度/明度面板（等待定位 visible 后聚焦），饱和度/明度区域与色相/透明度滑块支持方向键、Shift 10 步、Home/End 等键盘调整并暴露 ARIA 值，面板内 Enter/Escape 关闭并归还触发输入焦点且阻止全局 keyup 失焦。
 - `SpritePicker.vue`：搜索、键盘循环、空间不足向上翻转、36px 固定预览并适配 DPR 图集；最多渲染 80 个匹配项，超出时底部提示继续输入以缩小范围，无匹配显示空态，并补齐 `aria-activedescendant` / `aria-controls` / `aria-autocomplete` 与高亮项滚动可见。
@@ -242,7 +242,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string, params?: Record<string, string | number>): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 400 个 key）；字段文档按钮、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 402 个 key）；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染；`params` 支持 `{name}` 与 `\{\{name\}\}` 占位符插值（例如 `{count} validation errors`、`Imported {name}`、`\{\{label\}\} row \{\{row\}\} X offset`）。
 - 界面操作控件统一使用内联 SVG `Icon`（包含新增的 `rotate-ccw`），不再使用 `✕`/`＋`/`↩`/`×` 等依赖系统字体的字形符号。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。

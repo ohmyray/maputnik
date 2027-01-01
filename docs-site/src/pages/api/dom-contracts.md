@@ -128,7 +128,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 
 ### 字段标签与代码编辑器无障碍
 
-- `FieldBlock` 的可见标签带稳定 id；主体插槽内没有显式标签的 `input` / `select` / `textarea` 自动写入 `aria-labelledby`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件，动态控件通过 `MutationObserver` 补齐）。
+- `FieldBlock` 的可见标签带稳定 id；主体插槽内没有显式标签的 `input` / `select` / `textarea` 自动写入 `aria-labelledby`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件，动态控件通过 `MutationObserver` 补齐）；文档按钮 `field-doc-button-<label>` 的 `aria-label` 与 `title` 均为「展开属性文档：字段名」/「收起属性文档：字段名」，并随 `aria-expanded` 切换。
 - `JsonCodeEditor` 的 `ariaLabel` 通过 `EditorView.contentAttributes` 写到 `.cm-content` 并随 prop 更新：`ExpressionProperty` 使用当前字段标签（如「背景色」），图层 JSON 编辑器使用「JSON编辑器」，GeoJSON 数据源编辑器使用「GeoJSON」，整份样式代码编辑器使用「样式 JSON」。
 - `ModalShell` 在打开时聚焦对话框、`Tab` / `Shift+Tab` 在最顶层弹窗内循环，关闭后焦点归还触发元素；`App.vue` 的 `Escape` keyup 仅在目标为可编辑控件或地图画布时失焦，避免在关闭弹窗后误清除归还的按钮焦点。
 
@@ -138,6 +138,8 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 - 取色面板 `.maputnik-color-picker-panel` 使用 `role="dialog"` 与本地化 `aria-label`（如「颜色 取色器」）；打开时（Enter 或 ArrowDown）焦点在面板完成 fixed 定位与可见后移入 `.mut-color-picker__sv`，Tab 顺序为饱和度/明度（`role="group"`，带 `aria-description="可用方向键调整"`）→ 色相 slider（`aria-label="色相"`、`aria-valuemin/max/now/valuetext`）→ 透明度 slider（`aria-label="透明度"`、`aria-valuetext` 百分比）→ HEX/R/G/B/A 通道输入（通道输入保留 `aria-label="hex"/"r"/"g"/"b"/"a"` 以兼容既有选择器）。
 - 饱和度/明度方向键改变饱和度与明度（Shift 10 步），色相与透明度支持方向键/Shift/Home/End/PageUp/PageDown；面板输入框按 Enter 或任意面板内元素按 Escape 关闭并归还触发输入焦点，触发输入自身的 Escape keyup 关闭时阻止冒泡，避免全局 `Escape` 失焦。
 - 重复控件使用带行号的本地化名称：简单过滤器属性/运算符/值分别为 `过滤器 N 属性` / `过滤器 N 运算符` / `过滤器 N 值`，删除按钮为 `删除过滤器块 N`（属性占位符「属性」）；动态数组与锚点偏移行内输入带行号，删除按钮为 `移除数组项目 N`，锚点偏移输入为 `… 第 N 行锚点/… 第 N 行 X 偏移/… 第 N 行 Y 偏移`；全局状态移除按钮为 `移除变量 N`。
+- 设置与导出弹窗：center 数组输入为「中心 经度」/「中心 纬度」；访问令牌输入与字段标签为「MapTiler 访问令牌」/「Thunderforest 访问令牌」/「Stadia Maps API 密钥」/「LocationIQ 访问令牌」，对应字段文档按钮与 `了解更多` 外链使用 React 同款官方文档 URL；导出弹窗令牌输入 `data-wd-key` 为 `modal:export.<metadata key>`。
+- 字体与可见性：symbol 图层 `text-font` 的字体输入为「字体 1」…、移除按钮为「移除字体 N」（`aria-label` 与 `title` 一致）；图层 `visibility` 枚举选项显示「显示/隐藏」（值仍为 `visible`/`none`）。
 - 数据源编辑器：新增表单 ID/类型为「源ID」/「源类型」；GeoJSON 复选框 `source-cluster` / `source-line-metrics` / `source-generate-id` 的无障碍名称分别为「聚合」/「线条度量」/「生成要素 ID」，可见状态文本为「是/否」（规范布尔字段同理）；图片/视频坐标槽位带「左上角坐标 经度/纬度」等本地化名称；`ModalOpen` 文件/URL/错误关闭分别为「样式文件」/「样式URL」/「关闭错误提示」。
 
 ## 函数、表达式与过滤器

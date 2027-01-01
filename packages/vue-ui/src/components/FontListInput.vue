@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import AutocompleteInput from "./AutocompleteInput.vue";
 import Icon from "./Icon.vue";
 import { t } from "../i18n";
@@ -16,8 +16,10 @@ const props = withDefaults(defineProps<{
 }>(), {
   modelValue: () => [],
   fonts: () => [],
-  ariaLabel: "text-font",
+  ariaLabel: "",
 });
+
+const fieldLabel = computed(() => props.ariaLabel || t("Font"));
 
 const emit = defineEmits<{
   (e: "update:modelValue", value: string[]): void;
@@ -60,7 +62,7 @@ function removeAt(index: number) {
         :model-value="value"
         :options="fonts"
         :placeholder="index === rows.length - 1 ? t('Add font') : t('No value')"
-        :aria-label="`${ariaLabel} ${index + 1}`"
+        :aria-label="`${fieldLabel} ${index + 1}`"
         data-wd-key="font-input"
         @update:model-value="updateAt(index, $event ?? '')"
       />
@@ -68,8 +70,8 @@ function removeAt(index: number) {
         v-if="index < rows.length - 1"
         type="button"
         class="mut-icon-btn mut-icon-btn--danger"
-        :aria-label="t('Remove')"
-        :title="t('Remove')"
+        :aria-label="`${t('Remove font')} ${index + 1}`"
+        :title="`${t('Remove font')} ${index + 1}`"
         @click="removeAt(index)"
       ><Icon name="x" :size="13" /></button>
     </li>

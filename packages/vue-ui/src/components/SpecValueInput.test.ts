@@ -78,14 +78,17 @@ describe("SpecValueInput", () => {
     const wrapper = mount(SpecValueInput, {
       props: {
         modelValue: "visible",
+        fieldName: "visibility",
         fieldSpec: { type: "enum", values: { visible: { doc: "" }, none: { doc: "" } } },
       },
     });
     expect(wrapper.find("select").exists()).toBe(false);
     const radios = wrapper.findAll(".mut-enum-radio input[type='radio']");
     expect(radios.map(radio => (radio.element as HTMLInputElement).value)).toEqual(["visible", "none"]);
-    expect(wrapper.text()).toContain("Visible");
-    expect(wrapper.text()).toContain("None");
+    expect(wrapper.text()).toContain("显示");
+    expect(wrapper.text()).toContain("隐藏");
+    expect(wrapper.text()).not.toContain("Visible");
+    expect(wrapper.text()).not.toContain("None");
     expect(wrapper.text()).not.toContain("无值");
 
     await radios[1].setValue();

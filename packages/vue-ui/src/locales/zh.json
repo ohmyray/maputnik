@@ -398,5 +398,7 @@
   "Longitude": "经度",
   "Latitude": "纬度",
   "Yes": "是",
-  "No": "否"
+  "No": "否",
+  "Font": "字体",
+  "Remove font": "移除字体"
 }
