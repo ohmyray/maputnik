@@ -34,6 +34,29 @@ describe("FontListInput", () => {
     expect(wrapper.findAll("input")).toHaveLength(1);
     expect(wrapper.find("button").exists()).toBe(false);
   });
+
+  it("未设置字体时按 defaultValue 展示规范默认字体栈，并可编辑/删除", async () => {
+    const wrapper = mount(FontListInput, {
+      props: {
+        modelValue: undefined,
+        defaultValue: ["Open Sans Regular", "Arial Unicode MS Regular"],
+        fonts: ["Open Sans Regular", "Arial Unicode MS Regular", "Noto Sans"],
+      },
+    });
+    const inputs = wrapper.findAll("input");
+    expect(inputs).toHaveLength(3);
+    expect(inputs.map(input => (input.element as HTMLInputElement).value))
+      .toEqual(["Open Sans Regular", "Arial Unicode MS Regular", ""]);
+    expect(wrapper.findAll("button").map(button => button.attributes("aria-label")))
+      .toEqual(["移除字体 1", "移除字体 2"]);
+
+    await inputs[2].setValue("Noto Sans");
+    expect(wrapper.emitted("update:modelValue")!.at(-1))
+      .toEqual([["Open Sans Regular", "Arial Unicode MS Regular", "Noto Sans"]]);
+    await wrapper.findAll("button")[0]!.trigger("click");
+    expect(wrapper.emitted("update:modelValue")!.at(-1))
+      .toEqual([["Arial Unicode MS Regular", "Noto Sans"]]);
+  });
 });
 
 describe("SpritePicker", () => {
@@ -85,6 +108,26 @@ describe("SpecValueInput 字体与图标属性分派", () => {
     expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(2);
     await wrapper.findAll("input")[1].setValue("Noto Sans");
     expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Open Sans Regular", "Noto Sans"]]);
+  });
+
+  it("text-font 未设置时传入规范默认字体栈，而不是只显示空行", () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(SpecValueInput, ctx, {
+      props: {
+        modelValue: undefined,
+        fieldSpec: {
+          type: "array",
+          value: "string",
+          values: ctx.spec.fonts,
+          default: ["Open Sans Regular", "Arial Unicode MS Regular"],
+        },
+        fieldName: "text-font",
+      },
+    });
+    const inputs = wrapper.findAll("input");
+    expect(inputs).toHaveLength(3);
+    expect((inputs[0].element as HTMLInputElement).value).toBe("Open Sans Regular");
+    expect((inputs[1].element as HTMLInputElement).value).toBe("Arial Unicode MS Regular");
   });
 
   it("icon-image 字段使用 SpritePicker 并显示 ctx.spec.spriteCatalog 的候选", async () => {

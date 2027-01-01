@@ -10,11 +10,13 @@ import { t } from "../i18n";
  */
 const props = withDefaults(defineProps<{
   modelValue?: string[];
+  defaultValue?: string[];
   fonts?: string[];
   ariaLabel?: string;
   dataWdKey?: string;
 }>(), {
-  modelValue: () => [],
+  modelValue: undefined,
+  defaultValue: undefined,
   fonts: () => [],
   ariaLabel: "",
 });
@@ -28,7 +30,13 @@ const emit = defineEmits<{
 const rows = ref<string[]>([]);
 
 function normalize(value: string[] | undefined): string[] {
-  const list = Array.isArray(value) ? value.slice() : [];
+  // 与 React InputFont 一致：未显式设置 text-font 时，以规范默认字体栈作为初始列表。
+  const source = Array.isArray(value)
+    ? value
+    : Array.isArray(props.defaultValue)
+      ? props.defaultValue
+      : [];
+  const list = source.map(font => String(font));
   if (list.length === 0 || list[list.length - 1] !== "") list.push("");
   return list;
 }

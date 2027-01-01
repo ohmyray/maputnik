@@ -52,7 +52,7 @@ function parseStyle(value: unknown): StyleSpecificationWithId {
   const candidate = value as any;
   if (candidate.version !== 8) throw new Error(t("Unsupported style version (expected 8)"));
   if (!Array.isArray(candidate.layers)) throw new Error(t("Style is missing a layers array"));
-  if (!candidate.sources || typeof candidate.sources !== "object") throw new Error(t("Style is missing a sources object"));
+  if (!candidate.sources || typeof candidate.sources !== "object" || Array.isArray(candidate.sources)) throw new Error(t("Style is missing a sources object"));
   return ensureStyleValidity(candidate);
 }
 

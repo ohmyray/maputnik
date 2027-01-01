@@ -37,6 +37,7 @@ const highlightedIndex = ref(-1);
 const menuStyle = ref<Record<string, string>>({});
 const listId = `mut-autocomplete-${Math.random().toString(36).slice(2, 9)}`;
 const optionEls = new Map<number, HTMLElement>();
+let suppressEscapeKeyup = false;
 
 const normalizedOptions = computed(() => props.options.map(option => {
   if (Array.isArray(option)) {
@@ -151,13 +152,30 @@ function onKeydown(event: KeyboardEvent) {
     case "Escape":
       if (isOpen.value) {
         event.preventDefault();
+        event.stopPropagation();
         closeMenu();
+        suppressEscapeKeyup = true;
+      } else {
+        suppressEscapeKeyup = false;
       }
       break;
     case "Tab":
       closeMenu();
       break;
   }
+}
+
+function onKeyup(event: KeyboardEvent) {
+  if (event.key === "Escape" && suppressEscapeKeyup) {
+    suppressEscapeKeyup = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+function onBlur() {
+  suppressEscapeKeyup = false;
+  closeMenu();
 }
 
 function onDocumentMouseDown(event: MouseEvent) {
@@ -230,7 +248,8 @@ watch([highlightedIndex, isOpen], async ([index, open]) => {
       @focus="openMenu"
       @click="openMenu"
       @keydown="onKeydown"
-      @blur="closeMenu"
+      @keyup="onKeyup"
+      @blur="onBlur"
     />
     <div
       v-show="isOpen"

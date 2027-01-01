@@ -111,7 +111,8 @@ function onLiteralChange(value: unknown) {
   <div class="mut-spec-field" :data-wd-key="fieldWdKey">
     <FontListInput
       v-if="isFontProperty"
-      :model-value="Array.isArray(modelValue) ? modelValue.map(String) : []"
+      :model-value="Array.isArray(modelValue) ? modelValue.map(String) : undefined"
+      :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default.map(String) : undefined"
       :fonts="stringSuggestions"
       :aria-label="ariaLabel"
       :data-wd-key="dataWdKey"

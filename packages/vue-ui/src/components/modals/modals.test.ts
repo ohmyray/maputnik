@@ -13,7 +13,7 @@ import ModalGlobalState from "./ModalGlobalState.vue";
 import ModalDebug from "./ModalDebug.vue";
 import ModalShortcuts from "./ModalShortcuts.vue";
 import ModalCodeEditor from "./ModalCodeEditor.vue";
-import { createTestContext, mountWithCordis, testStyle } from "../../test-utils";
+import { cordisGlobal, createTestContext, mountWithCordis, testStyle } from "../../test-utils";
 import { downloadText } from "../../download";
 
 vi.mock("../../download", () => ({
@@ -473,6 +473,10 @@ describe("ModalOpen", () => {
     await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
     await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open.error']").exists()).toBe(true));
     expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("layers");
+
+    vi.stubGlobal("fetch", vi.fn(async () => response({ version: 8, layers: [], sources: [] })));
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("sources"));
   });
 
   it("输入 URL 后无需失焦，直接按 Enter 也能加载当前草稿", async () => {
@@ -779,6 +783,44 @@ describe("ModalAddLayer", () => {
       await input.setValue("");
       expect(optionsOf(wrapper, "add-layer.layer-source-block")).toEqual(expectedSources);
       expect(wrapper.find("[data-wd-key='layer-source-layer']").exists()).toBe(false);
+    }
+  });
+
+  it("弹窗内组合框按 Esc 先关闭候选菜单，不关闭弹窗；再按一次才关闭弹窗", async () => {
+    const ctx = createTestContext();
+    ctx.style.addSource("roads", { type: "vector", url: "https://x/t.json" } as any);
+    const wrapper = mount(ModalAddLayer, {
+      attachTo: document.body,
+      global: cordisGlobal(ctx),
+    });
+    let windowKeyups = 0;
+    const onWindowKeyup = (event: KeyboardEvent) => {
+      if (event.key === "Escape") windowKeyups += 1;
+    };
+    window.addEventListener("keyup", onWindowKeyup);
+    try {
+      const input = wrapper.find("[data-wd-key='add-layer.layer-source-block'] input[role='combobox']");
+      await input.trigger("focus");
+      expect(wrapper.findAll(".maputnik-autocomplete-menu-item").length).toBeGreaterThan(0);
+
+      const firstEscape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      input.element.dispatchEvent(firstEscape);
+      input.element.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }));
+      await nextTick();
+      expect(firstEscape.defaultPrevented).toBe(true);
+      expect(wrapper.findAll(".maputnik-autocomplete-menu-item")).toHaveLength(0);
+      expect(windowKeyups).toBe(0);
+      expect(wrapper.emitted("close")).toBeUndefined();
+
+      const secondEscape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      input.element.dispatchEvent(secondEscape);
+      input.element.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }));
+      await nextTick();
+      expect(windowKeyups).toBe(1);
+      expect(wrapper.emitted("close")).toHaveLength(1);
+    } finally {
+      window.removeEventListener("keyup", onWindowKeyup);
+      wrapper.unmount();
     }
   });
 

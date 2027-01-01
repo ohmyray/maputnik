@@ -109,8 +109,17 @@ async function onFileChange(event: Event) {
   try {
     const text = await file.text();
     const parsed = JSON.parse(text);
-    if (!parsed || parsed.version !== 8 || !Array.isArray(parsed.layers)) {
-      throw new Error(t("Not a valid MapLibre style (requires version: 8 and a layers array)"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error(t("Style must be a JSON object"));
+    }
+    if (parsed.version !== 8) {
+      throw new Error(t("Unsupported style version (expected 8)"));
+    }
+    if (!Array.isArray(parsed.layers)) {
+      throw new Error(t("Style is missing a layers array"));
+    }
+    if (!parsed.sources || typeof parsed.sources !== "object" || Array.isArray(parsed.sources)) {
+      throw new Error(t("Style is missing a sources object"));
     }
     ctx.style.load(parsed);
     flash(t("Imported {name}", { name: file.name }));

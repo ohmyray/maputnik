@@ -113,7 +113,7 @@ selectLayerById(id: string): boolean
 | `addLayer(type, { id?, source?, sourceLayer? })` | 按类型创建图层（默认值来自 spec），返回新图层索引 |
 | `removeLayer(index?)` | 删除图层并修正选中索引 |
 | `duplicateLayer(index?)` | 复制图层（副本 id 追加 `-copy`，插入到原图层之前并选中副本），返回新索引 |
-| `moveLayer({ oldIndex, newIndex })` | 调整图层顺序并修正选中索引 |
+| `moveLayer({ oldIndex, newIndex })` | 调整图层顺序并修正选中索引；移动其他图层跨过选中项时保持同一图层被选中（索引按 `oldIndex/newIndex` 相对位置左/右移一位） |
 | `toggleLayerVisibility(index?)` | 切换 `layout.visibility`（visible / none） |
 | `renameLayer(index, newId)` | 重命名图层 id（由校验捕获重复/非法 id） |
 | `changeLayer(index, layer)` | 替换整个图层对象 |

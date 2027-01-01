@@ -170,6 +170,7 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === "Escape") {
     if (open.value) {
       event.preventDefault();
+      event.stopPropagation();
       open.value = false;
       highlightedIndex.value = -1;
     }

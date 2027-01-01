@@ -10,7 +10,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 工具栏 `nav:open` 或快捷键 `o` 打开 `ModalOpen.vue`。可用来源：
 
 1. **本地文件**：点击文件选择区或把 `.json` 文件拖到拖放区（`modal:open.dropzone`、`modal:open.file`、`modal:open.file.input`）。
-2. **URL**：在输入框粘贴样式 JSON 地址（`modal:open.url.input`），输入时实时校验协议与 CORS；校验通过后可直接按 `Enter` 加载，无需先失焦。输入框为空时「加载 URL」按钮（`modal:open.url.button`）处于禁用状态；按 `Enter` 仍会提示错误。加载期间显示进度状态，错误显示在 `modal:open.error`。
+2. **URL**：在输入框粘贴样式 JSON 地址（`modal:open.url.input`），输入时实时校验协议与 CORS；校验通过后可直接按 `Enter` 加载，无需先失焦。输入框为空时「加载 URL」按钮（`modal:open.url.button`）处于禁用状态；按 `Enter` 仍会提示错误。加载期间显示进度状态，错误显示在 `modal:open.error`；解析时要求根节点为 JSON 对象、`version: 8`、`layers` 为数组、`sources` 为非数组对象（例如 `sources: []` 也会被拒绝）。
 3. **公共图库**：从样式目录（`open:gallery:<item.id>`）选择一个公共样式，点击后按其 URL 加载并替换当前样式；数据源弹窗中的公共数据源按钮另有 `public-source:<key>` 键名。
 4. **最近样式**：应用启动时会从 `LocalStorageStyleStore` 恢复最近样式；存储不可用时回退到演示样式。
 
@@ -34,6 +34,8 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 | 状态 | `modal:export.status` | 展示保存/导出进度与错误 |
 
 导出内容来自当前 `ctx.style.style`（不是剔除非法属性后的 `dirtyStyle`），所以即使样式有校验错误也会原样保存，便于修正后继续编辑。
+
+工具栏的本地文件导入（`toolbar-file-input`）与「打开样式」弹窗采用同一套结构校验：根节点必须是 JSON 对象，`version` 必须为 `8`，`layers` 必须为数组，`sources` 必须为非数组对象；缺失或非法时提示「导入失败」并保留当前样式，不写入本地存储。
 
 工具栏还提供快速下载 JSON 入口（`toolbar-download-json`，位于溢出菜单），它与导出弹窗共用 `serializeExportStyle()` 与 `exportBaseName()`：下载前会把四个访问令牌写回对应的源/glyphs URL 并从 `metadata` 中移除令牌字段，样式名中的 `/ \ : ? * < > | "` 等跨平台非法字符会被剔除，Windows 保留设备名（如 `CON`、`NUL`）会加 `_` 前缀，避免在 Windows 上保存失败。
 

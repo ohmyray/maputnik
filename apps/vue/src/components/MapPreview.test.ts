@@ -566,4 +566,51 @@ describe("MapPreview 组件", () => {
     expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it("修改查询词后立即收起旧结果，回车不会选中旧地点，输入中的旧请求不复活", async () => {
+    const pending: Array<(value: any[]) => void> = [];
+    const searchProvider = vi.fn((query: string) => {
+      if (query === "越秀") {
+        return Promise.resolve([{
+          id: "yx",
+          placeName: "越秀公园",
+          center: [113.26, 23.14] as [number, number],
+          bbox: [113.25, 23.13, 113.27, 23.15] as [number, number, number, number],
+        }]);
+      }
+      return new Promise<any[]>(resolve => { pending.push(resolve); });
+    });
+    const { ctx, getMap } = createCtx({ searchProvider });
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    const input = wrapper.find("[data-wd-key='map-search-input']");
+    const submit = () => wrapper.find("form").trigger("submit");
+
+    await input.setValue("越秀");
+    await submit();
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-result:0']").text()).toBe("越秀公园");
+    expect(input.attributes("aria-expanded")).toBe("true");
+
+    // 手动把查询改成另一个词但还没提交：旧结果必须收起，回车不会触发对旧地点的飞行
+    await input.setValue("越秀公园");
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    expect(input.attributes("aria-expanded")).toBe("false");
+    await input.trigger("keydown", { key: "Enter" });
+    expect(map.cameraCalls).toHaveLength(0);
+
+    // 提交新查询进入加载态后再改写查询：取消加载且迟到结果不显示
+    await input.setValue("天河");
+    await submit();
+    expect(wrapper.find("[data-wd-key='map-search-submit']").text()).toBe("…");
+    await input.setValue("天河区");
+    expect(wrapper.find("[data-wd-key='map-search-submit']").text()).toBe("搜索");
+    pending[0]!([{ id: "th", placeName: "天河体育中心", center: [113.32, 23.13] as [number, number] }]);
+    await flushPromises();
+    expect(wrapper.find("[data-wd-key='map-search-results']").exists()).toBe(false);
+    expect(wrapper.find(".mut-map-preview__search-empty").exists()).toBe(false);
+    wrapper.unmount();
+  });
 });

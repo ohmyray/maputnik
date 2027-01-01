@@ -131,7 +131,7 @@ changeLayerProperty(index: number, group: string | null, property: string, value
 changeLayerFilter(index: number, filter: any): void;
 ```
 
-默认 `index` 为 `selectedLayerIndex`。`addLayer` 追加新图层并选中它，返回新图层索引；`removeLayer` / `moveLayer` 会修正选中索引；`duplicateLayer` 把副本 id 追加 `-copy` 并插入到原图层之前，选中副本并返回其索引（索引非法时返回 `-1`）。
+默认 `index` 为 `selectedLayerIndex`。`addLayer` 追加新图层并选中它，返回新图层索引；`removeLayer` 会修正选中索引，`moveLayer` 除移动选中图层本身外，还会在移动其他图层跨过选中项时按位移修正索引以保持同一图层处于选中状态；`duplicateLayer` 把副本 id 追加 `-copy` 并插入到原图层之前，选中副本并返回其索引（索引非法时返回 `-1`）。
 
 ### 样式属性 / 元数据 / 全局状态
 

@@ -340,7 +340,14 @@ export class StyleService extends Service<StyleServiceConfig> {
     const newIndex = Math.min(Math.max(move.newIndex, 0), count - 1);
     if (oldIndex === newIndex) return;
 
-    const selected = oldIndex === this.selectedLayerIndex ? newIndex : undefined;
+    let selected = this.selectedLayerIndex;
+    if (oldIndex === selected) {
+      selected = newIndex;
+    } else if (oldIndex < selected && newIndex >= selected) {
+      selected -= 1;
+    } else if (oldIndex > selected && newIndex <= selected) {
+      selected += 1;
+    }
     this.setLayers(moveLayerInList(this.style.layers, { oldIndex, newIndex }), {
       selectedLayerIndex: selected,
     });

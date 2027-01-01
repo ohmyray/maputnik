@@ -165,7 +165,15 @@ function clearSearch() {
 }
 
 watch(query, value => {
-  if (value.trim() === "") resetSearchState();
+  if (value.trim() === "") {
+    resetSearchState();
+    return;
+  }
+  // 查询词一旦被手动改写，上一次查询的结果与在途请求都不再对应当前输入，
+  // 立即收起旧结果，避免回车选中旧地点。
+  if (searching.value || results.value.length > 0 || searchTouched.value || searchError.value) {
+    closeSearchResults();
+  }
 });
 
 /* ------------------------------ 弹窗分组 ------------------------------ */

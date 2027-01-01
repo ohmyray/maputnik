@@ -163,6 +163,44 @@ describe("StyleService（Cordis 服务）", () => {
 
     ctx.style.moveLayer({ oldIndex: 1, newIndex: 0 });
     expect(ctx.style.layers.map(l => l.id)).toEqual(["bg", "water"]);
+    expect(ctx.style.selectedLayerIndex).toBe(0);
+  });
+
+  it("moveLayer 移动其他图层跨过选中项时仍选中同一图层", () => {
+    const ctx = makeCtx({ initialStyle: demoStyle() });
+    ctx.style.addLayer("background", { id: "bg-2" });
+    expect(ctx.style.layers.map(l => l.id)).toEqual(["bg", "water", "bg-2"]);
+    ctx.style.selectLayer(1); // water
+    const selectSpy = vi.fn();
+    ctx.on("style/selection", selectSpy);
+
+    // 把前面的图层拖到选中项之后：选中项应左移并保持同一图层
+    ctx.style.moveLayer({ oldIndex: 0, newIndex: 2 });
+    expect(ctx.style.layers.map(l => l.id)).toEqual(["water", "bg-2", "bg"]);
+    expect(ctx.style.selectedLayerIndex).toBe(0);
+    expect(ctx.style.selectedLayer?.id).toBe("water");
+    expect(selectSpy).toHaveBeenLastCalledWith(0);
+
+    // 把后面的图层拖到选中项之前：选中项应右移并保持同一图层
+    ctx.style.moveLayer({ oldIndex: 2, newIndex: 0 });
+    expect(ctx.style.layers.map(l => l.id)).toEqual(["bg", "water", "bg-2"]);
+    expect(ctx.style.selectedLayerIndex).toBe(1);
+    expect(ctx.style.selectedLayer?.id).toBe("water");
+
+    // 移动非选中图层但不跨越选中项：选中索引不变，也不额外派发选中事件
+    selectSpy.mockClear();
+    ctx.style.moveLayer({ oldIndex: 2, newIndex: 2 });
+    ctx.style.moveLayer({ oldIndex: 0, newIndex: 0 });
+    expect(ctx.style.selectedLayerIndex).toBe(1);
+    expect(ctx.style.selectedLayer?.id).toBe("water");
+    expect(selectSpy).not.toHaveBeenCalled();
+
+    // 选中项在末尾且位于移动区间内时同步前移一位
+    ctx.style.selectLayer(2);
+    ctx.style.moveLayer({ oldIndex: 0, newIndex: 2 });
+    expect(ctx.style.layers.map(l => l.id)).toEqual(["water", "bg-2", "bg"]);
+    expect(ctx.style.selectedLayerIndex).toBe(1);
+    expect(ctx.style.selectedLayer?.id).toBe("bg-2");
   });
 
   it("selectLayer / selectLayerById 校验范围并派发选中事件", () => {

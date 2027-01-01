@@ -13,7 +13,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 - **添加**：点击图层列表顶部 **Add Layer**，在弹窗中选择图层类型（只列出当前 style-spec 支持的图层类型）、填写唯一 ID、选择兼容的数据源；除 `background` 外都必须选数据源，仅 source-backed 类型显示 `source-layer`。
 - **删除 / 复制 / 显隐 / 移动**：使用图层行内按钮或图层编辑器头部的 **Layer options** 菜单。
-- **拖拽排序**：在图层列表中拖拽行手柄；`ctx.style.moveLayer({ oldIndex, newIndex })` 会保持选中索引正确。
+- **拖拽排序**：在图层列表中拖拽行手柄；`ctx.style.moveLayer({ oldIndex, newIndex })` 不仅修正选中索引，还能在拖动其他图层跨过选中项时保持同一选中图层（ID 不变）。
 - **重命名**：在图层编辑器 ID 字段修改；重名或非法 ID 会在字段与消息面板给出校验错误。
 
 ### 基础字段
@@ -52,9 +52,9 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空；槽位无障碍名称为「字段名 序号」或传入的 `itemAriaLabels`（如「左上角坐标 经度」） |
 | 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined`；行输入与删除按钮名称带行号（如「移除数组项目 1」） |
 | 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移，行内控件使用本地化的「… 第 N 行锚点/第 N 行 X 偏移/第 N 行 Y 偏移」名称，删除按钮带行号 |
-| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入）；输入框名称为「字体 1」等带行号的本地化名称，移除按钮为「移除字体 N」 |
+| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入）；输入框名称为「字体 1」等带行号的本地化名称，移除按钮为「移除字体 N」；未显式设置 `text-font` 时按规范 `default` 展示可编辑的默认字体栈（如 `Open Sans Regular` / `Arial Unicode MS Regular`），只有实际编辑或删除后才写回 `layout.text-font` |
 | 图标（sprite） | `SpritePicker` | 下拉搜索 + 键盘循环（上下/Enter/Escape/Tab）、空间不足向上翻转、36px 固定预览并适配 DPR 图集 |
-| 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭 |
+| 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭；候选菜单展开时按 `Escape` 只关闭菜单并拦截对应的 keyup，不会连带关闭所在弹窗，再次按 `Escape` 才关闭弹窗 |
 | URL 字符串 | `UrlInput` | 输入时实时做协议 / CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue` |
 | 复杂字面量 | `JsonLiteralInput` | 直接编辑 JSON 字面量 |
 

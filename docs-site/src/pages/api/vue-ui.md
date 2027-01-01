@@ -161,7 +161,7 @@ export interface ExpressionPresetContribution {
 | `SpecDoc` | 字段说明文档（Markdown 内联、枚举说明、SDK 支持表、Learn more） |
 | `JsonLiteralInput` | JSON 字面量编辑 |
 | `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件 |
-| `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`） |
+| `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`）；支持可选 `defaultValue`，未设置 `modelValue` 时展示规范默认字体栈并允许直接编辑/删除 |
 | `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览、最多渲染 80 项与空态/继续输入提示 |
 | `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType`：`json` / `style` / `layer` / `expression`，接入 `lintByType` 语义诊断与 lint gutter；`ariaLabel` 通过 `EditorView.contentAttributes` 写到 `.cm-content` 并随 prop 更新） |
 | `FunctionButtons` | 字面量右侧的函数/表达式转换按钮组 |
@@ -206,12 +206,13 @@ export interface ExpressionPresetContribution {
 | `ExpressionProperty` / `ZoomFunctionPanel` / `DataFunctionPanel` / `FieldFunction` | 属性名、`fieldSpec`、`modelValue` 等，并支持可选 `highlightQuery` 筛选高亮；`ExpressionProperty` 额外接收 `errors`、`canUndo`、`undoable` | `update:modelValue`；`ExpressionProperty` 还有 `undo`/`delete`/`focus`/`blur`，`ZoomFunctionPanel` 有 `convert-to-data`/`convert-to-expression`，`DataFunctionPanel` 有 `convert-to-expression` |
 | `LayerList` / `LayerEditor` | 无 props，通过 `useCordis()` 读取 `ctx.style` / `ctx.spec` / `ctx.ui` 并响应事件 | 无 |
 
-业务组件通常不接收 `ctx`，而是通过 `useCordis()` 获取；`SpecValueInput` / `FontListInput` / `SpritePicker` / `JsonCodeEditor` 等底层输入组件声明 `modelValue` 与 `update:modelValue`（部分额外支持 `ariaLabel`、`dataWdKey`、`fieldSpec` 等）。完整声明以各 `.vue` 文件的 `<script setup>` 为准。
+业务组件通常不接收 `ctx`，而是通过 `useCordis()` 获取；`SpecValueInput` / `FontListInput` / `SpritePicker` / `JsonCodeEditor` 等底层输入组件声明 `modelValue` 与 `update:modelValue`（部分额外支持 `ariaLabel`、`dataWdKey`、`fieldSpec`、`defaultValue` 等）。完整声明以各 `.vue` 文件的 `<script setup>` 为准。
 
 ### 大数据与多选项场景
 
 - `AutocompleteInput` 最多渲染 200 个匹配项（`MAX_RENDERED_OPTIONS`），超出时在菜单底部固定显示「还有更多选项，请继续输入以缩小范围」及剩余数量；无匹配时显示 `role="status"` 的空态「没有匹配项」；方向键高亮项通过 `scrollIntoView({ block: "nearest" })` 自动滚动到可见区域，已暴露的 `role="combobox"` / `aria-controls` / `aria-activedescendant` 保持不变。
 - `SpritePicker` 最多渲染 80 个匹配项（`MAX_VISIBLE_SPRITES`），同样提供剩余数量提示、无匹配空态与高亮项滚动可见，并补齐 `aria-autocomplete="list"`、`aria-controls`、`aria-activedescendant` 关联。
+- `AutocompleteInput` 候选菜单展开时按 `Escape` 只关闭菜单，同时在 `keydown` 与配对的 `keyup` 上阻断冒泡，避免 `ModalShell`/`App.vue` 的全局 `Escape` 关闭所在弹窗；菜单已关闭时 `Escape` 正常冒泡以关闭弹窗。`SpritePicker` 的 `Escape` 关闭同样阻断 keydown 冒泡。
 - `LayerList` 使用 `layer-list` 尺寸容器（`container-type: inline-size`）适配窄侧栏：宽度不超过 150px 时隐藏「折叠全部」按钮、把「添加图层」按钮收起为仅图标（按钮保留 `aria-label`/`title` 完整名称），并压缩快捷添加、筛选框与行内间距、隐藏行类型徽标，避免在 100px 最小侧栏宽度下横向溢出。
 - `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选并高亮命中片段；筛选时计数徽标显示 `匹配数 / 总数` 并带 `aria-live="polite"`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态并滚回当前选中图层；筛选变化时回到结果顶部，`Enter` 选中第一条匹配结果，`ArrowDown` 从筛选框进入结果首行，行内支持 `ArrowUp`/`ArrowDown`/`Home`/`End` 移动焦点；列表行启用 `content-visibility: auto`。
 - `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选并高亮命中片段；筛选时字段标签旁以 `.mut-field__key`/`.mut-function__key` 展示原始属性 key（`highlightQuery` 沿 `PropertyGroup`→`FieldFunction`→`FieldBlock`/`ExpressionProperty`/函数面板传递），自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。

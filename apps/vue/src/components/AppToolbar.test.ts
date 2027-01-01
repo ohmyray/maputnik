@@ -288,6 +288,32 @@ describe("AppToolbar", () => {
     expect(wrapper.find("[data-wd-key='toolbar-toast']").text()).toBe("已导入 imported.json");
   });
 
+  it("工具栏导入拒绝缺失 sources、数组 sources 或非对象样式，并保持当前样式不变", async () => {
+    const ctx = createCtx();
+    const originalId = ctx.style.style.id;
+    const wrapper = mountToolbar(ctx);
+    const fileInput = wrapper.find("[data-wd-key='toolbar-file-input']");
+    const cases: Array<[unknown, string]> = [
+      [{ version: 8, layers: [] }, "缺少 sources 对象"],
+      [{ version: 8, layers: [], sources: [] }, "缺少 sources 对象"],
+      [{ version: 7, layers: [], sources: {} }, "version"],
+      [[], "必须是 JSON 对象"],
+    ];
+    for (const [payload, expected] of cases) {
+      Object.defineProperty(fileInput.element, "files", {
+        value: [new File([JSON.stringify(payload)], "invalid.json", { type: "application/json" })],
+        configurable: true,
+      });
+      await fileInput.trigger("change");
+      await flushPromises();
+      const toast = wrapper.find("[data-wd-key='toolbar-toast']");
+      expect(toast.text()).toContain("导入失败");
+      expect(toast.text()).toContain(expected);
+      expect(ctx.style.layers).toHaveLength(6);
+      expect(ctx.style.style.id).toBe(originalId);
+    }
+  });
+
   it("导入非法文件时提示错误且不覆盖当前样式", async () => {
     const ctx = createCtx();
     const wrapper = mountToolbar(ctx);

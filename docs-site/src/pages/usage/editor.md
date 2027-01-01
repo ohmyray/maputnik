@@ -69,7 +69,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 - 顶部 **Add Layer** 按钮打开添加图层弹窗（`layer-list:add-layer`）。
 - 图层按前缀分组（例如 `road-*`、`water-*`），默认折叠；选中项保持可见，删除图层后仍按存活 id 保留展开状态。分组头带 `layer-list-group:<prefix>-<startIndex>` 与 `aria-controls`。
 - 列表倒序展示（与 Mapbox 样式绘制顺序一致，最上层在前）。
-- 每行支持：点击整行选中、点击名称选中（`layer-list-item:<id>:name`）、复制（`:copy`）、删除（`:delete`）、显隐切换（`:toggle-visibility`）、拖拽排序。
+- 每行支持：点击整行选中、点击名称选中（`layer-list-item:<id>:name`）、复制（`:copy`）、删除（`:delete`）、显隐切换（`:toggle-visibility`）、拖拽排序；拖动其他图层跨过当前选中图层时，选中状态仍跟随原图层 ID。
 - 行 id 为 `layers-list-<id>-<occurrence>`；重复 id 时用 occurrence 区分。
 - 有校验错误的图层显示错误数量徽标；选中项高亮并在切换后自动滚动到可见区域。
 - 图层列表区域本身是 `role="navigation"`，带本地化 `aria-label`。
@@ -98,7 +98,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 
 `MapPreview.vue` 不直接接触任何地图引擎实例，全部通过 `ctx.map` 与 `useMapState` 驱动：
 
-- 左上角搜索框（`map-search-input` / `map-search-submit`）：输入地名后调用 `ctx.map.search()`，结果列表使用 `map-search-result:<index>`；点击结果飞行定位（`flyToSearchResult`）。
+- 左上角搜索框（`map-search-input` / `map-search-submit`）：输入地名后调用 `ctx.map.search()`，结果列表使用 `map-search-result:<index>`；点击结果飞行定位（`flyToSearchResult`）。手动改写查询词会立即收起上一次的结果、激活项与错误提示并取消在途请求（加载态恢复为「搜索」），之后按 `Enter` 会按新查询词重新搜索而不是选中旧地点。
 - 自定义缩放读数与导航控件由 `MapService` 统一创建：MapLibre 为 `maplibre:ctrl-zoom`，Mapbox GL 引擎为 `mapboxgl:ctrl-zoom`。
 - 检查器徽标 `map-inspect-badge`：在检查器模式下显示。
 - 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看要素属性。弹窗默认出现在点击点右下侧，靠近地图右/下边缘时自动翻转到另一侧并钳制在地图容器内（窄面板下最大宽高同步收敛到容器可用空间）；地图平移/缩放后按要素经纬度重新投影并跟随锚点，锚点移出地图可视区域时自动关闭弹窗。
@@ -127,7 +127,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 ## 多弹窗与快捷键
 
 - 支持同时打开多个弹窗；弹窗栈会同步到 URL 查询参数 `modal=a,b,c`。
-- `Escape` 关闭全部弹窗，并把焦点归还给打开弹窗的触发控件（在输入框内按 `Escape` 也一样）；未打开弹窗时，`Escape` 仅在焦点位于可编辑控件或地图画布时让它失焦。输入框或 CodeMirror 聚焦时不会触发单键快捷键；其他弹窗打开时也会忽略后台单键快捷键（仅保留 `?` 快捷键帮助与 `Escape` 关闭）。
+- `Escape` 关闭全部弹窗，并把焦点归还给打开弹窗的触发控件（在输入框内按 `Escape` 也一样）；例外是弹窗内组合框候选菜单展开时，第一次 `Escape` 只关闭候选菜单（keydown 与 keyup 均不冒泡到弹窗/全局关闭逻辑），第二次 `Escape` 才关闭弹窗。未打开弹窗时，`Escape` 仅在焦点位于可编辑控件或地图画布时让它失焦。输入框或 CodeMirror 聚焦时不会触发单键快捷键；其他弹窗打开时也会忽略后台单键快捷键（仅保留 `?` 快捷键帮助与 `Escape` 关闭）。
 - 完整快捷键、打开/导出流程见 [打开、导出与快捷键](/usage/import-export-shortcuts/)。
 
 ## 紧凑布局
