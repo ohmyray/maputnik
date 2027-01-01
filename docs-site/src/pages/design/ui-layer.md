@@ -205,8 +205,11 @@ export const layerStatsPlugin: Plugin.Object = {
 ### 函数与表达式
 
 - `FieldFunction.vue` 根据值形态分派字面量 / zoom 函数 / 数据函数 / 表达式，并通过 `FunctionButtons.vue` 提供转换按钮。
+- `getDataType` 先识别 zoom / 数据函数与 style-spec 表达式（`isExpression`），再判断数组 / padding / variableAnchorOffsetCollection 字面量；因此 `numberArray` / `colorArray` / `array` 属性转换出的 `["literal", …]` 表达式以及 `colorArray` 的 zoom 函数不会被误判回字面量输入，表达式编辑器可正常打开。
 - `ZoomFunctionPanel.vue` / `DataFunctionPanel.vue` 分别编辑 zoom 与数据函数：类型、base、属性/默认值、停靠点表与转换按钮。
 - `ExpressionProperty.vue` 集成 CodeMirror 表达式编辑器、撤销/删除表达式按钮和 `ctx.ui.expressionPresets` 预设按钮区。
+- 无默认值属性（如 `fill-outline-color`、`fill-pattern`、`fill-sort-key`、`line-dasharray`、`icon-overlap`、`text-variable-anchor`、`text-variable-anchor-offset`、`text-writing-mode`、`fill-extrusion-roof-*`、`background-pattern`）转表达式时，`makeExpression` 通过 `findDefaultFromSpec` 按规范类型生成合法 literal 占位：颜色 `#000000`、数字 `0`、布尔 `false`、枚举取第一个可选值、`resolvedImage` 为 `""`、带 `values` 的数组取 `[第一个值]`、普通数组 `[1, 1]`、`variableAnchorOffsetCollection` 为 `["center", [0, 0]]`；避免生成样式校验报错的 `["literal", null]`，撤销/删除表达式也可正常回到字面量或规范默认值。
+- `symbol` 图层的常规布局分组包含 `visibility`（React 版按 `symbol-` 前缀过滤会漏掉该字段），可见性单选「显示/隐藏」可正常切换。
 
 ### 过滤器
 
@@ -242,7 +245,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string, params?: Record<string, string | number>): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 402 个 key）；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 478 个 key，覆盖 10 种图层全部 99 个字段标签）；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染；`params` 支持 `{name}` 与 `\{\{name\}\}` 占位符插值（例如 `{count} validation errors`、`Imported {name}`、`\{\{label\}\} row \{\{row\}\} X offset`）。
 - 界面操作控件统一使用内联 SVG `Icon`（包含新增的 `rotate-ccw`），不再使用 `✕`/`＋`/`↩`/`×` 等依赖系统字体的字形符号。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。

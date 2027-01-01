@@ -62,6 +62,12 @@ describe("getDataType 形态判断", () => {
     expect(getDataType(["#fff", "#000"], { type: "colorArray" })).toBe("value");
     expect(getDataType([1, 2], { type: "padding" })).toBe("value");
     expect(getDataType(["top", [0, 1]], { type: "variableAnchorOffsetCollection" })).toBe("value");
+    // 数组类属性的表达式必须先于数组字面量识别，否则会退回字面量输入
+    expect(getDataType(["literal", 335], { type: "numberArray" })).toBe("expression");
+    expect(getDataType(["literal", "#000000"], { type: "colorArray" })).toBe("expression");
+    expect(getDataType(["literal", ["center"]], { type: "array" })).toBe("expression");
+    expect(getDataType(["literal", ["center", [0, 0]]], { type: "variableAnchorOffsetCollection" })).toBe("expression");
+    expect(getDataType({ stops: [[6, "#000"], [10, "#fff"]] }, { type: "colorArray" })).toBe("zoom_function");
   });
 
   it("zoom 函数 / 数据函数 / 表达式", () => {
@@ -146,6 +152,17 @@ describe("在字面量 / 函数 / 表达式之间转换", () => {
   it("makeExpression / undoExpression / deleteExpression", () => {
     expect(makeExpression("#fff", colorSpec)).toEqual(["literal", "#fff"]);
     expect(makeExpression(undefined, numberSpec)).toEqual(["literal", 1]);
+    // 无默认值属性转表达式时生成类型安全、可通过样式规范校验的 literal 占位
+    expect(makeExpression(undefined, { type: "number" })).toEqual(["literal", 0]);
+    expect(makeExpression(undefined, { type: "color" })).toEqual(["literal", "#000000"]);
+    expect(makeExpression(undefined, { type: "resolvedImage" })).toEqual(["literal", ""]);
+    expect(makeExpression(undefined, { type: "enum", values: ["never", "always"] })).toEqual(["literal", "never"]);
+    expect(makeExpression(undefined, { type: "array", values: ["center", "left"] })).toEqual(["literal", ["center"]]);
+    expect(makeExpression(undefined, { type: "array" })).toEqual(["literal", [1, 1]]);
+    expect(makeExpression(undefined, { type: "variableAnchorOffsetCollection" })).toEqual([
+      "literal",
+      ["center", [0, 0]],
+    ]);
     expect(makeExpression({ type: "identity", property: "class" }, colorSpec)).toEqual(["get", "class"]);
     expect(makeExpression({ stops: [[6, 1], [10, 3]] }, numberSpec)).toEqual(
       ["interpolate", ["linear"], ["zoom"], 6, 1, 10, 3],

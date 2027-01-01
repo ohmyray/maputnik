@@ -241,7 +241,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身；传入 `params` 时会把文案中的 `{name}` 与 `\{\{name\}\}` 占位符替换为对应值（缺失参数保留原占位符），用于「找到 2 个地点」「3 个校验错误」等动态文案。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 402 个 key）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）；`ColorInput` 的取色对话框与滑块、`SpecValueInput` 未显式传 `ariaLabel` 时的字段默认名、`visibility` 枚举「显示/隐藏」、`FieldBlock` 带字段名的文档按钮 `aria-label`/`title`、访问令牌字段中文标签与文档链接、字体列表带行号输入/移除名称、过滤器/动态数组/锚点/全局状态的带行号重复控件、数据源布尔复选框（可见「是/否」）与经纬度坐标无障碍名称同样使用本地化词典。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 478 个 key，覆盖 10 种图层全部 99 个字段标签，字段标签与表达式编辑器无障碍名称不再残留英文）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）；`ColorInput` 的取色对话框与滑块、`SpecValueInput` 未显式传 `ariaLabel` 时的字段默认名、`visibility` 枚举「显示/隐藏」、`FieldBlock` 带字段名的文档按钮 `aria-label`/`title`、访问令牌字段中文标签与文档链接、字体列表带行号输入/移除名称、过滤器/动态数组/锚点/全局状态的带行号重复控件、数据源布尔复选框（可见「是/否」）与经纬度坐标无障碍名称同样使用本地化词典。
 
 ## 样式入口
 

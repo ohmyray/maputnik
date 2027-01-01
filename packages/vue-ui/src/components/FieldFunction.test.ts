@@ -55,6 +55,26 @@ describe("FieldFunction", () => {
     }]);
   });
 
+  it("无默认值属性转表达式使用类型安全的 literal 占位，撤销可正常恢复字面量", async () => {
+    const sortKeySpec = getFieldSpec(styleSpec, "fill", "fill-sort-key");
+    const wrapper = mountField(undefined, { fieldName: "fill-sort-key", fieldSpec: sortKeySpec });
+    expect(sortKeySpec.default).toBeUndefined();
+
+    await wrapper.find("[data-wd-key='convert-to-expression']").trigger("click");
+    expect(wrapper.emitted("update:modelValue")![0]).toEqual([["literal", 0]]);
+
+    await wrapper.setProps({ modelValue: ["literal", 0] });
+    await wrapper.find("[data-wd-key='undo-expression']").trigger("click");
+    expect(wrapper.emitted("update:modelValue")![1]).toEqual([0]);
+  });
+
+  it("无默认值属性的 literal 表达式撤销允许还原为 undefined", async () => {
+    const sortKeySpec = getFieldSpec(styleSpec, "fill", "fill-sort-key");
+    const wrapper = mountField(["literal", undefined], { fieldName: "fill-sort-key", fieldSpec: sortKeySpec });
+    await wrapper.find("[data-wd-key='undo-expression']").trigger("click");
+    expect(wrapper.emitted("update:modelValue")![0]).toEqual([undefined]);
+  });
+
   it("支持 elevation 参数的属性展示高程函数按钮并生成 elevation 表达式", async () => {
     const elevationSpec = {
       type: "color",

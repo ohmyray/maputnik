@@ -66,6 +66,28 @@ describe("LayerEditor", () => {
     ]);
   });
 
+  it("symbol 图层展示并切换常规布局分组中的 visibility", async () => {
+    const ctx = createTestContext(ensureStyleValidity({
+      version: 8,
+      id: "symbol-visibility-test",
+      sources: { places: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      layers: [{ id: "labels", type: "symbol", source: "places", layout: {} }],
+    } as any));
+    const wrapper = mountEditor(ctx, 0);
+    const field = wrapper.find("[data-wd-key='spec-field-container:visibility']");
+    expect(field.exists()).toBe(true);
+    expect(field.text()).toContain("显示");
+    expect(field.text()).toContain("隐藏");
+
+    const hideRadio = field.find("input[type='radio'][value='none']");
+    await hideRadio.setValue(true);
+    expect((ctx.style.layers[0].layout as any).visibility).toBe("none");
+
+    const showRadio = field.find("input[type='radio'][value='visible']");
+    await showRadio.setValue(true);
+    expect((ctx.style.layers[0].layout as any).visibility).toBe("visible");
+  });
+
   it("点击分组标题可以折叠与展开", async () => {
     const wrapper = mountEditor();
     const firstGroup = wrapper.findAll(".mut-group")[0];

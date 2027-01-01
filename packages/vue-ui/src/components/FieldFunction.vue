@@ -5,6 +5,8 @@ import {
   deleteExpression,
   getDataType,
   isDeepEqual,
+  isGetExpression,
+  isLiteralExpression,
   labelFromFieldName,
   makeDataFunction,
   makeElevationFunction,
@@ -71,11 +73,13 @@ function makeElevation() {
 }
 
 function undoExpr() {
-  const restored = undoExpression(props.modelValue);
-  if (restored !== undefined) {
-    isEditing.value = false;
-    emit("update:modelValue", restored);
+  // 与 React 版一致：只有字面量 / get 表达式可还原；还原结果本身可以是 undefined
+  // （例如无默认值属性上的 ["literal", undefined]），不能用 undefined 作为失败哨兵丢弃事件。
+  if (!isGetExpression(props.modelValue) && !isLiteralExpression(props.modelValue)) {
+    return;
   }
+  isEditing.value = false;
+  emit("update:modelValue", undoExpression(props.modelValue));
 }
 
 function deleteExpr() {

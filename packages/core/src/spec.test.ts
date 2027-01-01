@@ -57,7 +57,8 @@ describe("spec 推导逻辑", () => {
       "Icon_paint_properties",
       "jsoneditor",
     ]);
-    expect(symbolGroups[2].fields!.every(f => f.startsWith("symbol-"))).toBe(true);
+    expect(symbolGroups[2].fields!.every(f => f.startsWith("symbol-") || f === "visibility")).toBe(true);
+    expect(symbolGroups[2].fields).toContain("visibility");
     expect(symbolGroups[3].fields!.every(f => f.startsWith("text-"))).toBe(true);
 
     expect(getLayerEditorGroups("unknown-type").map(g => g.id)).toEqual(["layer", "filter", "jsoneditor"]);

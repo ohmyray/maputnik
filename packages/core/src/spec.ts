@@ -98,7 +98,7 @@ function getLayoutForSymbolType(): LayerEditorGroupDef[] {
       titleKey: "General layout properties",
       id: "General_layout_properties",
       type: "properties",
-      fields: Object.keys(styleSpec.layout_symbol).filter(f => f.startsWith("symbol-")),
+      fields: Object.keys(styleSpec.layout_symbol).filter(f => f.startsWith("symbol-") || f === "visibility"),
     },
     {
       titleKey: "Text layout properties",

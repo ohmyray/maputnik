@@ -96,7 +96,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 `ExpressionProperty.vue` 使用 CodeMirror 6 的 `JsonCodeEditor(lintType="expression")`：
 
 - JSON 语法与 `lintByType` / `lintExpression` 语义诊断、lint gutter；CodeMirror 内容区 `.cm-content` 的 `aria-label` 使用当前属性字段标签（如「背景色」），方便读屏用户确认正在编辑的属性。
-- 撤销表达式（`undo-expression`）与删除表达式（`delete-expression`）。
+- 撤销表达式（`undo-expression`）与删除表达式（`delete-expression`）；无默认值属性转表达式时会生成类型安全的合法 literal 占位（颜色 `#000000`、数字 `0`、枚举首个值、`resolvedImage` 空串、带选项的数组取首项、普通数组 `[1, 1]`、`variableAnchorOffsetCollection` 为 `["center", [0, 0]]`），不会出现非法的 `["literal", null]`，撤销可正常恢复占位字面量，删除回退到样式规范默认值。
+- 10 种图层共 159 个规范字段中，142 个带表达式/高程转换按钮（`FunctionButtons` 按 `zoom` / `elevation` 参数决定）；其余 17 个字段（各类型 `visibility`、`fill-layer-blend`、`line-layer-blend`、`line-gradient`、`heatmap-color`、`heatmap-geometry-mode`、`fill-extrusion-rounded-corner-distance`、`raster-layer-blend`）与 React 版一致不显示转换按钮。
 - 预设按钮区：渲染 `ctx.ui.expressionPresets` 中注册的预设，点击后调用 `preset.build(fieldSpec)` 并写回表达式值。应用内置「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个示例预设。
 
 ## 过滤器

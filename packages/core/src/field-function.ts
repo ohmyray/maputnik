@@ -1,4 +1,4 @@
-import { function as styleFunction } from "@maplibre/maplibre-gl-style-spec";
+import { function as styleFunction, isExpression } from "@maplibre/maplibre-gl-style-spec";
 import { sortNumerically } from "./helpers";
 import { findDefaultFromSpec, isVariableAnchorOffsetCollection } from "./spec-helper";
 import type {
@@ -78,6 +78,14 @@ export function getDataType(value: any, fieldSpec: FieldSpec = {}): FieldValueKi
     return "value";
   } else if (isPrimitive(value)) {
     return "value";
+  } else if (isZoomField(value)) {
+    return "zoom_function";
+  } else if (isDataField(value)) {
+    return "data_function";
+  } else if (isExpression(value)) {
+    // 表达式在形态上也是数组（如 ["literal", 335]），必须先于数组字面量判断，
+    // 否则 numberArray / array / colorArray 属性转换出的表达式会被误判回字面量输入。
+    return "expression";
   } else if (fieldSpec.type === "array" && isArrayOfPrimitives(value)) {
     return "value";
   } else if (fieldSpec.type === "numberArray" && isArrayOfPrimitives(value)) {
@@ -94,10 +102,6 @@ export function getDataType(value: any, fieldSpec: FieldSpec = {}): FieldValueKi
     isVariableAnchorOffsetCollection(value)
   ) {
     return "value";
-  } else if (isZoomField(value)) {
-    return "zoom_function";
-  } else if (isDataField(value)) {
-    return "data_function";
   }
   return "expression";
 }
@@ -170,7 +174,7 @@ export function makeExpression(value: any, fieldSpec: FieldSpec): any[] {
   if (isIdentityProperty(value)) {
     return ["get", value.property];
   }
-  return ["literal", value === undefined ? fieldSpec.default : value];
+  return ["literal", value === undefined ? findDefaultFromSpec(fieldSpec) : value];
 }
 
 /** 生成 elevation 表达式（用于 text-field 等支持 elevation 参数的属性）。 */
