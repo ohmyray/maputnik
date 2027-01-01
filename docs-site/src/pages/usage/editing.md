@@ -163,7 +163,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 工具栏 `nav:code-editor` 打开 `ModalCodeEditor.vue`：
 
 - 使用 CodeMirror 6 编辑整个样式 JSON，内容合法时实时提交（无需额外点击应用）。
-- 实时 JSON 语法与 style-spec 语义诊断（`lintByType` / `lintStyle`）。
+- 实时 JSON 语法与 style-spec 语义诊断（`JsonCodeEditor` 固定 `lint-type="style"`，由 `lintByType` / `lintStyle` 在编辑器中按错误路径标注）。
 - 提交前要求是对象且包含 `layers` 数组与 `sources` 对象，否则在弹窗内显示错误；合法对象会补齐 `version: 8`（缺少 `id` 时沿用当前样式 id）后调用 `ctx.style.updateStyle`。
 
 ## 校验错误与提示

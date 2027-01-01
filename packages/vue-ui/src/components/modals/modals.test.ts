@@ -972,12 +972,27 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     expect(wrapper.text()).toContain("将旋转角度增加15度。");
   });
 
+  it("ModalCodeEditor 使用 style 语义校验模式", () => {
+    const ctx = createTestContext();
+    const wrapper = mountWithCordis(ModalCodeEditor, ctx, {
+      stubs: {
+        JsonCodeEditor: {
+          name: "JsonCodeEditor",
+          props: ["modelValue", "lintType"],
+          template: "<div class='code-stub' :data-lint-type='lintType' />",
+        },
+      },
+    });
+    expect(wrapper.find(".code-stub").attributes("data-lint-type")).toBe("style");
+  });
+
   it("ModalCodeEditor 应用合法 JSON 样式，非法结构显示错误", async () => {
     const ctx = createTestContext();
     const wrapper = mountWithCordis(ModalCodeEditor, ctx, {
-      stubs: { JsonCodeEditor: { name: "JsonCodeEditor", props: ["modelValue"], template: "<div class='code-stub' />" } },
+      stubs: { JsonCodeEditor: { name: "JsonCodeEditor", props: ["modelValue", "lintType"], template: "<div class='code-stub' />" } },
     });
     const editor = wrapper.findComponent({ name: "JsonCodeEditor" });
+    expect(editor.props("lintType")).toBe("style");
     editor.vm.$emit("update:modelValue", { ...ctx.style.style, name: "Code Edited" });
     await nextTick();
     expect(ctx.style.style.name).toBe("Code Edited");

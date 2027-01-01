@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 /**
  * 完整样式 JSON 代码编辑器弹窗（对应 React 版 ModalCodeEditor.tsx）：
  * 直接编辑整个样式对象；只接受带 version / layers / sources 的合法 JSON。
+ * 编辑器使用 `lint-type="style"`，由 CodeMirror 通过 lintStyle 标出 style-spec 语义错误位置。
  */
 const emit = defineEmits<{ (e: "close"): void }>();
 
@@ -40,6 +41,6 @@ function onUpdate(value: unknown) {
   <ModalShell title="Code Editor" data-wd-key="modal:code-editor" size="lg" @close="emit('close')">
     <p class="mut-modal-hint">{{ t("Edit the complete style JSON. Changes are applied as soon as the JSON is valid.") }}</p>
     <p v-if="error" class="mut-modal-error maputnik-modal-error" role="alert">{{ error }}</p>
-    <JsonCodeEditor :model-value="style" lint-type="json" aria-label="Style JSON" @update:model-value="onUpdate" />
+    <JsonCodeEditor :model-value="style" lint-type="style" aria-label="Style JSON" @update:model-value="onUpdate" />
   </ModalShell>
 </template>

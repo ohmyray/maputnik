@@ -161,7 +161,7 @@ export interface ExpressionPresetContribution {
 | `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件 |
 | `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`） |
 | `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览、最多渲染 80 项与空态/继续输入提示 |
-| `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType` 与语义诊断） |
+| `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType`：`json` / `style` / `layer` / `expression`，接入 `lintByType` 语义诊断与 lint gutter） |
 | `FunctionButtons` | 字面量右侧的函数/表达式转换按钮组 |
 | `ExpressionProperty` | 表达式属性编辑器（CodeMirror + 撤销/删除 + 预设按钮） |
 | `ZoomFunctionPanel` | zoom 函数面板 |
@@ -183,7 +183,7 @@ export interface ExpressionPresetContribution {
 | `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮） |
 | `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键） |
 | `ModalDebug` | 调试选项弹窗 |
-| `ModalCodeEditor` | 整份样式代码编辑器弹窗 |
+| `ModalCodeEditor` | 整份样式代码编辑器弹窗（`JsonCodeEditor` 固定 `lintType="style"`，通过 `lintStyle` 标出 style-spec 语义错误） |
 
 ### 组件接口约定
 

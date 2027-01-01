@@ -26,9 +26,9 @@ Vue 版的目标是“功能颗粒度对齐 React 原版”，因此测试分为
 | `@maputnik/core` | 11 | 87 | 图层、属性函数、过滤器、校验、表达式 lint、样式工具、规范查询、urlopen / diff / hashStyle、PMTiles 源目录、source 模式识别、引擎目录与版本解析、访问令牌解析（Stadia `api_key` 幂等/查询串/替换与源目录 Token 注入） |
 | `@maputnik/cordis` | 2 | 20 | StyleService 提交/历史/选中/图层命令/源目录合并/diff infos、SpecService、sourceCatalogPlugin、assetCatalogPlugin |
 | `@maputnik/map` | 6 | 69 | MapService 生命周期、预览样式同步与 metadata 访问令牌解析（Stadia `api_key` / MapTiler `{key}`）、错误通道、相机/控件、要素事件、查询/投影、运行时目录探测、检查器/调试/搜索、Mapbox GL v3 与 1.13 / 1.13-webgl2 fork、PMTiles 全引擎、OpenLayers |
-| `@maputnik/vue-ui` | 26 | 179 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态、同名类型徽标去重与窄侧栏头部可访问标签）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏/重复与空 key 校验/JSON 字符串引号展示、快捷键帮助含全局状态、折叠分组保留选中图层、调试 maxZoom 关闭前 flush、画廊缩略图降级占位）、i18n 占位符插值与全套 SVG 图标、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
+| `@maputnik/vue-ui` | 26 | 180 | 全部输入控件、函数面板、过滤器、图层列表（含分组筛选、匹配计数、空态、同名类型徽标去重与窄侧栏头部可访问标签）、图层编辑器（含属性筛选与自动展开）、HighlightText 无包裹节点 DOM 契约与高亮、Layer options 菜单、全部弹窗与数据源编辑器（含数据源筛选、全局状态固定底栏/重复与空 key 校验/JSON 字符串引号展示、快捷键帮助含全局状态、折叠分组保留选中图层、调试 maxZoom 关闭前 flush、画廊缩略图降级占位）、i18n 占位符插值与全套 SVG 图标、代码编辑器 `ModalCodeEditor` 使用 `lint-type="style"` 的 style-spec 语义校验、自动补全 200 项/精灵 80 项上限与高亮滚动、字体/精灵、i18n、UiService 插件、data-wd-key 嵌套结构 |
 | `@maputnik/vue-app` | 7 | 47 | 演示样式、App 外壳（分栏/快捷键与弹窗打开时抑制后台字母键/URL/多弹窗/消息面板）、工具栏与溢出（含主题切换与持久化）、MapPreview（含搜索竞态/清空在途请求、组合框键盘导航与 ARIA 语义，含错误态不声明缺失 listbox）、useSidebarLayout（含分隔手柄预留）、toolbar-layout、useMapState；App/工具栏在 OpenLayers 下回退聚焦 `#skip-target-map` |
-| **合计** | **52** | **402** | 全部通过 |
+| **合计** | **52** | **403** | 全部通过 |
 
 新增测试后请同步更新本表与 `packages/README.md` 的测试统计。
 
@@ -63,7 +63,7 @@ mountWithCordis(Component, ctx, { props, slots, stubs });
 
 - 每个组件都有对应测试，多个小型输入组件可共享同一个测试文件（例如 `InputControls.test.ts`、`FieldInputs.test.ts`、`modals/modals.test.ts`，多数独立组件同目录为 `Component.test.ts`）。
 - 测试断言包括：渲染结构（标签、文档折叠、错误提示、按钮禁用态）、事件载荷（`emitted()` 校验）、组件 → Cordis 服务 → 状态变化的闭环（如点击图层列表后 `ctx.style.selectedLayerIndex` 变化）。
-- `JsonCodeEditor.vue` 在 happy-dom 下做真实 CodeMirror 6 冒烟；其他组件测试可用 `stubs: { JsonCodeEditor: ... }` 轻量替换。
+- `JsonCodeEditor.vue` 在 happy-dom 下做真实 CodeMirror 6 冒烟；`ModalCodeEditor` 测试断言其以 `lintType="style"` 挂载；其他组件测试可用 `stubs: { JsonCodeEditor: ... }` 轻量替换。无头 Chromium 回归需额外验证无效样式出现 `.cm-lint-marker-error` / `.cm-lintRange-error`、修复后标记清除。
 - 表达式预设等扩展点测试通过 `ctx.ui.registerExpressionPreset(...)` 注册、断言按钮出现与点击结果、注销后断言按钮消失。
 
 ### 应用层测试

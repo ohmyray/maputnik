@@ -200,7 +200,7 @@ export const layerStatsPlugin: Plugin.Object = {
 - `SpritePicker.vue`：搜索、键盘循环、空间不足向上翻转、36px 固定预览并适配 DPR 图集；最多渲染 80 个匹配项，超出时底部提示继续输入以缩小范围，无匹配显示空态，并补齐 `aria-activedescendant` / `aria-controls` / `aria-autocomplete` 与高亮项滚动可见。
 - `AutocompleteInput.vue`：组合框输入，大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭、空间不足向上翻转；最多渲染 200 个匹配项，超出时底部显示剩余数量提示，无匹配显示空态，高亮项通过 `scrollIntoView({ block: "nearest" })` 保持可见。
 - `UrlInput.vue`：输入过程中实时协议/CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue`，让打开弹窗可直接按 Enter 加载。
-- `JsonCodeEditor.vue`：CodeMirror 6 封装，支持 JSON 语法校验、`lintByType` 语义诊断与 lint gutter。
+- `JsonCodeEditor.vue`：CodeMirror 6 封装，支持 JSON 语法校验、`lintByType` 语义诊断与 lint gutter；`LayerEditor` 使用 `layer`、`ExpressionProperty` 使用 `expression`、`ModalCodeEditor` 使用 `style`。
 
 ### 函数与表达式
 

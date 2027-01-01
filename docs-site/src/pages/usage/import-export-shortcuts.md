@@ -41,7 +41,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 
 工具栏 `nav:code-editor` 打开 `ModalCodeEditor.vue`（键名 `modal:code-editor`）内嵌 CodeMirror 6：
 
-- 语法高亮 JSON、实时语法校验与 style-spec 语义诊断（`lintByType` / `lintStyle`）。
+- 语法高亮 JSON、实时语法校验与 style-spec 语义诊断（`JsonCodeEditor` 固定 `lint-type="style"`，通过 `lintByType` / `lintStyle` 在 CodeMirror 中按 `validateStyleMin` 的错误路径标出具体属性，例如 `layers[0].paint.background-color`）。
 - 可展开/收起诊断面板查看每条诊断的路径与说明。
 - 内容是对象且包含 `layers` 数组与 `sources` 对象时实时调用 `ctx.style.updateStyle` 提交（自动补齐 `version: 8`，缺少 `id` 时沿用当前样式 id）；结构不合法时在弹窗内显示错误。
 - 弹窗错误元素带 `maputnik-modal-error` 类。

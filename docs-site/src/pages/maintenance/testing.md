@@ -29,9 +29,9 @@ npm run vue:build
 | `@maputnik/core` | 11 | 87 |
 | `@maputnik/cordis` | 2 | 20 |
 | `@maputnik/map` | 6 | 69 |
-| `@maputnik/vue-ui` | 26 | 179 |
+| `@maputnik/vue-ui` | 26 | 180 |
 | `@maputnik/vue-app` | 7 | 47 |
-| **合计** | **52** | **402** |
+| **合计** | **52** | **403** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 
@@ -85,6 +85,7 @@ npm run typecheck -w @maputnik/vue-app
 | URL 与打开导出 | `modal` / `view` / `layer` 参数恢复与哈希校验、`?style=`、保存/另存为/HTML 导出 |
 | 地图引擎 | MapLibre、Mapbox v3（缺令牌/填令牌）、1.13、1.13-webgl2、OpenLayers 的挂载、控件、投影、调试、PMTiles、运行时字段补全 |
 | 访问令牌 | `metadata` 四个 token 在地图请求（含 Stadia `?api_key=`）与源目录请求中的注入、设置内更新令牌即时生效、不写回原始样式、导出写回与剥离 |
+| 代码编辑器 lint | `ModalCodeEditor` 以 `lint-type="style"` 挂载，输入 `background-color: 123` 等非法样式属性时 CodeMirror 显示语义诊断、工具栏显示校验错误；修复后标记清除且样式生效 |
 | 文档站 | 导航、搜索、深浅色主题、窄屏侧栏、代码块复制、404、构建产物（见下节） |
 
 ### 文档站验证
