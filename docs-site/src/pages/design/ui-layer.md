@@ -207,6 +207,8 @@ export const layerStatsPlugin: Plugin.Object = {
 - `FieldFunction.vue` 根据值形态分派字面量 / zoom 函数 / 数据函数 / 表达式，并通过 `FunctionButtons.vue` 提供转换按钮。
 - `getDataType` 先识别 zoom / 数据函数与 style-spec 表达式（`isExpression`），再判断数组 / padding / variableAnchorOffsetCollection 字面量；因此 `numberArray` / `colorArray` / `array` 属性转换出的 `["literal", …]` 表达式以及 `colorArray` 的 zoom 函数不会被误判回字面量输入，表达式编辑器可正常打开。
 - `ZoomFunctionPanel.vue` / `DataFunctionPanel.vue` 分别编辑 zoom 与数据函数：类型、base、属性/默认值、停靠点表与转换按钮。
+- 函数互转与停靠点编辑使用空值合并（`??`）而非真值判断，字面量或停靠点输出为 `0`、`false`、空串时不会被规范默认值吞掉；数据函数 `default` 为 `0`/`false` 时也保留（只有 `undefined`/`null`/空串才删除字段）。
+- 两个函数面板的停靠点行使用稳定 key（对应 React 版 `ZoomProperty` / `DataProperty` 的 stop refs）：修改 zoom 使停靠点按 zoom 重排时，行 DOM、聚焦中的输入框与输出值跟随原停靠点移动，不会出现显示值串行或两行显示同一 zoom。
 - `ExpressionProperty.vue` 集成 CodeMirror 表达式编辑器、撤销/删除表达式按钮和 `ctx.ui.expressionPresets` 预设按钮区。
 - 无默认值属性（如 `fill-outline-color`、`fill-pattern`、`fill-sort-key`、`line-dasharray`、`icon-overlap`、`text-variable-anchor`、`text-variable-anchor-offset`、`text-writing-mode`、`fill-extrusion-roof-*`、`background-pattern`）转表达式时，`makeExpression` 通过 `findDefaultFromSpec` 按规范类型生成合法 literal 占位：颜色 `#000000`、数字 `0`、布尔 `false`、枚举取第一个可选值、`resolvedImage` 为 `""`、带 `values` 的数组取 `[第一个值]`、普通数组 `[1, 1]`、`variableAnchorOffsetCollection` 为 `["center", [0, 0]]`；避免生成样式校验报错的 `["literal", null]`，撤销/删除表达式也可正常回到字面量或规范默认值。
 - `symbol` 图层的常规布局分组包含 `visibility`（React 版按 `symbol-` 前缀过滤会漏掉该字段），可见性单选「显示/隐藏」可正常切换。

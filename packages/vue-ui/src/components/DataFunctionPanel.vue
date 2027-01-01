@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   addStop,
   changeDataFunctionType,
@@ -11,6 +11,7 @@ import {
   labelFromFieldName,
   makeZoomFunction,
   setDataStop,
+  sortNumerically,
   styleSpec,
 } from "@maputnik/core";
 import type { DataFunctionValue, FieldSpec } from "@maputnik/core";
@@ -44,6 +45,22 @@ const currentType = computed(() => props.modelValue?.type ?? getFieldFunctionTyp
 const functionTypes = computed(() => getDataFunctionTypes(props.fieldSpec));
 const stops = computed(() => props.modelValue?.stops);
 
+// 与 React 版 DataProperty 的 refs 一致：每行持有稳定 key，停靠点按 zoom 重排时
+// key 跟随停靠点移动，保持聚焦输入框与显示值绑定到正确的停靠点。
+let stopKeySeed = 0;
+const nextStopKey = () => `stop-${++stopKeySeed}`;
+const rowKeys = ref<string[]>([]);
+
+function syncRowKeys(length: number) {
+  if (rowKeys.value.length < length) {
+    rowKeys.value.push(...Array.from({ length: length - rowKeys.value.length }, nextStopKey));
+  } else if (rowKeys.value.length > length) {
+    rowKeys.value.splice(length);
+  }
+}
+
+watch(() => stops.value?.length ?? 0, syncRowKeys, { immediate: true });
+
 function onTypeChange(event: Event) {
   const nextType = (event.target as HTMLSelectElement).value;
   if (nextType === "interpolate") {
@@ -75,6 +92,17 @@ function stopLevel(stop: any): string | number {
 
 function onZoomChange(idx: number, zoom: number | undefined) {
   const stop = stops.value![idx];
+  const current = stops.value!;
+  const entries = current.map((item, index) => {
+    const itemZoom = typeof item[0] === "object" && item[0] !== null ? item[0].zoom : item[0];
+    return {
+      zoom: index === idx ? (zoom === undefined ? 0 : zoom) : itemZoom,
+      key: rowKeys.value[index],
+      index,
+    };
+  });
+  entries.sort((a, b) => sortNumerically(a.zoom, b.zoom) || a.index - b.index);
+  rowKeys.value = entries.map(entry => entry.key);
   emit(
     "update:modelValue",
     setDataStop(props.modelValue, props.fieldSpec, idx, { zoom, value: stopLevel(stop) }, stop[1]),
@@ -102,10 +130,12 @@ function onOutputChange(idx: number, value: unknown) {
 }
 
 function onDeleteStop(idx: number) {
+  rowKeys.value.splice(idx, 1);
   emit("update:modelValue", deleteStop(props.modelValue, idx));
 }
 
 function onAddStop() {
+  rowKeys.value.push(nextStopKey());
   emit("update:modelValue", addStop(props.modelValue));
 }
 </script>
@@ -173,7 +203,7 @@ function onAddStop() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(stop, idx) in stops" :key="idx">
+          <tr v-for="(stop, idx) in stops" :key="rowKeys[idx] ?? idx">
             <td>
               <NumberInput
                 :model-value="stopZoom(stop)"

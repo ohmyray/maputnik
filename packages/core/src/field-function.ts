@@ -228,7 +228,7 @@ export function makeZoomFunction(value: any, fieldSpec: FieldSpec): ZoomFunction
       const result: ZoomFunctionValue = {
         stops: value.stops.map((stop: any) => [
           stop[0] !== null && typeof stop[0] === "object" ? stop[0].zoom : stop[0],
-          stop[1] || fallback,
+          stop[1] ?? fallback,
         ]),
       };
       if (value.base !== undefined) result.base = value.base;
@@ -244,7 +244,7 @@ export function makeZoomFunction(value: any, fieldSpec: FieldSpec): ZoomFunction
     return result;
   }
 
-  const initial = value || fallback;
+  const initial = value ?? fallback;
   return {
     stops: [
       [6, initial],
@@ -275,13 +275,13 @@ export function makeDataFunction(value: any, fieldSpec: FieldSpec): DataFunction
           zoom: stop[0] !== null && typeof stop[0] === "object" ? stop[0].zoom : stop[0],
           value: stopValue,
         },
-        stop[1] || fallback,
+        stop[1] ?? fallback,
       ]);
     }
   } else {
     result.stops = [
-      [{ zoom: 6, value: stopValue }, value || fallback],
-      [{ zoom: 10, value: stopValue }, value || fallback],
+      [{ zoom: 6, value: stopValue }, value ?? fallback],
+      [{ zoom: 10, value: stopValue }, value ?? fallback],
     ];
   }
 
@@ -344,7 +344,8 @@ export function changeDataProperty(
   propVal: any,
 ): DataFunctionValue {
   const changed: any = { ...value };
-  if (propVal) {
+  // 只把空值（undefined / null / ""）视为删除；0 与 false 是合法默认值
+  if (propVal !== undefined && propVal !== null && propVal !== "") {
     changed[propName] = propVal;
   } else {
     delete changed[propName];

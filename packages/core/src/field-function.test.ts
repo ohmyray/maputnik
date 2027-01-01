@@ -111,6 +111,47 @@ describe("在字面量 / 函数 / 表达式之间转换", () => {
   it("makeZoomFunction 从字面量生成两端停靠点", () => {
     expect(makeZoomFunction("#fff", colorSpec)).toEqual({ stops: [[6, "#fff"], [10, "#fff"]] });
     expect(makeZoomFunction(undefined, numberSpec)).toEqual({ stops: [[6, 1], [10, 1]] });
+    // falsy 字面量（0 / false / 空串）不能被规范默认值吞掉
+    expect(makeZoomFunction(0, numberSpec)).toEqual({ stops: [[6, 0], [10, 0]] });
+    expect(makeZoomFunction(false, { ...numberSpec, type: "boolean", default: true })).toEqual({
+      stops: [[6, false], [10, false]],
+    });
+    expect(makeDataFunction(0, numberSpec)).toMatchObject({
+      stops: [
+        [{ zoom: 6, value: 0 }, 0],
+        [{ zoom: 10, value: 0 }, 0],
+      ],
+    });
+  });
+
+  it("函数互转保留输出值为 0 / false / 空串的停靠点", () => {
+    const data: DataFunctionValue = {
+      type: "interval",
+      property: "rank",
+      stops: [
+        [{ zoom: 4, value: 0 }, 0],
+        [{ zoom: 8, value: 1 }, 0.5],
+      ],
+    };
+    expect(makeZoomFunction(data, numberSpec)).toEqual({ stops: [[4, 0], [8, 0.5]] });
+
+    const zoom: ZoomFunctionValue = { stops: [[4, 0], [8, 0.5]] };
+    expect(makeDataFunction(zoom, numberSpec).stops).toEqual([
+      [{ zoom: 4, value: 0 }, 0],
+      [{ zoom: 8, value: 0 }, 0.5],
+    ]);
+
+    const boolSpec: FieldSpec = {
+      type: "boolean",
+      default: true,
+      expression: { interpolated: false, parameters: ["zoom", "feature"] },
+      "property-type": "data-driven",
+    };
+    expect(makeZoomFunction(false, boolSpec)).toEqual({ stops: [[6, false], [10, false]] });
+    expect(makeDataFunction(false, boolSpec).stops).toEqual([
+      [{ zoom: 6, value: "" }, false],
+      [{ zoom: 10, value: "" }, false],
+    ]);
   });
 
   it("makeZoomFunction 从数据函数转换并保留 base", () => {
@@ -236,6 +277,11 @@ describe("停靠点编辑", () => {
     expect(changed.property).toBe("kind");
     expect(changeDataProperty(changed, "property", "")).not.toHaveProperty("property");
     expect(changeDataProperty(base, "default", "#abc").default).toBe("#abc");
+    // 0 与 false 默认值必须保留
+    expect(changeDataProperty(base, "default", 0).default).toBe(0);
+    expect(changeDataProperty(base, "default", false).default).toBe(false);
+    expect(changeDataProperty(base, "default", "")).not.toHaveProperty("default");
+    expect(changeDataProperty(base, "default", undefined)).not.toHaveProperty("default");
 
     expect(changeFunctionBase(base, 1.5).base).toBe(1.5);
     expect(changeFunctionBase({ ...base, base: 1.5 }, undefined)).not.toHaveProperty("base");

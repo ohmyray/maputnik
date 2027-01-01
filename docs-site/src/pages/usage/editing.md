@@ -75,7 +75,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 - 函数类型：默认 `interpolate`；对可数据驱动的字段，下拉列出 `interpolate` / `categorical` / `interval` / `exponential` / `identity`（由 `getZoomFunctionTypes` 决定），选择非 `interpolate` 类型会触发 `convert-to-data` 转为数据函数
 - `base` 参数（`function-base` 与嵌套 `spec-field:base` / `spec-field-input:base`）
-- zoom 停靠点表：增、删、改（缩放级别与输出值）
+- zoom 停靠点表：增、删、改（缩放级别与输出值）；按 zoom 重排时行跟随停靠点移动，`0`/`false`/空串输出在函数互转时保持不变
 - 转为数据函数（`convert-to-data`）/ 转为表达式（`convert-to-expression`）按钮
 
 行包装块使用 `function-type` / `function-base` 键名，与 React 版结构一致。
@@ -86,7 +86,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 - 函数类型：`getDataFunctionTypes` 返回 `categorical` / `interval` / `identity`；若字段支持插值则额外提供 `interpolate` 与 `exponential`，选择 `interpolate` 会触发 `convert-to-zoom` 转为 zoom 函数
 - `base`（`identity` 类型隐藏）、`property`（要素属性名，`function-property`）、`default`（默认值，`function-default`）
-- 停靠点表：属性值 → 输出值，可增删改
+- 停靠点表：属性值 → 输出值，可增删改；按 zoom 重排时行跟随停靠点移动，`default` 为 `0`/`false` 时保留；字面量 `0`/`false`/空串转数据函数或缩放函数时不会被规范默认值替换
 - 转为表达式（`convert-to-expression`）按钮
 
 `property` 输入带自动补全，候选项来自当前图层的 source 字段目录（TileJSON + 运行时探测字段）。

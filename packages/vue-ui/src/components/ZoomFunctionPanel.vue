@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   addStop,
   changeFunctionBase,
@@ -7,6 +7,7 @@ import {
   getZoomFunctionTypes,
   labelFromFieldName,
   setZoomStop,
+  sortNumerically,
   styleSpec,
 } from "@maputnik/core";
 import type { FieldSpec, ZoomFunctionValue } from "@maputnik/core";
@@ -39,6 +40,22 @@ const functionTypes = computed(() => getZoomFunctionTypes(props.fieldSpec));
 const label = computed(() => t(labelFromFieldName(props.fieldName)));
 const stops = computed(() => props.modelValue?.stops ?? []);
 
+// 与 React 版 ZoomProperty 的 stop refs 一致：每行持有稳定 key，停靠点按 zoom
+// 重排时 key 跟随停靠点移动，使聚焦中的输入框随行移动且显示值不会串行。
+let stopKeySeed = 0;
+const nextStopKey = () => `stop-${++stopKeySeed}`;
+const rowKeys = ref<string[]>([]);
+
+function syncRowKeys(length: number) {
+  if (rowKeys.value.length < length) {
+    rowKeys.value.push(...Array.from({ length: length - rowKeys.value.length }, nextStopKey));
+  } else if (rowKeys.value.length > length) {
+    rowKeys.value.splice(length);
+  }
+}
+
+watch(() => stops.value.length, syncRowKeys, { immediate: true });
+
 function onTypeChange(event: Event) {
   const type = (event.target as HTMLSelectElement).value;
   if (type !== "interpolate") {
@@ -51,7 +68,15 @@ function onBaseChange(value: unknown) {
 }
 
 function onZoomChange(idx: number, zoom: number | undefined) {
-  emit("update:modelValue", setZoomStop(props.modelValue, idx, zoom, stops.value[idx][1]));
+  const current = stops.value;
+  const entries = current.map((stop, index) => ({
+    zoom: index === idx ? zoom : stop[0],
+    key: rowKeys.value[index],
+    index,
+  }));
+  entries.sort((a, b) => sortNumerically(a.zoom as number, b.zoom as number) || a.index - b.index);
+  rowKeys.value = entries.map(entry => entry.key);
+  emit("update:modelValue", setZoomStop(props.modelValue, idx, zoom, current[idx][1]));
 }
 
 function onOutputChange(idx: number, value: unknown) {
@@ -59,10 +84,12 @@ function onOutputChange(idx: number, value: unknown) {
 }
 
 function onDeleteStop(idx: number) {
+  rowKeys.value.splice(idx, 1);
   emit("update:modelValue", deleteStop(props.modelValue, idx));
 }
 
 function onAddStop() {
+  rowKeys.value.push(nextStopKey());
   emit("update:modelValue", addStop(props.modelValue));
 }
 </script>
@@ -106,7 +133,7 @@ function onAddStop() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(stop, idx) in stops" :key="idx">
+          <tr v-for="(stop, idx) in stops" :key="rowKeys[idx] ?? idx">
             <td>
               <NumberInput
                 :model-value="typeof stop[0] === 'number' ? stop[0] : undefined"

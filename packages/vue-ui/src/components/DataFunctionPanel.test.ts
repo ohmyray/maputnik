@@ -77,6 +77,23 @@ describe("DataFunctionPanel", () => {
     expect(wrapper.emitted("update:modelValue")![2]).toEqual([{ ...categoricalValue, default: "#123456" }]);
   });
 
+  it("修改 zoom 触发重排时稳定 key 跟随停靠点，输入值/输出值不会串行", async () => {
+    const wrapper = mountPanel();
+    const zoomInput = wrapper.findAll(".mut-stops-table tbody tr")[0].find(".mut-number-input");
+    await zoomInput.trigger("focus");
+    await zoomInput.setValue("12");
+    const emitted = wrapper.emitted("update:modelValue")![0][0] as DataFunctionValue;
+    expect(emitted.stops).toEqual([
+      [{ zoom: 10, value: "b" }, "#00ff00"],
+      [{ zoom: 12, value: "a" }, "#ff0000"],
+    ]);
+
+    await wrapper.setProps({ modelValue: emitted });
+    const rows = wrapper.findAll(".mut-stops-table tbody tr");
+    expect(rows.map(row => row.findAll("input").map(input => (input.element as HTMLInputElement).value)))
+      .toEqual([["10", "b", "#00ff00"], ["12", "a", "#ff0000"]]);
+  });
+
   it("停靠点：修改 zoom、输入值、输出值，添加与删除", async () => {
     const wrapper = mountPanel();
 

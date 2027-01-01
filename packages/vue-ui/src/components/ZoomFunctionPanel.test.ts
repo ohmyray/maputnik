@@ -66,6 +66,20 @@ describe("ZoomFunctionPanel", () => {
     expect(wrapper.emitted("update:modelValue")![0]).toEqual([{ stops: [[0, 1], [10, 5]] }]);
   });
 
+  it("修改 zoom 触发重排时稳定 key 跟随停靠点，聚焦输入值不会串行", async () => {
+    const wrapper = mountPanel();
+    const zoomInput = wrapper.findAll(".mut-stops-table tbody tr")[0].find(".mut-number-input");
+    await zoomInput.trigger("focus");
+    await zoomInput.setValue("12");
+    const emitted = wrapper.emitted("update:modelValue")![0][0] as ZoomFunctionValue;
+    expect(emitted.stops).toEqual([[10, 5], [12, 1]]);
+
+    await wrapper.setProps({ modelValue: emitted });
+    const rows = wrapper.findAll(".mut-stops-table tbody tr");
+    expect(rows.map(row => row.findAll("input").map(input => (input.element as HTMLInputElement).value)))
+      .toEqual([["10", "5"], ["12", "1"]]);
+  });
+
   it("添加停靠点、删除停靠点（只剩一个时退化为输出值）", async () => {
     const wrapper = mountPanel();
     const addButton = wrapper.findAll(".mut-function__toolbox .mut-btn")[0];
