@@ -101,7 +101,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 - 左上角搜索框（`map-search-input` / `map-search-submit`）：输入地名后调用 `ctx.map.search()`，结果列表使用 `map-search-result:<index>`；点击结果飞行定位（`flyToSearchResult`）。
 - 自定义缩放读数与导航控件由 `MapService` 统一创建：MapLibre 为 `maplibre:ctrl-zoom`，Mapbox GL 引擎为 `mapboxgl:ctrl-zoom`。
 - 检查器徽标 `map-inspect-badge`：在检查器模式下显示。
-- 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看要素属性。
+- 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看要素属性。弹窗默认出现在点击点右下侧，靠近地图右/下边缘时自动翻转到另一侧并钳制在地图容器内（窄面板下最大宽高同步收敛到容器可用空间）；地图平移/缩放后按要素经纬度重新投影并跟随锚点，锚点移出地图可视区域时自动关闭弹窗。
 - 地图错误提示：例如 Mapbox v3 缺少访问令牌时，会显示本地化指引而不是创建空白地图。
 - 地图画布容器带 `maplibre:map` / `maplibre:container` 键名。
 

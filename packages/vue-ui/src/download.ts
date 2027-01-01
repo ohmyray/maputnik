@@ -14,6 +14,11 @@ export function downloadText(filename: string, content: string, mimeType = "text
     anchor.click();
   } finally {
     anchor.remove();
-    if (typeof urlAPI.revokeObjectURL === "function") urlAPI.revokeObjectURL(href);
+    // 延迟释放 object URL，避免 Safari/Firefox 在下载真正开始前就撤销 URL 导致下载失败。
+    const revoke = () => {
+      if (typeof urlAPI.revokeObjectURL === "function") urlAPI.revokeObjectURL(href);
+    };
+    if (typeof setTimeout === "function") setTimeout(revoke, 0);
+    else revoke();
   }
 }

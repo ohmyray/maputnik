@@ -4,6 +4,7 @@ import { Icon, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { featureColor, MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR } from "@maputnik/map";
 import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
 import { useMapState } from "../composables/useMapState";
+import { positionMapPopup } from "../map-popup";
 
 /**
  * 地图预览面板（应用级插件注册到右侧区域）。
@@ -27,10 +28,16 @@ type PopupState = {
   kind: "layer" | "feature";
   x: number;
   y: number;
+  lngLat: [number, number];
   features: MapFeatureInfo[];
 };
 
+const previewEl = ref<HTMLDivElement | null>(null);
+const popupEl = ref<HTMLDivElement | null>(null);
+const popupPosition = ref({ left: 4, top: 4 });
 const popup = ref<PopupState | null>(null);
+let popupResizeObserver: ResizeObserver | null = null;
+let previewResizeObserver: ResizeObserver | null = null;
 /** 检查器模式点击要素后固定弹窗，避免悬停移动时弹窗跟随指针导致无法点击关闭/查看。 */
 let inspectHoverBlocked = false;
 let offs: Array<() => void> = [];
@@ -224,10 +231,33 @@ const featureRows = computed(() => {
 const popupStyle = computed(() => {
   if (!popup.value) return {};
   return {
-    left: `${Math.max(4, popup.value.x + 12)}px`,
-    top: `${Math.max(4, popup.value.y + 12)}px`,
+    left: `${popupPosition.value.left}px`,
+    top: `${popupPosition.value.top}px`,
   };
 });
+
+function refreshPopupPosition(current = popup.value) {
+  if (!current) return;
+  popupPosition.value = positionMapPopup(
+    { x: current.x, y: current.y },
+    {
+      width: popupEl.value?.offsetWidth ?? 0,
+      height: popupEl.value?.offsetHeight ?? 0,
+    },
+    {
+      width: previewEl.value?.clientWidth ?? 0,
+      height: previewEl.value?.clientHeight ?? 0,
+    },
+  );
+}
+
+function setPopup(next: PopupState) {
+  popup.value = next;
+  refreshPopupPosition(next);
+  void nextTick(() => {
+    if (popup.value === next) refreshPopupPosition(next);
+  });
+}
 
 function resetPopup() {
   popup.value = null;
@@ -247,20 +277,22 @@ function handleClick(event: MapFeatureEvent) {
   if (ctx.map.inspectModeEnabled) {
     // 对应 React 版 maplibre-gl-inspect 的 blockHoverPopupOnClick：点击后固定属性弹窗。
     inspectHoverBlocked = true;
-    popup.value = {
+    setPopup({
       kind: "feature",
       x: event.point.x,
       y: event.point.y,
+      lngLat: event.lngLat,
       features: event.features,
-    };
+    });
     return;
   }
-  popup.value = {
+  setPopup({
     kind: "layer",
     x: event.point.x,
     y: event.point.y,
+    lngLat: event.lngLat,
     features: event.features,
-  };
+  });
 }
 
 function handleHover(event: MapFeatureEvent | null) {
@@ -269,18 +301,52 @@ function handleHover(event: MapFeatureEvent | null) {
     if (popup.value?.kind === "feature") popup.value = null;
     return;
   }
-  popup.value = {
+  setPopup({
     kind: "feature",
     x: event.point.x,
     y: event.point.y,
+    lngLat: event.lngLat,
     features: event.features,
-  };
+  });
 }
+
+/** 地图平移/缩放后按经纬度重新投影弹窗锚点；锚点移出地图可视区域时关闭弹窗。 */
+function syncPopupToMap() {
+  const current = popup.value;
+  if (!current) return;
+  const projected = ctx.map.project(current.lngLat);
+  if (!projected) {
+    resetPopup();
+    return;
+  }
+  const width = previewEl.value?.clientWidth ?? 0;
+  const height = previewEl.value?.clientHeight ?? 0;
+  if (
+    width > 0 && height > 0
+    && (projected.x < 0 || projected.y < 0 || projected.x > width || projected.y > height)
+  ) {
+    resetPopup();
+    return;
+  }
+  const next = { ...current, x: projected.x, y: projected.y };
+  popup.value = next;
+  refreshPopupPosition(next);
+}
+
+watch(popupEl, (element) => {
+  popupResizeObserver?.disconnect();
+  popupResizeObserver = null;
+  if (element && typeof ResizeObserver !== "undefined") {
+    popupResizeObserver = new ResizeObserver(() => refreshPopupPosition());
+    popupResizeObserver.observe(element);
+  }
+});
 
 onMounted(() => {
   offs = [
     ctx.on("map/click", handleClick),
     ctx.on("map/hover", handleHover),
+    ctx.on("map/view", syncPopupToMap),
     ctx.on("map/mode", () => {
       resetPopup();
     }),
@@ -289,6 +355,12 @@ onMounted(() => {
       ctx.map.addNavigationControl("top-right");
     }),
   ];
+  if (previewEl.value && typeof ResizeObserver !== "undefined") {
+    previewResizeObserver = new ResizeObserver(() => {
+      if (popup.value) refreshPopupPosition();
+    });
+    previewResizeObserver.observe(previewEl.value);
+  }
   if (container.value) {
     void ctx.map.attach(container.value).then(() => {
       ctx.map.addNavigationControl("top-right");
@@ -299,6 +371,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   offs.forEach(off => off());
   offs = [];
+  popupResizeObserver?.disconnect();
+  popupResizeObserver = null;
+  previewResizeObserver?.disconnect();
+  previewResizeObserver = null;
   ctx.map.detach();
 });
 
@@ -308,7 +384,7 @@ function closeMapError() {
 </script>
 
 <template>
-  <div id="skip-target-map" tabindex="-1" class="mut-map-preview" data-wd-key="map-preview-panel">
+  <div id="skip-target-map" ref="previewEl" tabindex="-1" class="mut-map-preview" data-wd-key="map-preview-panel">
     <div class="mut-map-preview__map" data-wd-key="maplibre:map">
       <div ref="container" class="mut-map-preview__canvas" role="region" :aria-label="t('Map view')" data-wd-key="maplibre:container"></div>
     </div>
@@ -378,6 +454,7 @@ function closeMapError() {
 
     <div
       v-if="popup"
+      ref="popupEl"
       class="mut-map-popup"
       :class="`mut-map-popup--${popup.kind}`"
       :style="popupStyle"

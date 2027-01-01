@@ -25,6 +25,9 @@ export type {
 export { getLanguage, locale, setLanguage, supportedLanguages, t, zh } from "./i18n";
 export type { SupportedLanguage } from "./i18n";
 
+// 浏览器下载辅助
+export { downloadText } from "./download";
+
 // 组件
 export { default as Icon } from "./components/Icon.vue";
 export { default as FieldBlock } from "./components/FieldBlock.vue";

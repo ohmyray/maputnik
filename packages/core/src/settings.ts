@@ -115,16 +115,37 @@ export function serializeExportStyle(style: StyleSpecificationWithId): string {
   return format(stripAccessTokens(replaceAccessTokens(style)) as any);
 }
 
-/** 由样式名生成导出文件名（对应 React 版 ModalExport 的 slugify 规则）。 */
+function stripControlChars(value: string): string {
+  let result = "";
+  for (const ch of value) {
+    if (ch.charCodeAt(0) >= 0x20) result += ch;
+  }
+  return result;
+}
+
+/** 清理跨平台（Windows / macOS / Linux）文件名中的非法字符与保留名。 */
+function sanitizeFileBaseName(value: string): string {
+  const cleaned = stripControlChars(value)
+    .replace(/[<>:"/\\|?*]/g, "")
+    .replace(/[. ]+$/g, "");
+  if (!cleaned) return "";
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(cleaned) ? `_${cleaned}` : cleaned;
+}
+
+/**
+ * 由样式名生成导出文件名（对应 React 版 ModalExport 的 slugify 规则），
+ * 并移除 Windows / macOS / Linux 文件名非法字符与 Windows 保留设备名。
+ */
 export function exportBaseName(style: StyleSpecificationWithId): string {
   if (style.name) {
-    const slug = style.name
+    const slug = stripControlChars(style.name)
       .toLowerCase()
-      .replace(/[*\-+~.()'"!:]/g, "")
+      .replace(/[*\-+~.()'"!:<>"/\\|?*]/g, "")
       .replace(/\s+/g, "_");
-    if (slug) return slug;
+    const safeSlug = sanitizeFileBaseName(slug);
+    if (safeSlug) return safeSlug;
   }
-  return style.id || "style";
+  return sanitizeFileBaseName(String(style.id || "")) || "style";
 }
 
 export type ExportHtmlOptions = { maplibreVersion?: string };

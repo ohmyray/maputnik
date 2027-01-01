@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Icon, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { Icon, downloadText, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { exportBaseName, serializeExportStyle } from "@maputnik/core";
 import pkg from "../../../../package.json";
 import logoUrl from "../assets/maputnik-logo.svg";
 import { useTheme } from "../composables/useTheme";
@@ -119,16 +120,8 @@ async function onFileChange(event: Event) {
 }
 
 function exportStyle() {
-  const data = JSON.stringify(state.style.value, null, 2);
-  const blob = new Blob([data], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${state.style.value.id || "style"}.json`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
+  const name = `${exportBaseName(state.style.value)}.json`;
+  downloadText(name, serializeExportStyle(state.style.value), "application/json");
   flash(t("Exported JSON"));
 }
 

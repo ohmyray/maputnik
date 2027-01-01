@@ -585,8 +585,8 @@ body {
   position: absolute;
   z-index: 5;
   min-width: 160px;
-  max-width: 300px;
-  max-height: 280px;
+  max-width: min(300px, calc(100% - 8px));
+  max-height: min(280px, calc(100% - 8px));
   padding: 8px 22px 8px 8px;
   border: 1px solid var(--mut-border);
   border-radius: var(--mut-radius);

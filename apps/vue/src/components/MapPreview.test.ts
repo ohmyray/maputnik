@@ -17,6 +17,7 @@ class FakeMap {
   readonly cameraCalls: Array<[string, any]> = [];
   features: any[] = [];
   beforeQueryFeatures: (() => void) | undefined;
+  projectResult: { x: number; y: number } | null = { x: 0, y: 0 };
   removed = 0;
   zoom: number;
   center: { lng: number; lat: number };
@@ -87,7 +88,7 @@ class FakeMap {
   }
 
   project() {
-    return { x: 0, y: 0 };
+    return this.projectResult;
   }
 
   unproject() {
@@ -311,6 +312,36 @@ describe("MapPreview 组件", () => {
     // 点击空白关闭
     map.features = [];
     map.emit("click", { point: { x: 10, y: 10 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    expect(wrapper.find("[data-wd-key='feature-layer-popup']").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("地图平移/缩放后弹窗跟随要素锚点投影，锚点移出可视区域时关闭", async () => {
+    const { ctx, getMap } = createCtx();
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    const layer = ctx.style.layers[1] as any;
+    map.features = [
+      { id: 1, source: layer.source, sourceLayer: "places", layer: { id: layer.id, type: layer.type, source: layer.source }, properties: { name: "A" } },
+    ];
+    map.emit("click", { point: { x: 40, y: 50 }, lngLat: { lng: 113.3, lat: 23.1 } });
+    await nextTick();
+    const popup = wrapper.find("[data-wd-key='feature-layer-popup']");
+    expect(popup.exists()).toBe(true);
+    expect(popup.attributes("style")).toContain("left: 52px");
+
+    map.projectResult = { x: 120, y: 140 };
+    map.emit("moveend", {});
+    await nextTick();
+    expect(popup.attributes("style")).toContain("left: 132px");
+    expect(popup.attributes("style")).toContain("top: 152px");
+
+    Object.defineProperty(wrapper.element, "clientWidth", { value: 500, configurable: true });
+    Object.defineProperty(wrapper.element, "clientHeight", { value: 400, configurable: true });
+    map.projectResult = { x: -1, y: 140 };
+    map.emit("moveend", {});
     await nextTick();
     expect(wrapper.find("[data-wd-key='feature-layer-popup']").exists()).toBe(false);
     wrapper.unmount();

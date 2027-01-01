@@ -35,6 +35,8 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 
 导出内容来自当前 `ctx.style.style`（不是剔除非法属性后的 `dirtyStyle`），所以即使样式有校验错误也会原样保存，便于修正后继续编辑。
 
+工具栏还提供快速下载 JSON 入口（`toolbar-download-json`，位于溢出菜单），它与导出弹窗共用 `serializeExportStyle()` 与 `exportBaseName()`：下载前会把四个访问令牌写回对应的源/glyphs URL 并从 `metadata` 中移除令牌字段，样式名中的 `/ \ : ? * < > | "` 等跨平台非法字符会被剔除，Windows 保留设备名（如 `CON`、`NUL`）会加 `_` 前缀，避免在 Windows 上保存失败。
+
 导出弹窗与打开弹窗共享 File System Access 文件句柄（`App.vue` 的 `fileHandle`），先打开某个本地文件再导出会直接写回该文件。
 
 ## 代码编辑器

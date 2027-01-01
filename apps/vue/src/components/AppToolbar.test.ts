@@ -199,6 +199,62 @@ describe("AppToolbar", () => {
     expect(wrapper.find("[data-wd-key='nav:menu-dropdown']").exists()).toBe(false);
   });
 
+  it("工具栏下载 JSON 使用导出序列化并替换文件名中的非法字符", async () => {
+    const ctx = createCtx();
+    const style = createDemoStyle();
+    style.id = "probe-style";
+    style.name = "My Demo Style";
+    style.sources = {
+      openmaptiles: { type: "vector", url: "https://api.maptiler.com/tiles.json?key={key}" },
+    } as any;
+    style.layers = [{ id: "bg", type: "background" } as any];
+    style.metadata = {
+      ...(style.metadata as any),
+      "maputnik:openmaptiles_access_token": "secret-token",
+    };
+    ctx.style.load(style);
+    const wrapper = mountToolbar(ctx);
+
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:toolbar-download");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true, writable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeObjectURL, configurable: true, writable: true });
+    let clickedDownload = "";
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clickedDownload = this.download;
+    });
+
+    try {
+      let item = wrapper.find(".mut-toolbar__actions [data-wd-key='toolbar-download-json']");
+      if (!item.exists()) {
+        await wrapper.find("[data-wd-key='nav:menu']").trigger("click");
+        item = wrapper.find("[data-wd-key='nav:menu-dropdown'] [data-wd-key='toolbar-download-json']");
+      }
+      expect(item.exists()).toBe(true);
+      await item.trigger("click");
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(clickedDownload).toBe("my_demo_style.json");
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      const parsed = JSON.parse(await blob.text());
+      expect(parsed.sources.openmaptiles.url).toBe("https://api.maptiler.com/tiles.json?key=secret-token");
+      expect(parsed.metadata["maputnik:openmaptiles_access_token"]).toBeUndefined();
+      expect(wrapper.find("[data-wd-key='toolbar-toast']").text()).toBe("已导出 JSON");
+      // 下载触发后稍等异步 revoke
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:toolbar-download");
+    } finally {
+      clickSpy.mockRestore();
+      if (originalCreate) Object.defineProperty(URL, "createObjectURL", { value: originalCreate, configurable: true, writable: true });
+      else delete (URL as any).createObjectURL;
+      if (originalRevoke) Object.defineProperty(URL, "revokeObjectURL", { value: originalRevoke, configurable: true, writable: true });
+      else delete (URL as any).revokeObjectURL;
+      wrapper.unmount();
+    }
+  });
+
   it("校验错误数量展示在工具栏上", async () => {
     const ctx = createCtx();
     const wrapper = mountToolbar(ctx);

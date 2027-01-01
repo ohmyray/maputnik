@@ -296,6 +296,16 @@ describe("导出与公共配置", () => {
     expect(html).toContain("<title>My Demo Style!</title>");
     expect(html).toContain("maplibre-gl@6.0.0/dist/maplibre-gl.mjs");
     expect(html).toContain("new NavigationControl()");
+    // 跨平台文件名：移除 / \ : ? 等非法字符，并处理 Windows 保留设备名
+    style.name = "报告 A/B: v2?";
+    expect(exportBaseName(style)).toBe("报告_ab_v2");
+    style.name = "CON";
+    expect(exportBaseName(style)).toBe("_con");
+    style.name = "NUL";
+    expect(exportBaseName(style)).toBe("_nul");
+    style.name = "";
+    (style as any).id = "bad/id:1";
+    expect(exportBaseName(style)).toBe("badid1");
   });
 
   it("公共样式与公共源配置包含上游条目", () => {

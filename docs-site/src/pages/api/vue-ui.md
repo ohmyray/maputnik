@@ -222,6 +222,15 @@ export interface ExpressionPresetContribution {
 - `ModalGlobalState` 状态行、`ModalSources` 数据源卡片、图层行与自动补全菜单项使用 `content-visibility: auto`；工具栏溢出菜单 `.mut-toolbar__menu` 设置 `max-height` 与 `overflow-y: auto` 以适应窄屏或大量菜单项。
 - `ModalExport` 的保存状态区 `modal:export.status` 成功时使用 `role="status"`；`showSaveFilePicker` / `writeHandle` 抛出非 `AbortError` 异常（如权限拒绝）时显示「保存失败: <message>」与 `role="alert"`，并加 `.mut-modal-status--error` 错误色，后续成功保存会清除错误态；用户取消文件选择器（`AbortError`）保持静默。
 
+## 浏览器下载辅助
+
+```ts
+export function downloadText(filename: string, content: string, mimeType?: string): void;
+```
+
+- 通过 Blob + 临时 `<a download>` 触发浏览器文件下载，创建后立即移除锚点，并**异步**调用 `URL.revokeObjectURL`（避免 Safari / Firefox 在下载真正开始前释放 object URL 导致下载失败）。
+- `ModalExport` 与 `AppToolbar` 的快速下载 JSON 入口共用该工具；`AppToolbar` 还会先经 `serializeExportStyle()` / `exportBaseName()` 填充访问令牌并清理文件名。
+
 ## 插件导出
 
 ```ts

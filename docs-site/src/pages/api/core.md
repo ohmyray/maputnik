@@ -333,7 +333,7 @@ type ExportHtmlOptions = { maplibreVersion?: string };
 createExportHtml(style: StyleSpecificationWithId, options?: ExportHtmlOptions): string;
 ```
 
-全局状态保存在样式根级 `state` 字段（`{ [key]: { default: value } }`），`getGlobalStateVariables` / `setGlobalStateVariables` 负责与编辑器变量数组互转，变量为空时会移除根级 `state`。`serializeExportStyle` 先把样式中的 token 写回 URL，再剥离 `metadata` 中的 token 并格式化 JSON；`createExportHtml` 默认引用 `maplibre-gl@6.23.1`，可通过 `maplibreVersion` 覆盖。这些函数供 `ModalExport.vue` 的保存、另存为与导出 HTML 使用。
+全局状态保存在样式根级 `state` 字段（`{ [key]: { default: value } }`），`getGlobalStateVariables` / `setGlobalStateVariables` 负责与编辑器变量数组互转，变量为空时会移除根级 `state`。`serializeExportStyle` 先把样式中的 token 写回 URL，再剥离 `metadata` 中的 token 并格式化 JSON；`exportBaseName` 在 React slugify 规则基础上移除 Windows / macOS / Linux 文件名非法字符（`< > : " / \ | ? *` 与控制字符），并给 Windows 保留设备名（`CON` / `PRN` / `AUX` / `NUL` / `COM1`… / `LPT1`…）加 `_` 前缀；`createExportHtml` 默认引用 `maplibre-gl@6.23.1`，可通过 `maplibreVersion` 覆盖。这些函数供 `ModalExport.vue` 的保存、另存为、导出 HTML 以及 `AppToolbar` 的快速下载 JSON 入口使用。
 
 ## 使用示例
 
