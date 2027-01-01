@@ -427,6 +427,23 @@ describe("ModalSources", () => {
     await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("dup");
     await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
     expect(wrapper.text()).toContain("已存在相同 ID 的数据源");
+
+    // 继承自 Object.prototype 的属性名不是已有 source，允许创建；再次添加才判重
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("toString");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_type']").setValue("geojson_url");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
+    expect(Object.prototype.hasOwnProperty.call(ctx.style.style.sources, "toString")).toBe(true);
+    expect(wrapper.find("[data-wd-key='source-item:toString']").exists()).toBe(true);
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("toString");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
+    expect(wrapper.text()).toContain("已存在相同 ID 的数据源");
+    expect((ctx.style.style.sources as any).toString.type).toBe("geojson");
+
+    // __proto__ 不当作普通 source id，直接给出明确的保留名错误
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("__proto__");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
+    expect(wrapper.text()).toContain("数据源 ID 不能是 __proto__");
+    expect(Object.prototype.hasOwnProperty.call(ctx.style.style.sources, "__proto__")).toBe(false);
   });
 
   it("编辑已有矢量源时只提交样式源字段，不把源目录 layers/fields 写回 style", async () => {
@@ -569,6 +586,23 @@ describe("ModalOpen", () => {
     Object.defineProperty(input.element, "files", { value: [file], configurable: true });
     await input.trigger("change");
     await vi.waitFor(() => expect(wrapper.emitted("open")!.length).toBe(2));
+  });
+
+  it("打开样式时拒绝畸形图层或数据源条目并显示错误", async () => {
+    const wrapper = mount(ModalOpen);
+    const input = wrapper.find("[data-wd-key='modal:open.file.input']");
+    const invalidCases: Array<[unknown, string]> = [
+      [{ version: 8, id: "bad", sources: {}, layers: [null] }, "每个图层"],
+      [{ version: 8, id: "bad", sources: { broken: "oops" }, layers: [] }, "每个数据源"],
+    ];
+    for (const [payload, expected] of invalidCases) {
+      const file = new File([JSON.stringify(payload)], "bad.json", { type: "application/json" });
+      Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+      await input.trigger("change");
+      await flushPromises();
+      expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain(expected);
+      expect(wrapper.emitted("open")).toBeUndefined();
+    }
   });
 });
 
@@ -916,6 +950,15 @@ describe("ModalGlobalState", () => {
       { key: "numeric", value: "123" },
       { key: "enabled", value: true },
     ]);
+
+    // __proto__ 是合法的变量名，提交后行仍保留且不会丢失
+    await key1.setValue("__proto__");
+    expect(getGlobalStateVariables(ctx.style.style)).toEqual([
+      { key: "numeric", value: "123" },
+      { key: "__proto__", value: true },
+    ]);
+    expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(2);
+    expect((key1.element as HTMLInputElement).value).toBe("__proto__");
     wrapper.unmount();
   });
 });
@@ -1071,6 +1114,20 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     await nextTick();
     expect(wrapper.find(".mut-modal-error").text()).toContain("layers 数组或 sources 对象");
     expect(ctx.style.style.name).toBe("Code Edited");
+    const beforeArraySources = ctx.style.style;
+    editor.vm.$emit("update:modelValue", { version: 8, layers: [], sources: [] });
+    await nextTick();
+    expect(wrapper.find(".mut-modal-error").text()).toContain("layers 数组或 sources 对象");
+    expect(ctx.style.style).toBe(beforeArraySources);
+    expect(Array.isArray(ctx.style.style.sources)).toBe(false);
+    editor.vm.$emit("update:modelValue", { version: 8, layers: [null], sources: {} });
+    await nextTick();
+    expect(wrapper.find(".mut-modal-error").text()).toContain("每个图层");
+    expect(ctx.style.style).toBe(beforeArraySources);
+    editor.vm.$emit("update:modelValue", { version: 8, layers: [{ id: "x", type: "background" }], sources: { bad: "oops" } });
+    await nextTick();
+    expect(wrapper.find(".mut-modal-error").text()).toContain("每个数据源");
+    expect(ctx.style.style).toBe(beforeArraySources);
     editor.vm.$emit("update:modelValue", "bad");
     await nextTick();
     expect(wrapper.find(".mut-modal-error").text()).toContain("JSON 对象");

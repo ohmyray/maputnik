@@ -63,6 +63,8 @@ const rawComment = computed(() => {
   return metadata ? metadata["maputnik:comment"] ?? "" : "";
 });
 
+const layerJsonError = ref("");
+
 // 折叠状态（按分组 id 记录）
 const collapsed = ref<Record<string, boolean>>({});
 const propertyFilter = ref("");
@@ -86,6 +88,7 @@ function clearPropertyFilter() {
 watch(() => state.selectionRevision.value, () => {
   collapsed.value = {};
   propertyFilter.value = "";
+  layerJsonError.value = "";
 });
 
 interface RenderedGroup {
@@ -262,9 +265,13 @@ function onPropertyChange(group: "paint" | "layout", property: string, value: un
 }
 
 function onLayerJsonChange(value: unknown) {
-  if (value && typeof value === "object") {
-    ctx.style.changeLayer(index.value, value as StyleLayer);
+  if (!value || typeof value !== "object" || Array.isArray(value)
+    || typeof (value as any).id !== "string" || typeof (value as any).type !== "string") {
+    layerJsonError.value = t("Layer JSON must be an object with string id and type");
+    return;
   }
+  layerJsonError.value = "";
+  ctx.style.changeLayer(index.value, value as StyleLayer);
 }
 </script>
 
@@ -465,13 +472,20 @@ function onLayerJsonChange(value: unknown) {
           />
 
           <!-- 原始 JSON -->
-          <JsonCodeEditor
-            v-else-if="group.type === 'jsoneditor'"
-            :model-value="layer"
-            lint-type="layer"
-            :aria-label="t('JSON Editor')"
-            @update:model-value="onLayerJsonChange"
-          />
+          <template v-else-if="group.type === 'jsoneditor'">
+            <p
+              v-if="layerJsonError"
+              class="mut-modal-error maputnik-modal-error"
+              role="alert"
+              data-wd-key="layer-editor.json-error"
+            >{{ layerJsonError }}</p>
+            <JsonCodeEditor
+              :model-value="layer"
+              lint-type="layer"
+              :aria-label="t('JSON Editor')"
+              @update:model-value="onLayerJsonChange"
+            />
+          </template>
 
           <!-- 插件提供的自定义分组 -->
           <component :is="group.component" v-else-if="group.type === 'custom' && group.component" v-bind="group.props" />

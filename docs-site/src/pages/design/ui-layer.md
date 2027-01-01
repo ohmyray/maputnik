@@ -249,7 +249,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string, params?: Record<string, string | number>): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 478 个 key，覆盖 10 种图层全部 99 个字段标签）；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 482 个 key，覆盖 10 种图层全部 99 个字段标签）；字段文档按钮（带字段名的展开/收起文案）、访问令牌字段中文标签与文档链接、字体列表行号名称、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」、`ModalAddLayer` / `ModalOpen` / `ModalSources` 错误关闭与输入标签、`ColorInput` 取色对话框/滑块、`SpecValueInput` 字段默认名、过滤器/动态数组/锚点/全局状态带行号控件、数据源复选框「是/否」与经纬度坐标无障碍文案也统一走 `t()`。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染；`params` 支持 `{name}` 与 `\{\{name\}\}` 占位符插值（例如 `{count} validation errors`、`Imported {name}`、`\{\{label\}\} row \{\{row\}\} X offset`）。
 - 界面操作控件统一使用内联 SVG `Icon`（包含新增的 `rotate-ccw`），不再使用 `✕`/`＋`/`↩`/`×` 等依赖系统字体的字形符号。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。

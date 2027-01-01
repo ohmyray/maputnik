@@ -121,6 +121,13 @@ async function onFileChange(event: Event) {
     if (!parsed.sources || typeof parsed.sources !== "object" || Array.isArray(parsed.sources)) {
       throw new Error(t("Style is missing a sources object"));
     }
+    if (!parsed.layers.every((layer: unknown) => layer && typeof layer === "object" && !Array.isArray(layer)
+      && typeof (layer as any).id === "string" && typeof (layer as any).type === "string")) {
+      throw new Error(t("Every layer must be an object with string id and type"));
+    }
+    if (!Object.values(parsed.sources).every(source => source && typeof source === "object" && !Array.isArray(source))) {
+      throw new Error(t("Every source must be a JSON object"));
+    }
     ctx.style.load(parsed);
     flash(t("Imported {name}", { name: file.name }));
   } catch (err) {

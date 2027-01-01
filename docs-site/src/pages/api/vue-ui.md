@@ -177,15 +177,15 @@ export interface ExpressionPresetContribution {
 | `LayerList` | 图层列表（分组、筛选、拖拽、行内操作） |
 | `ModalShell` | 弹窗外壳（支持 `footer` 插槽固定底栏；打开时聚焦对话框、Tab 在最顶层弹窗内循环、关闭后归还触发元素焦点） |
 | `ModalSettings` | 样式设置弹窗 |
-| `ModalSources` | 数据源管理弹窗（数据源较多时提供筛选与计数） |
+| `ModalSources` | 数据源管理弹窗（数据源较多时提供筛选与计数；源 ID 查重按自有属性判断并明确拒绝 `__proto__`） |
 | `SourceTypeEditor` | 源类型与字段编辑 |
-| `ModalOpen` | 打开样式弹窗 |
+| `ModalOpen` | 打开样式弹窗（结构校验拒绝畸形图层/source 条目） |
 | `ModalExport` | 导出样式弹窗 |
 | `ModalAddLayer` | 添加图层弹窗 |
-| `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮） |
+| `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮；变量 key 支持 `__proto__` 等原型属性名并保持行可见） |
 | `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键） |
 | `ModalDebug` | 调试选项弹窗 |
-| `ModalCodeEditor` | 整份样式代码编辑器弹窗（`JsonCodeEditor` 固定 `lintType="style"`，通过 `lintStyle` 标出 style-spec 语义错误） |
+| `ModalCodeEditor` | 整份样式代码编辑器弹窗（`JsonCodeEditor` 固定 `lintType="style"`，通过 `lintStyle` 标出 style-spec 语义错误；提交前校验图层/source 条目结构，拒绝数组 `sources`、`null` 图层与原始值 source） |
 
 ### 组件接口约定
 
@@ -218,7 +218,7 @@ export interface ExpressionPresetContribution {
 - `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选并高亮命中片段；筛选时字段标签旁以 `.mut-field__key`/`.mut-function__key` 展示原始属性 key（`highlightQuery` 沿 `PropertyGroup`→`FieldFunction`→`FieldBlock`/`ExpressionProperty`/函数面板传递），自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
 - `FieldBlock` 为可见标签生成稳定 id，并在挂载、`label` 变化与子节点变化时（`MutationObserver`）扫描主体插槽：跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件，其余 `input` / `select` / `textarea` 自动写入 `aria-labelledby`，使设置、数据源、添加图层、调试、导出、全局状态与图层编辑器的全部控件都有可访问名称。
 - `ModalShell` 负责打开时聚焦对话框、Tab/Shift+Tab 在顶层弹窗内循环、卸载时归还触发元素焦点；`App.vue` 的 `Escape` keyup 仅在目标为可编辑控件或地图画布时失焦，避免误清除刚归还的按钮焦点。
-- `JsonCodeEditor` 将 `ariaLabel` 写入 CodeMirror `.cm-content`；`ExpressionProperty` 传入字段标签，`LayerEditor` 的 JSON 编辑器传入 `JSON编辑器`，`SourceTypeEditor` 传入 `GeoJSON`，`ModalCodeEditor` 传入 `样式 JSON`。
+- `JsonCodeEditor` 将 `ariaLabel` 写入 CodeMirror `.cm-content`；`ExpressionProperty` 传入字段标签，`LayerEditor` 的 JSON 编辑器传入 `JSON编辑器`，`SourceTypeEditor` 传入 `GeoJSON`，`ModalCodeEditor` 传入 `样式 JSON`。`LayerEditor` 在 JSON 编辑器上方显示 `layer-editor.json-error` 内联错误，数组或缺少字符串 `id`/`type` 的对象不会提交。
 - `ModalGlobalState` 使用 `ModalShell` 的 `footer` 插槽固定展示变量数量（`global-state-count`）与添加按钮；`ModalSources` 在数据源超过 3 个时显示 `modal:sources.filter` 吸顶筛选器、`mut-modal-section__count` 数量徽标（`aria-live="polite"`）与 `modal:sources.filter-reset` 空态清除按钮，并高亮数据源 ID 的命中片段；单个数据源卡片内的 GeoJSON 编辑器最大高度 200px。
 - `ModalGlobalState` 状态行、`ModalSources` 数据源卡片、图层行与自动补全菜单项使用 `content-visibility: auto`；工具栏溢出菜单 `.mut-toolbar__menu` 设置 `max-height` 与 `overflow-y: auto` 以适应窄屏或大量菜单项。
 - `ModalExport` 的保存状态区 `modal:export.status` 成功时使用 `role="status"`；`showSaveFilePicker` / `writeHandle` 抛出非 `AbortError` 异常（如权限拒绝）时显示「保存失败: <message>」与 `role="alert"`，并加 `.mut-modal-status--error` 错误色，后续成功保存会清除错误态；用户取消文件选择器（`AbortError`）保持静默。
@@ -253,7 +253,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身；传入 `params` 时会把文案中的 `{name}` 与 `\{\{name\}\}` 占位符替换为对应值（缺失参数保留原占位符），用于「找到 2 个地点」「3 个校验错误」等动态文案。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 478 个 key，覆盖 10 种图层全部 99 个字段标签，字段标签与表达式编辑器无障碍名称不再残留英文）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）；`ColorInput` 的取色对话框与滑块、`SpecValueInput` 未显式传 `ariaLabel` 时的字段默认名、`visibility` 枚举「显示/隐藏」、`FieldBlock` 带字段名的文档按钮 `aria-label`/`title`、访问令牌字段中文标签与文档链接、字体列表带行号输入/移除名称、过滤器/动态数组/锚点/全局状态的带行号重复控件、数据源布尔复选框（可见「是/否」）与经纬度坐标无障碍名称同样使用本地化词典。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 482 个 key，覆盖 10 种图层全部 99 个字段标签，字段标签与表达式编辑器无障碍名称不再残留英文）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）；`ColorInput` 的取色对话框与滑块、`SpecValueInput` 未显式传 `ariaLabel` 时的字段默认名、`visibility` 枚举「显示/隐藏」、`FieldBlock` 带字段名的文档按钮 `aria-label`/`title`、访问令牌字段中文标签与文档链接、字体列表带行号输入/移除名称、过滤器/动态数组/锚点/全局状态的带行号重复控件、数据源布尔复选框（可见「是/否」）与经纬度坐标无障碍名称同样使用本地化词典。
 
 ## 样式入口
 

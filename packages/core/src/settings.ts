@@ -97,7 +97,8 @@ export function setGlobalStateVariables(
   const state: Record<string, { default: unknown }> = {};
   for (const variable of variables) {
     const key = variable.key.trim();
-    if (key !== "") state[key] = { default: variable.value };
+    // 用 defineProperty 写入：像 __proto__ 这样的合法 key 不能触发对象原型 setter 而丢失。
+    if (key !== "") Object.defineProperty(state, key, { value: { default: variable.value }, enumerable: true, writable: true, configurable: true });
   }
   const next = { ...style } as Record<string, any>;
   if (Object.keys(state).length > 0) {

@@ -28,7 +28,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 备注（comment） | 写入图层 metadata `maputnik:comment`，键名 `layer-comment` |
 | 过滤器 | 见下文「过滤器」 |
 | 绘制属性 / 布局属性 | 按 `ctx.spec` 的定义分组渲染，见下文「属性输入」 |
-| JSON 编辑器 | 直接编辑当前图层 JSON，带 `lintByType` 语义诊断 |
+| JSON 编辑器 | 直接编辑当前图层 JSON，带 `lintByType` 语义诊断；提交前要求是包含字符串 `id` 与 `type` 的对象，数组或缺少必需字段时显示 `layer-editor.json-error` 且不修改图层 |
 
 ### 图层扩展分组
 
@@ -134,7 +134,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - Generate ID：`source-generate-id`。
 - 新建数据源切换类型时只在同类模式间复用字段：`tilejson_*` 的 `url`、`tile_*` 的 `tiles` / 缩放 / `scheme` / `tileSize`、`geojson_json` 的 `cluster` 等；不会把 `url` 与 `tiles` 混入同一 source；编辑已有源不会把目录字段写回样式。
 
-保存后通过 `ctx.style.addSource` / `changeSource` / `deleteSource` 提交；添加新源时如果 ID 已存在会在弹窗中报错。
+保存后通过 `ctx.style.addSource` / `changeSource` / `deleteSource` 提交；添加新源时按自有属性判断 ID 是否已存在（允许 `toString` 等原型链同名 ID，再次添加才判重），保留名 `__proto__` 会以明确文案拒绝。
 
 ## 样式设置（Style Settings）
 
@@ -156,7 +156,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 工具栏 `nav:global-state` 或 `g` 打开 `ModalGlobalState.vue`：
 
-- 编辑样式根级 `state` 字段中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value，存储结构为 `{ [key]: { default: value } }`；变量为空时移除 `state`）。
+- 编辑样式根级 `state` 字段中的变量列表（`GlobalStateVariable[]`，每项含 key 与 value，存储结构为 `{ [key]: { default: value } }`；变量为空时移除 `state`）。变量 key 以自有数据属性写入，`__proto__` / `constructor` 等原型属性名也会保留且不污染对象原型。
 - 支持新增/删除变量行（`global-state-add-variable`、`global-state-remove-variable`），行内字段带 `global-state-row:<index>` 等键名。
 - 全局状态变量可在表达式中通过 `["global-state", "key"]` 引用；同时对应样式规范中的 `$root` 扩展。
 - 空状态时展示 `SpecDoc` 说明文档。
@@ -167,7 +167,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 - 使用 CodeMirror 6 编辑整个样式 JSON，内容合法时实时提交（无需额外点击应用）。
 - 实时 JSON 语法与 style-spec 语义诊断（`JsonCodeEditor` 固定 `lint-type="style"`，由 `lintByType` / `lintStyle` 在编辑器中按错误路径标注）。
-- 提交前要求是对象且包含 `layers` 数组与 `sources` 对象，否则在弹窗内显示错误；合法对象会补齐 `version: 8`（缺少 `id` 时沿用当前样式 id）后调用 `ctx.style.updateStyle`。
+- 提交前要求是对象且包含 `layers` 数组与 `sources` 非数组对象，每个图层必须是包含字符串 `id` / `type` 的对象，每个 source 必须是 JSON 对象（拒绝 `null`、数组或原始值）；结构不合法时在弹窗内显示错误并保留当前样式；合法对象会补齐 `version: 8`（缺少 `id` 时沿用当前样式 id）后调用 `ctx.style.updateStyle`。
 
 ## 校验错误与提示
 

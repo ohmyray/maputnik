@@ -71,6 +71,25 @@ describe("样式根属性与全局变量", () => {
     expect(parseGlobalStateValue("true")).toBe(true);
     expect(parseGlobalStateValue("not-json")).toBe("not-json");
   });
+
+  it("全局状态变量可保留 __proto__ 等原型属性名且不污染原型", () => {
+    const style = setGlobalStateVariables(createEmptyStyle(), [
+      { key: "__proto__", value: { marker: 1 } },
+      { key: "constructor", value: 2 },
+    ]);
+    const state = (style as any).state;
+    expect(Object.getPrototypeOf(state)).toBe(Object.prototype);
+    expect(Object.prototype.hasOwnProperty.call(state, "__proto__")).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(state, "constructor")).toBe(true);
+    expect(getGlobalStateVariables(style)).toEqual([
+      { key: "__proto__", value: { marker: 1 } },
+      { key: "constructor", value: 2 },
+    ]);
+    expect(JSON.parse(JSON.stringify(style)).state).toEqual({
+      ["__proto__"]: { default: { marker: 1 } },
+      constructor: { default: 2 },
+    });
+  });
 });
 
 describe("数据源管理与编辑模式", () => {

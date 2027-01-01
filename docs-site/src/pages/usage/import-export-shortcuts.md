@@ -35,7 +35,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 
 导出内容来自当前 `ctx.style.style`（不是剔除非法属性后的 `dirtyStyle`），所以即使样式有校验错误也会原样保存，便于修正后继续编辑。
 
-工具栏的本地文件导入（`toolbar-file-input`）与「打开样式」弹窗采用同一套结构校验：根节点必须是 JSON 对象，`version` 必须为 `8`，`layers` 必须为数组，`sources` 必须为非数组对象；缺失或非法时提示「导入失败」并保留当前样式，不写入本地存储。
+工具栏的本地文件导入（`toolbar-file-input`）与「打开样式」弹窗采用同一套结构校验：根节点必须是 JSON 对象，`version` 必须为 `8`，`layers` 必须为数组且每项是包含字符串 `id` 与 `type` 的对象，`sources` 必须为非数组对象且每个 source 都是 JSON 对象（拒绝 `null`、数组与原始值）；缺失或非法时提示「导入失败」并保留当前样式，不写入本地存储。
 
 工具栏还提供快速下载 JSON 入口（`toolbar-download-json`，位于溢出菜单），它与导出弹窗共用 `serializeExportStyle()` 与 `exportBaseName()`：下载前会把四个访问令牌写回对应的源/glyphs URL 并从 `metadata` 中移除令牌字段，样式名中的 `/ \ : ? * < > | "` 等跨平台非法字符会被剔除，Windows 保留设备名（如 `CON`、`NUL`）会加 `_` 前缀，避免在 Windows 上保存失败。
 
@@ -47,7 +47,7 @@ description: "样式文件、URL、公共图库、HTML 导出、代码编辑器�
 
 - 语法高亮 JSON、实时语法校验与 style-spec 语义诊断（`JsonCodeEditor` 固定 `lint-type="style"`，通过 `lintByType` / `lintStyle` 在 CodeMirror 中按 `validateStyleMin` 的错误路径标出具体属性，例如 `layers[0].paint.background-color`）。
 - 可展开/收起诊断面板查看每条诊断的路径与说明。
-- 内容是对象且包含 `layers` 数组与 `sources` 对象时实时调用 `ctx.style.updateStyle` 提交（自动补齐 `version: 8`，缺少 `id` 时沿用当前样式 id）；结构不合法时在弹窗内显示错误。
+- 内容是对象、`layers` 数组每项为包含字符串 `id` / `type` 的对象且 `sources` 非数组对象中每个 source 都是 JSON 对象时，实时调用 `ctx.style.updateStyle` 提交（自动补齐 `version: 8`，缺少 `id` 时沿用当前样式 id）；数组 `sources`、`null` 图层、缺少 `id`/`type` 的图层或原始值 source 会在弹窗内显示错误并保留当前样式。
 - 弹窗错误元素带 `maputnik-modal-error` 类。
 
 ## 数据源、设置与全局状态

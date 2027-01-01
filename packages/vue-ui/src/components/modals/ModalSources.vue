@@ -83,7 +83,11 @@ function addNewSource() {
     addError.value = t("Source ID cannot be empty");
     return;
   }
-  if (id in state.style.value.sources) {
+  if (id === "__proto__") {
+    addError.value = t("Source ID cannot be __proto__");
+    return;
+  }
+  if (Object.prototype.hasOwnProperty.call(state.style.value.sources, id)) {
     addError.value = t("A source with this ID already exists");
     return;
   }
@@ -93,7 +97,7 @@ function addNewSource() {
   newSource.value = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
 }
 
-const publicSourceEntries = computed(() => Object.entries(PUBLIC_SOURCES).filter(([key]) => !(key in state.style.value.sources)));
+const publicSourceEntries = computed(() => Object.entries(PUBLIC_SOURCES).filter(([key]) => !Object.prototype.hasOwnProperty.call(state.style.value.sources, key)));
 
 function addPublicSource(key: string) {
   const { title: _title, ...source } = PUBLIC_SOURCES[key] as any;

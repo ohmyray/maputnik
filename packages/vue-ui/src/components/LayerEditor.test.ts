@@ -66,6 +66,33 @@ describe("LayerEditor", () => {
     ]);
   });
 
+  it("JSON 编辑器拒绝数组或缺少 id/type 的图层对象，合法对象才提交", async () => {
+    const ctx = createTestContext();
+    const wrapper = mountEditor(ctx, 0);
+    const originalLayer = ctx.style.layers[0];
+    const editor = wrapper.findComponent({ name: "JsonCodeEditor" });
+    expect(editor.exists()).toBe(true);
+
+    editor.vm.$emit("update:modelValue", []);
+    await nextTick();
+    expect(ctx.style.layers[0]).toBe(originalLayer);
+    expect(wrapper.find("[data-wd-key='layer-editor.json-error']").text()).toContain("图层 JSON 必须是包含字符串 id 和 type 的对象");
+
+    editor.vm.$emit("update:modelValue", null);
+    await nextTick();
+    expect(ctx.style.layers[0]).toBe(originalLayer);
+    expect(wrapper.find("[data-wd-key='layer-editor.json-error']").exists()).toBe(true);
+
+    editor.vm.$emit("update:modelValue", { id: "background" });
+    await nextTick();
+    expect(ctx.style.layers[0]).toBe(originalLayer);
+
+    editor.vm.$emit("update:modelValue", { id: "renamed-bg", type: "background", paint: { "background-color": "#000000" } });
+    await nextTick();
+    expect(ctx.style.layers[0]).toMatchObject({ id: "renamed-bg", type: "background", paint: { "background-color": "#000000" } });
+    expect(wrapper.find("[data-wd-key='layer-editor.json-error']").exists()).toBe(false);
+  });
+
   it("symbol 图层展示并切换常规布局分组中的 visibility", async () => {
     const ctx = createTestContext(ensureStyleValidity({
       version: 8,

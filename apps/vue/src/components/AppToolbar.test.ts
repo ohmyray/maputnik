@@ -298,6 +298,9 @@ describe("AppToolbar", () => {
       [{ version: 8, layers: [], sources: [] }, "缺少 sources 对象"],
       [{ version: 7, layers: [], sources: {} }, "version"],
       [[], "必须是 JSON 对象"],
+      [{ version: 8, layers: [null], sources: {} }, "每个图层"],
+      [{ version: 8, layers: [{ id: 1, type: "background" }], sources: {} }, "每个图层"],
+      [{ version: 8, layers: [], sources: { broken: "oops" } }, "每个数据源"],
     ];
     for (const [payload, expected] of cases) {
       Object.defineProperty(fileInput.element, "files", {

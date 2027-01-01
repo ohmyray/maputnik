@@ -53,6 +53,13 @@ function parseStyle(value: unknown): StyleSpecificationWithId {
   if (candidate.version !== 8) throw new Error(t("Unsupported style version (expected 8)"));
   if (!Array.isArray(candidate.layers)) throw new Error(t("Style is missing a layers array"));
   if (!candidate.sources || typeof candidate.sources !== "object" || Array.isArray(candidate.sources)) throw new Error(t("Style is missing a sources object"));
+  if (!candidate.layers.every((layer: unknown) => layer && typeof layer === "object" && !Array.isArray(layer)
+    && typeof (layer as any).id === "string" && typeof (layer as any).type === "string")) {
+    throw new Error(t("Every layer must be an object with string id and type"));
+  }
+  if (!Object.values(candidate.sources).every(source => source && typeof source === "object" && !Array.isArray(source))) {
+    throw new Error(t("Every source must be a JSON object"));
+  }
   return ensureStyleValidity(candidate);
 }
 

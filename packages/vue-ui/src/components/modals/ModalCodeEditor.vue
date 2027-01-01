@@ -24,8 +24,17 @@ function onUpdate(value: unknown) {
     return;
   }
   const candidate = value as any;
-  if (!Array.isArray(candidate.layers) || !candidate.sources || typeof candidate.sources !== "object") {
+  if (!Array.isArray(candidate.layers) || !candidate.sources || typeof candidate.sources !== "object" || Array.isArray(candidate.sources)) {
     error.value = t("Style is missing a layers array or sources object");
+    return;
+  }
+  if (!candidate.layers.every((layer: unknown) => layer && typeof layer === "object" && !Array.isArray(layer)
+    && typeof (layer as any).id === "string" && typeof (layer as any).type === "string")) {
+    error.value = t("Every layer must be an object with string id and type");
+    return;
+  }
+  if (!Object.values(candidate.sources).every(source => source && typeof source === "object" && !Array.isArray(source))) {
+    error.value = t("Every source must be a JSON object");
     return;
   }
   error.value = "";
