@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Icon from "./Icon.vue";
+import { t } from "../i18n";
 
 /**
  * 图层编辑器头部选项菜单（对应 React LayerEditorMenu/downshift useSelect）：
@@ -148,8 +149,8 @@ watch(() => props.items, () => {
       type="button"
       id="skip-target-layer-editor"
       class="mut-more-menu__button"
-      aria-label="Layer options"
-      title="Layer options"
+      :aria-label="t('Layer options')"
+      :title="t('Layer options')"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="menuId"
@@ -165,7 +166,7 @@ watch(() => props.items, () => {
       :id="menuId"
       class="mut-more-menu__menu"
       role="listbox"
-      aria-label="Layer options"
+      :aria-label="t('Layer options')"
     >
       <li
         v-for="(item, index) in items"

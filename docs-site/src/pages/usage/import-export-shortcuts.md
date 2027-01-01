@@ -86,7 +86,7 @@ Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
 | --- | --- |
 | `Cmd/Ctrl + Z` | 撤销（输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 聚焦时不拦截） |
 | `Cmd/Ctrl + Shift + Z` 或 `Ctrl + Y` | 重做（同上，编辑控件聚焦时不拦截） |
-| `Escape` | 关闭所有弹窗，并让当前焦点元素失焦 |
+| `Escape` | 关闭所有弹窗并把焦点归还触发控件；无弹窗时仅在焦点位于可编辑控件或地图画布时使其失焦 |
 | `?` | 打开/关闭快捷键帮助 |
 | `o` | 打开/关闭「打开样式」弹窗 |
 | `e` | 打开/关闭「导出」弹窗 |
@@ -97,11 +97,11 @@ Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
 | `m` | 聚焦地图画布（`.maplibregl-canvas` 或 `.mapboxgl-canvas`） |
 | `!` | 打开/关闭调试弹窗 |
 
-单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略；其他弹窗打开时也会忽略后台单键快捷键（但仍可用 `?` 叠加打开快捷键帮助或按 `Escape` 关闭），快捷键帮助弹窗（`modal:shortcuts`）打开期间不做该编辑态抑制。`Cmd/Ctrl + Z` 系列在编辑控件聚焦时交给浏览器/控件自身处理，单键快捷键与 `Escape` 在 `keyup` 触发。
+单键快捷键在输入框、文本域、下拉框、`contenteditable` 或 CodeMirror 中聚焦时会被忽略；其他弹窗打开时也会忽略后台单键快捷键（但仍可用 `?` 叠加打开快捷键帮助或按 `Escape` 关闭），快捷键帮助弹窗（`modal:shortcuts`）打开期间不做该编辑态抑制。`Cmd/Ctrl + Z` 系列在编辑控件聚焦时交给浏览器/控件自身处理，单键快捷键与 `Escape` 在 `keyup` 触发；弹窗打开时由 `ModalShell` 在 `keydown` 处理 `Escape` 并归还焦点，`App.vue` 的 `keyup` 仅在 `Escape` 目标为可编辑控件或 `.maplibregl-canvas` 时 blur，避免误清除刚归还的触发按钮焦点。
 
 ### 图层编辑器菜单
 
-**Layer options** 菜单支持键盘操作：`ArrowDown` / `ArrowUp` 循环移动（关闭状态下 `ArrowDown` 高亮首个可用项、`ArrowUp` 高亮末个可用项），`Home` / `End` 跳到首尾，`Enter` / `Space` 选择，`Escape` 关闭并归还焦点，`Tab` 或外部点击关闭；禁用项（例如首层不能上移、末层不能下移）会被跳过。
+**Layer options** 菜单（触发按钮与 `role="listbox"` 菜单的 `aria-label` 本地化为「图层选项」）支持键盘操作：`ArrowDown` / `ArrowUp` 循环移动（关闭状态下 `ArrowDown` 高亮首个可用项、`ArrowUp` 高亮末个可用项），`Home` / `End` 跳到首尾，`Enter` / `Space` 选择，`Escape` 关闭并归还焦点，`Tab` 或外部点击关闭；禁用项（例如首层不能上移、末层不能下移）会被跳过。
 
 ### 可拖拽分栏
 

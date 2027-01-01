@@ -381,5 +381,11 @@
   "Import a JSON style file": "导入 JSON 样式文件",
   "Download JSON": "下载 JSON",
   "Download current style JSON": "下载当前样式 JSON",
-  "{count} validation errors": "{count} 个校验错误"
+  "{count} validation errors": "{count} 个校验错误",
+  "Open property documentation": "展开属性文档",
+  "Close property documentation": "收起属性文档",
+  "range": "范围",
+  "Layer options": "图层选项",
+  "Close error": "关闭错误提示",
+  "Style JSON": "样式 JSON"
 }

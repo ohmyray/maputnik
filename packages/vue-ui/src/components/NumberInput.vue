@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { t } from "../i18n";
 
 /**
  * 数字输入（对应 React InputNumber）：
@@ -140,7 +141,7 @@ function onRangeInput(event: Event) {
       :max="max"
       step="any"
       :value="rangeValue"
-      :aria-label="ariaLabel ? `${ariaLabel} range` : undefined"
+      :aria-label="ariaLabel ? `${ariaLabel} ${t('range')}` : undefined"
       :data-wd-key="dataWdKey ? `${dataWdKey}-range` : undefined"
       @keydown="onRangeKeydown"
       @pointerdown="onRangePointerDown"

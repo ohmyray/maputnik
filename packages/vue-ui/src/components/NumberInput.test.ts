@@ -47,7 +47,7 @@ describe("NumberInput", () => {
     const range = wrapper.find("[data-wd-key='min-zoom.input-range']");
     const text = wrapper.find("[data-wd-key='min-zoom.input-text']");
     expect(range.attributes()).toMatchObject({ type: "range", min: "0", max: "24", step: "any" });
-    expect(range.attributes("aria-label")).toBe("Min Zoom range");
+    expect(range.attributes("aria-label")).toBe("Min Zoom 范围");
     expect((range.element as HTMLInputElement).value).toBe("12");
     expect(text.classes()).toContain("mut-number-input");
     expect((text.element as HTMLInputElement).value).toBe("12");

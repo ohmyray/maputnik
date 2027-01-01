@@ -155,13 +155,13 @@ export interface ExpressionPresetContribution {
 | 组件 | 说明 |
 | --- | --- |
 | `Icon` | 统一内联 SVG 图标组件（Lucide 风格 24×24 线性图标，`name` 选择图标，`size` 控制尺寸，默认 `aria-hidden="true"`） |
-| `FieldBlock` | 属性字段包装：标签、文档折叠按钮、操作插槽、错误与主体插槽 |
+| `FieldBlock` | 属性字段包装：标签、文档折叠按钮、操作插槽、错误与主体插槽；可见标签自动通过 `aria-labelledby` 关联主体内未显式命名的原生控件 |
 | `SpecDoc` | 字段说明文档（Markdown 内联、枚举说明、SDK 支持表、Learn more） |
 | `JsonLiteralInput` | JSON 字面量编辑 |
 | `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件 |
 | `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`） |
 | `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览、最多渲染 80 项与空态/继续输入提示 |
-| `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType`：`json` / `style` / `layer` / `expression`，接入 `lintByType` 语义诊断与 lint gutter） |
+| `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType`：`json` / `style` / `layer` / `expression`，接入 `lintByType` 语义诊断与 lint gutter；`ariaLabel` 通过 `EditorView.contentAttributes` 写到 `.cm-content` 并随 prop 更新） |
 | `FunctionButtons` | 字面量右侧的函数/表达式转换按钮组 |
 | `ExpressionProperty` | 表达式属性编辑器（CodeMirror + 撤销/删除 + 预设按钮） |
 | `ZoomFunctionPanel` | zoom 函数面板 |
@@ -171,9 +171,9 @@ export interface ExpressionPresetContribution {
 | `FilterEditor` | 完整过滤器编辑器（组合条件 + 简单条件） |
 | `SingleFilterEditor` | 单个条件编辑 |
 | `FilterBlock` | 图层过滤器折叠块 |
-| `LayerEditor` | 图层属性编辑器（基础字段、折叠分组、属性筛选、扩展分组） |
+| `LayerEditor` | 图层属性编辑器（基础字段、折叠分组、属性筛选、扩展分组；头部菜单与筛选、范围滑块无障碍标签本地化） |
 | `LayerList` | 图层列表（分组、筛选、拖拽、行内操作） |
-| `ModalShell` | 弹窗外壳（支持 `footer` 插槽固定底栏） |
+| `ModalShell` | 弹窗外壳（支持 `footer` 插槽固定底栏；打开时聚焦对话框、Tab 在最顶层弹窗内循环、关闭后归还触发元素焦点） |
 | `ModalSettings` | 样式设置弹窗 |
 | `ModalSources` | 数据源管理弹窗（数据源较多时提供筛选与计数） |
 | `SourceTypeEditor` | 源类型与字段编辑 |
@@ -213,6 +213,9 @@ export interface ExpressionPresetContribution {
 - `LayerList` 使用 `layer-list` 尺寸容器（`container-type: inline-size`）适配窄侧栏：宽度不超过 150px 时隐藏「折叠全部」按钮、把「添加图层」按钮收起为仅图标（按钮保留 `aria-label`/`title` 完整名称），并压缩快捷添加、筛选框与行内间距、隐藏行类型徽标，避免在 100px 最小侧栏宽度下横向溢出。
 - `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选并高亮命中片段；筛选时计数徽标显示 `匹配数 / 总数` 并带 `aria-live="polite"`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态并滚回当前选中图层；筛选变化时回到结果顶部，`Enter` 选中第一条匹配结果，`ArrowDown` 从筛选框进入结果首行，行内支持 `ArrowUp`/`ArrowDown`/`Home`/`End` 移动焦点；列表行启用 `content-visibility: auto`。
 - `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选并高亮命中片段；筛选时字段标签旁以 `.mut-field__key`/`.mut-function__key` 展示原始属性 key（`highlightQuery` 沿 `PropertyGroup`→`FieldFunction`→`FieldBlock`/`ExpressionProperty`/函数面板传递），自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
+- `FieldBlock` 为可见标签生成稳定 id，并在挂载、`label` 变化与子节点变化时（`MutationObserver`）扫描主体插槽：跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件，其余 `input` / `select` / `textarea` 自动写入 `aria-labelledby`，使设置、数据源、添加图层、调试、导出、全局状态与图层编辑器的全部控件都有可访问名称。
+- `ModalShell` 负责打开时聚焦对话框、Tab/Shift+Tab 在顶层弹窗内循环、卸载时归还触发元素焦点；`App.vue` 的 `Escape` keyup 仅在目标为可编辑控件或地图画布时失焦，避免误清除刚归还的按钮焦点。
+- `JsonCodeEditor` 将 `ariaLabel` 写入 CodeMirror `.cm-content`；`ExpressionProperty` 传入字段标签，`LayerEditor` 的 JSON 编辑器传入 `JSON编辑器`，`SourceTypeEditor` 传入 `GeoJSON`，`ModalCodeEditor` 传入 `样式 JSON`。
 - `ModalGlobalState` 使用 `ModalShell` 的 `footer` 插槽固定展示变量数量（`global-state-count`）与添加按钮；`ModalSources` 在数据源超过 3 个时显示 `modal:sources.filter` 吸顶筛选器、`mut-modal-section__count` 数量徽标（`aria-live="polite"`）与 `modal:sources.filter-reset` 空态清除按钮，并高亮数据源 ID 的命中片段；单个数据源卡片内的 GeoJSON 编辑器最大高度 200px。
 - `ModalGlobalState` 状态行、`ModalSources` 数据源卡片、图层行与自动补全菜单项使用 `content-visibility: auto`；工具栏溢出菜单 `.mut-toolbar__menu` 设置 `max-height` 与 `overflow-y: auto` 以适应窄屏或大量菜单项。
 - `ModalExport` 的保存状态区 `modal:export.status` 成功时使用 `role="status"`；`showSaveFilePicker` / `writeHandle` 抛出非 `AbortError` 异常（如权限拒绝）时显示「保存失败: <message>」与 `role="alert"`，并加 `.mut-modal-status--error` 错误色，后续成功保存会清除错误态；用户取消文件选择器（`AbortError`）保持静默。
@@ -238,7 +241,7 @@ export const zh: Record<string, string>;
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身；传入 `params` 时会把文案中的 `{name}` 占位符替换为对应值（缺失参数保留原占位符），用于「找到 2 个地点」「3 个校验错误」等动态文案。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 383 个 key）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 389 个 key）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）。
 
 ## 样式入口
 

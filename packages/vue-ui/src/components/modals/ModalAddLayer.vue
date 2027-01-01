@@ -114,7 +114,7 @@ function add() {
       <button
         type="button"
         class="mut-icon-btn mut-modal-error__close maputnik-modal-error-close"
-        aria-label="Close error"
+        :aria-label="t('Close error')"
         data-wd-key="modal:add-layer.error.close"
         @click="error = ''"
       ><Icon name="x" :size="14" /></button>
@@ -126,13 +126,13 @@ function add() {
           class="mut-input mut-input--mono"
           type="text"
           placeholder="layer-id"
-          aria-label="Layer ID"
+          :aria-label="t('ID')"
           data-wd-key="add-layer.layer-id.input"
           @keydown.enter="add"
         />
       </FieldBlock>
       <FieldBlock :label="t('Type')" :field-spec="typeSpec" data-wd-key="add-layer.layer-type">
-        <select v-model="type" class="mut-select" aria-label="Layer type" data-wd-key="add-layer.layer-type.select">
+        <select v-model="type" class="mut-select" :aria-label="t('Layer type')" data-wd-key="add-layer.layer-type.select">
           <option v-for="item in layerTypeOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
         </select>
       </FieldBlock>

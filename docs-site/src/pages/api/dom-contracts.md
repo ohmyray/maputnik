@@ -106,7 +106,7 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 | `layer-editor` | 编辑器根元素（`role="main"` + 本地化 `aria-label`） |
 | `layer-editor-property-filter` / `-clear` / `-reset` | 头部属性筛选输入、清除按钮与无匹配重置按钮（筛选时匹配分组自动展开并显示 `disabled` 分组头） |
 | `layer-editor.header` | 头部（含属性筛选框 `layer-editor-property-filter`、清除 `layer-editor-property-filter-clear` 与无匹配重置 `layer-editor-property-filter-reset`） |
-| `skip-target-layer-editor` | Layer options 菜单触发按钮 |
+| `skip-target-layer-editor` | Layer options 菜单触发按钮（`aria-label` / `title` 本地化为「图层选项」） |
 | `layer-editor.layer-id` / `.layer-id.input` | 图层 ID 字段与输入框 |
 | `layer-editor.layer-type` / `.layer-type.select` | 图层类型字段与下拉 |
 | `layer-editor.layer-source` | 数据源字段 |
@@ -122,9 +122,15 @@ Vue 版将 React 原版用于测试与外部集成定位的 `data-wd-key`、关�
 
 ### Layer options 菜单无障碍
 
-- 触发按钮 `aria-haspopup="menu"`、`aria-expanded`。
-- 菜单 `role="menu"`，菜单项 `role="menuitem"`，禁用项 `aria-disabled="true"` 且不响应选择。
+- 触发按钮 `aria-label` / `title` 为本地化「图层选项」，`aria-haspopup="listbox"`、`aria-expanded`、`aria-controls` 指向菜单。
+- 菜单 `role="listbox"` 且 `aria-label` 为「图层选项」，菜单项 `role="option"`、`aria-selected`，禁用项 `aria-disabled="true"` 且不响应选择。
 - 关闭时 `ArrowDown` 高亮首个可用项、`ArrowUp` 高亮末个可用项；打开后 `ArrowDown` / `ArrowUp` 循环、`Home` / `End` 跳首尾、`Enter` / `Space` 选择、`Escape` 关闭并归还焦点、`Tab` 与外部点击关闭。
+
+### 字段标签与代码编辑器无障碍
+
+- `FieldBlock` 的可见标签带稳定 id；主体插槽内没有显式标签的 `input` / `select` / `textarea` 自动写入 `aria-labelledby`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件，动态控件通过 `MutationObserver` 补齐）。
+- `JsonCodeEditor` 的 `ariaLabel` 通过 `EditorView.contentAttributes` 写到 `.cm-content` 并随 prop 更新：`ExpressionProperty` 使用当前字段标签（如「背景色」），图层 JSON 编辑器使用「JSON编辑器」，GeoJSON 数据源编辑器使用「GeoJSON」，整份样式代码编辑器使用「样式 JSON」。
+- `ModalShell` 在打开时聚焦对话框、`Tab` / `Shift+Tab` 在最顶层弹窗内循环，关闭后焦点归还触发元素；`App.vue` 的 `Escape` keyup 仅在目标为可编辑控件或地图画布时失焦，避免在关闭弹窗后误清除归还的按钮焦点。
 
 ## 函数、表达式与过滤器
 

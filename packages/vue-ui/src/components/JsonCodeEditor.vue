@@ -38,6 +38,7 @@ let prevValue = "";
 let editing = false;
 let cancelNextChange = false;
 const highlightCompartment = new Compartment();
+const ariaLabelCompartment = new Compartment();
 let themeObserver: MutationObserver | undefined;
 
 function isDarkTheme(): boolean {
@@ -115,6 +116,7 @@ onMounted(() => {
         "&.cm-focused": { outline: "none" },
       }),
       highlightCompartment.of(isDarkTheme() ? oneDark : []),
+      ariaLabelCompartment.of(EditorView.contentAttributes.of({ "aria-label": props.ariaLabel })),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           handleDocChanged(update.state.doc.toString());
@@ -134,6 +136,12 @@ onMounted(() => {
     themeObserver = new MutationObserver(() => syncHighlightTheme());
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
+});
+
+watch(() => props.ariaLabel, (label) => {
+  view?.dispatch({
+    effects: ariaLabelCompartment.reconfigure(EditorView.contentAttributes.of({ "aria-label": label })),
+  });
 });
 
 watch(() => props.modelValue, (next) => {

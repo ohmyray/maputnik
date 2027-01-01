@@ -44,7 +44,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 | 规范类型 | 输入控件 | 行为要点 |
 | --- | --- | --- |
-| `number` | `NumberInput` | `type="text" inputmode="decimal"` 草稿输入：保留 `"0."`、越界文本等草稿，仅合法值实时提交，失焦规范化或恢复；范围字段（如 zoom）同时渲染滑块与文本框，按步长吸附，键盘 ±步长 |
+| `number` | `NumberInput` | `type="text" inputmode="decimal"` 草稿输入：保留 `"0."`、越界文本等草稿，仅合法值实时提交，失焦规范化或恢复；范围字段（如 zoom）同时渲染滑块与文本框，按步长吸附，键盘 ±步长，滑块无障碍名称带本地化「范围」后缀 |
 | `boolean` | 开关/复选框 | 未设置时显示规范默认值；提交写入显式布尔值 |
 | 短 `enum` | 按钮式单选 | 选项 ≤ 3 且标签总长 ≤ 20 时使用按钮单选 |
 | 长 `enum` | 原生下拉选择 | 无空选项，按规范枚举值渲染 |
@@ -58,7 +58,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | URL 字符串 | `UrlInput` | 输入时实时做协议 / CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue` |
 | 复杂字面量 | `JsonLiteralInput` | 直接编辑 JSON 字面量 |
 
-每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`）、操作插槽、错误提示与主体插槽。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
+每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`，展开/收起标签本地化为「展开属性文档」/「收起属性文档」）、操作插槽、错误提示与主体插槽。可见标签带稳定 id，并自动为插槽内未显式命名的 `input` / `select` / `textarea` 写入 `aria-labelledby`（已有 `aria-label` / `aria-labelledby`、被 `<label>` 包裹或 hidden 的控件不覆盖；动态控件由 `MutationObserver` 补齐）。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
 
 ## 函数与表达式
 
@@ -95,7 +95,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 `ExpressionProperty.vue` 使用 CodeMirror 6 的 `JsonCodeEditor(lintType="expression")`：
 
-- JSON 语法与 `lintByType` / `lintExpression` 语义诊断、lint gutter。
+- JSON 语法与 `lintByType` / `lintExpression` 语义诊断、lint gutter；CodeMirror 内容区 `.cm-content` 的 `aria-label` 使用当前属性字段标签（如「背景色」），方便读屏用户确认正在编辑的属性。
 - 撤销表达式（`undo-expression`）与删除表达式（`delete-expression`）。
 - 预设按钮区：渲染 `ctx.ui.expressionPresets` 中注册的预设，点击后调用 `preset.build(fieldSpec)` 并写回表达式值。应用内置「随缩放渐变」「按 kind 匹配」「读取 name 字段」三个示例预设。
 

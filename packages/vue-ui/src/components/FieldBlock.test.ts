@@ -16,6 +16,34 @@ describe("FieldBlock", () => {
     expect(wrapper.find(".mut-field__actions .action-btn").exists()).toBe(true);
   });
 
+  it("用可见字段标签为插槽内无显式标签的控件建立 aria-labelledby 关联", () => {
+    const wrapper = mount(FieldBlock, {
+      props: { label: "填充颜色" },
+      slots: {
+        default: `
+          <input class="bare" type="text" />
+          <select class="sel"><option>a</option></select>
+          <input class="named" type="text" aria-label="自定义标签" />
+          <label class="wrapped"><input class="checkbox" type="checkbox" /></label>
+          <input class="hidden" type="hidden" />
+        `,
+      },
+    });
+    const labelId = wrapper.find(".mut-field__label-text").attributes("id");
+    expect(labelId).toBeTruthy();
+    expect(wrapper.find(".bare").attributes("aria-labelledby")).toBe(labelId);
+    expect(wrapper.find(".sel").attributes("aria-labelledby")).toBe(labelId);
+    expect(wrapper.find(".named").attributes("aria-labelledby")).toBeUndefined();
+    expect(wrapper.find(".checkbox").attributes("aria-labelledby")).toBeUndefined();
+    expect(wrapper.find(".hidden").attributes("aria-labelledby")).toBeUndefined();
+  });
+
+  it("无 label 时不生成标签 id、不改写插槽控件", () => {
+    const wrapper = mount(FieldBlock, { slots: { default: "<input class='bare' type='text' />" } });
+    expect(wrapper.find(".mut-field__label-text").exists()).toBe(false);
+    expect(wrapper.find(".bare").attributes("aria-labelledby")).toBeUndefined();
+  });
+
   it("有 error 时展示错误信息并带错误样式类", () => {
     const wrapper = mount(FieldBlock, {
       props: { label: "Opacity", error: "Expected number" },
@@ -40,17 +68,17 @@ describe("FieldBlock", () => {
     const btn = wrapper.find(".mut-field__doc-btn");
     expect(btn.exists()).toBe(true);
     expect(btn.attributes("data-wd-key")).toBe("field-doc-button-A");
-    expect(btn.attributes("aria-label")).toBe("open property documentation");
+    expect(btn.attributes("aria-label")).toBe("展开属性文档");
     expect(wrapper.find(".mut-field__doc").exists()).toBe(false);
 
     await btn.trigger("click");
     expect(wrapper.find(".mut-field__doc").text()).toBe("一段属性说明");
     expect(btn.attributes("aria-expanded")).toBe("true");
-    expect(btn.attributes("aria-label")).toBe("close property documentation");
+    expect(btn.attributes("aria-label")).toBe("收起属性文档");
 
     await btn.trigger("click");
     expect(wrapper.find(".mut-field__doc").exists()).toBe(false);
     expect(btn.attributes("aria-expanded")).toBe("false");
-    expect(btn.attributes("aria-label")).toBe("open property documentation");
+    expect(btn.attributes("aria-label")).toBe("展开属性文档");
   });
 });

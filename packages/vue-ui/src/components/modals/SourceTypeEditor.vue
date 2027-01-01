@@ -164,7 +164,7 @@ function onPromoteIdMapping(value: unknown) {
 
     <template v-else-if="mode === 'geojson_json'">
       <FieldBlock :label="t('GeoJSON')" wide>
-        <JsonCodeEditor :model-value="geojsonData" lint-type="json" @update:model-value="onGeojsonJson" />
+        <JsonCodeEditor :model-value="geojsonData" lint-type="json" :aria-label="t('GeoJSON')" @update:model-value="onGeojsonJson" />
       </FieldBlock>
       <FieldBlock :label="t('Cluster')">
         <label class="mut-checkbox">

@@ -47,7 +47,7 @@ describe("LayerEditor", () => {
     expect(menuButton.element.tagName).toBe("BUTTON");
     expect(menuButton.attributes()).toMatchObject({
       id: "skip-target-layer-editor",
-      "aria-label": "Layer options",
+      "aria-label": "图层选项",
       "aria-haspopup": "listbox",
       "aria-expanded": "false",
     });

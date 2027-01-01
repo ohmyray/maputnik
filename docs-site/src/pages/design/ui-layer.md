@@ -193,14 +193,14 @@ export const layerStatsPlugin: Plugin.Object = {
 
 ### 输入控件族
 
-- `FieldBlock.vue`：统一字段包装（标签、文档折叠、操作插槽、错误、主体）；文档按钮带 `field-doc-button-<label>`、`aria-expanded` 与本地化无障碍标签。
+- `FieldBlock.vue`：统一字段包装（标签、文档折叠、操作插槽、错误、主体）；可见标签带稳定 id 并自动用 `aria-labelledby` 关联主体内未显式命名的 `input` / `select` / `textarea`（跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件；`MutationObserver` 覆盖动态插入控件）；文档按钮带 `field-doc-button-<label>`、`aria-expanded` 与本地化的展开/收起属性文档无障碍标签。
 - `SpecValueInput.vue`：按 `FieldSpec` 分派到 `NumberInput` / `EnumInput` / `ColorInput` / `ArrayInput` / `DynamicArrayInput` / `VariableAnchorOffsetCollectionInput` / `FontListInput` / `SpritePicker` / `AutocompleteInput` / `UrlInput` / `JsonLiteralInput` 等。
-- `NumberInput.vue`：草稿式数字输入（`type="text" inputmode="decimal"`），范围模式同时渲染滑块与文本框，`data-wd-key` 保留在容器并派生 `-range` / `-text`。
+- `NumberInput.vue`：草稿式数字输入（`type="text" inputmode="decimal"`），范围模式同时渲染滑块与文本框，`data-wd-key` 保留在容器并派生 `-range` / `-text`；范围滑块 `aria-label` 使用本地化「范围」后缀。
 - `ColorInput.vue`：色块 + 文本联动，颜色面板支持 HSV/Alpha 与 RGBA/HEX 通道、遮罩关闭、视口边界钳制与 RTL 定位。
 - `SpritePicker.vue`：搜索、键盘循环、空间不足向上翻转、36px 固定预览并适配 DPR 图集；最多渲染 80 个匹配项，超出时底部提示继续输入以缩小范围，无匹配显示空态，并补齐 `aria-activedescendant` / `aria-controls` / `aria-autocomplete` 与高亮项滚动可见。
 - `AutocompleteInput.vue`：组合框输入，大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭、空间不足向上翻转；最多渲染 200 个匹配项，超出时底部显示剩余数量提示，无匹配显示空态，高亮项通过 `scrollIntoView({ block: "nearest" })` 保持可见。
 - `UrlInput.vue`：输入过程中实时协议/CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue`，让打开弹窗可直接按 Enter 加载。
-- `JsonCodeEditor.vue`：CodeMirror 6 封装，支持 JSON 语法校验、`lintByType` 语义诊断与 lint gutter；`LayerEditor` 使用 `layer`、`ExpressionProperty` 使用 `expression`、`ModalCodeEditor` 使用 `style`。
+- `JsonCodeEditor.vue`：CodeMirror 6 封装，支持 JSON 语法校验、`lintByType` 语义诊断与 lint gutter；`LayerEditor` 使用 `layer`、`ExpressionProperty` 使用 `expression`、`ModalCodeEditor` 使用 `style`；通过 `Compartment` + `EditorView.contentAttributes` 将 `ariaLabel` 写到 `.cm-content`（默认 `JSON editor`，各调用方传入字段标签或本地化名称）并在 prop 更新时重配置。
 
 ### 函数与表达式
 
@@ -220,7 +220,7 @@ export const layerStatsPlugin: Plugin.Object = {
 
 ### 弹窗
 
-所有弹窗基于 `ModalShell.vue` 统一外壳（标题、关闭按钮、`data-wd-key` 与 `maputnik-modal-error` 错误样式），包括：打开、导出、数据源、源类型编辑器、样式设置、添加图层、全局状态、快捷键、调试弹窗与代码编辑器。大数据场景下，`ModalGlobalState` 通过 `footer` 插槽固定展示变量数量与添加按钮；`ModalSources` 在数据源超过 3 个时显示吸顶筛选器 `modal:sources.filter`、匹配计数徽标与无匹配空态；状态行与数据源卡片使用 `content-visibility: auto`。
+所有弹窗基于 `ModalShell.vue` 统一外壳（标题、关闭按钮、`data-wd-key` 与 `maputnik-modal-error` 错误样式），包括：打开、导出、数据源、源类型编辑器、样式设置、添加图层、全局状态、快捷键、调试弹窗与代码编辑器。`ModalShell` 打开时把焦点移入对话框，`Tab` / `Shift+Tab` 在最顶层弹窗内循环，关闭时把焦点归还给触发元素；`App.vue` 仅在 `Escape` 目标是可编辑控件或地图画布时执行 blur，避免关闭弹窗后的 keyup 误清除归还的焦点。大数据场景下，`ModalGlobalState` 通过 `footer` 插槽固定展示变量数量与添加按钮；`ModalSources` 在数据源超过 3 个时显示吸顶筛选器 `modal:sources.filter`、匹配计数徽标与无匹配空态；状态行与数据源卡片使用 `content-visibility: auto`。
 
 紧凑密度约定：界面默认采用高密度桌面排版，相关覆盖集中放在 `packages/vue-ui/src/styles/index.css` 与 `apps/vue/src/styles.css` 末尾的「紧凑密度」段落中，保留既有浅/深主题 token、焦点环与可访问名称。工具栏高 44px；输入/选择框 27px、多行文本 44px、按钮 26px、图标按钮 24px；图层列表头部/新增/筛选行约 39/38/28px，图层行 28px（`content-visibility` 固有高度同步为 28px）；图层编辑器头部 72px、分组标题 27px、字段块 61px；弹窗正文内边距 12/14px、最大高度 90vh，数据源卡片约 315px、样式画廊卡片约 92px（缩略图 64px）；地图 HUD/搜索框/地图控件分别为 26/34/28px。新增组件应沿用这些尺寸；如需调整，优先在紧凑段落内覆盖并复用现有 token。
 
@@ -242,7 +242,7 @@ export function setLanguage(language: string): boolean;
 export function t(key: string, params?: Record<string, string | number>): string;
 ```
 
-- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 383 个 key）。
+- 词典位于 `packages/vue-ui/src/locales/zh.json`，收录 React 版 `translation.json` 的全部 key 并补齐 Vue 新增文案（当前 389 个 key）；字段文档按钮、`NumberInput` 范围后缀、`LayerEditorMenu` 的「图层选项」与 `ModalAddLayer` 错误关闭等无障碍文案也统一走 `t()`。
 - 缺省回退 key 本身；组件通过 `t()` 读取文案，切换 `locale` 后自动重新渲染；`params` 支持 `{name}` 占位符插值（例如 `{count} validation errors`、`Imported {name}`）。
 - 界面操作控件统一使用内联 SVG `Icon`（包含新增的 `rotate-ccw`），不再使用 `✕`/`＋`/`↩`/`×` 等依赖系统字体的字形符号。
 - 新增语言时在 `supportedLanguages` 与 `locales` 中登记即可。

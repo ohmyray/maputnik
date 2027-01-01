@@ -191,7 +191,12 @@ function onKeyup(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === "Escape") {
     closeModal();
-    if (event.target instanceof HTMLElement) event.target.blur();
+    // 弹窗在 keydown 已关闭并把焦点归还给触发按钮，不能在 keyup 再把该按钮 blur 掉；
+    // 仅当 Escape 作用在可编辑控件或地图画布上时取消其焦点。
+    const target = event.target;
+    if (target instanceof HTMLElement && (isEditableTarget(target) || target.closest(".maplibregl-canvas"))) {
+      target.blur();
+    }
     return;
   }
   // 弹窗打开时禁用后台快捷键（仅保留 `?` 帮助与 Escape 关闭），避免焦点在弹窗按钮/复选框上时误开其他弹窗或切换视图

@@ -83,6 +83,7 @@ function applyPreset(build: (fieldSpec: FieldSpec) => unknown) {
     <JsonCodeEditor
       class="mut-expression-editor"
       lint-type="expression"
+      :aria-label="label"
       :field-spec="fieldSpec"
       :model-value="modelValue"
       @update:model-value="(value) => emit('update:modelValue', value)"

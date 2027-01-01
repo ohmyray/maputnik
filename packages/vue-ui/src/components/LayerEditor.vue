@@ -468,6 +468,7 @@ function onLayerJsonChange(value: unknown) {
             v-else-if="group.type === 'jsoneditor'"
             :model-value="layer"
             lint-type="layer"
+            :aria-label="t('JSON Editor')"
             @update:model-value="onLayerJsonChange"
           />
 
