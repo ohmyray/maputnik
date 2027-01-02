@@ -1,6 +1,6 @@
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
-import { cloneJson } from "./helpers";
+import { cloneJson, isPlainObject } from "./helpers";
 import type { MappedError, MappedLayerErrors, StyleSpecificationWithId } from "./types";
 
 /**
@@ -225,12 +225,35 @@ export function buildDirtyStyle(
 
   const dirtyStyle = cloneJson(style);
   const invalidLayers = new Set<number>();
+  const invalidSources = new Set<string>();
+  let invalidSourcesRoot = false;
+  const sourceKeys = isPlainObject(dirtyStyle.sources)
+    ? Object.keys(dirtyStyle.sources).sort((a, b) => b.length - a.length)
+    : [];
 
   for (const error of validationErrors) {
     const { message } = error;
     if (!message) continue;
+    if (/^missing required property "sources"$/.test(message)) {
+      invalidSourcesRoot = true;
+      continue;
+    }
     try {
       const objPath = message.split(":")[0];
+      // 根级 sources 结构错误（null / 数组等）无法逐项修复，预览时改用空对象兜底。
+      if (objPath === "sources") {
+        invalidSourcesRoot = true;
+        continue;
+      }
+      // 任一 source 根级或字段错误：预览副本直接剔除该 source，随后同时剔除引用它的图层。
+      if (objPath.startsWith("sources.")) {
+        const rest = objPath.slice("sources.".length);
+        const matched = sourceKeys.find(key => rest === key || rest.startsWith(`${key}.`));
+        const sourceId = matched ?? rest.split(".")[0];
+        if (sourceId) invalidSources.add(sourceId);
+        else invalidSourcesRoot = true;
+        continue;
+      }
       // 结构性错误无法靠移除属性修复，预览时直接跳过该图层（原样式与错误列表保持不变）。
       const rootLayerMatch = objPath.match(/^layers\[(\d+)\]$/);
       if (rootLayerMatch) {
@@ -239,6 +262,8 @@ export function buildDirtyStyle(
           /^object expected,/.test(body)
           || /^missing required property "id"/.test(body)
           || /^either "type" or "ref" is required/.test(body)
+          || /^missing required property "source"/.test(body)
+          || /^source ".*" not found$/.test(body)
         ) {
           invalidLayers.add(parseInt(rootLayerMatch[1], 10));
           continue;
@@ -262,8 +287,24 @@ export function buildDirtyStyle(
     }
   }
 
-  if (invalidLayers.size > 0 && Array.isArray(dirtyStyle.layers)) {
-    dirtyStyle.layers = dirtyStyle.layers.filter((_, index) => !invalidLayers.has(index));
+  if (invalidSourcesRoot || !isPlainObject(dirtyStyle.sources)) {
+    (dirtyStyle as any).sources = {};
+  } else if (invalidSources.size > 0) {
+    const sources = dirtyStyle.sources as Record<string, unknown>;
+    for (const sourceId of invalidSources) delete sources[sourceId];
+  }
+
+  if (Array.isArray(dirtyStyle.layers)) {
+    const validSourceIds = new Set(
+      isPlainObject(dirtyStyle.sources) ? Object.keys(dirtyStyle.sources) : [],
+    );
+    dirtyStyle.layers = dirtyStyle.layers.filter((layer, index) => {
+      if (invalidLayers.has(index)) return false;
+      if (!isPlainObject(layer)) return false;
+      if (layer.type === "background") return true;
+      if (typeof layer.type !== "string" || typeof layer.source !== "string") return false;
+      return validSourceIds.has(layer.source);
+    });
   }
 
   return dirtyStyle;

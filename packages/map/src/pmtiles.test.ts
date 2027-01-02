@@ -99,6 +99,29 @@ describe("rewritePmtilesSources", () => {
     expect((style.sources.pm as any).url).toBe("pmtiles://https://example.com/a.pmtiles");
   });
 
+  it("畸形 sources 根字段与原始值条目不抛错，仍保留合法 PMTiles 源改写", () => {
+    const nullStyle: any = { version: 8, sources: null, layers: [] };
+    const nullResult = rewritePmtilesSources(nullStyle, "native");
+    expect(nullResult.urls).toEqual([]);
+    expect(nullResult.style).toBe(nullStyle);
+    for (const sources of [[], "bad-root"]) {
+      expect(rewritePmtilesSources({ version: 8, sources, layers: [] } as any, "raw").urls).toEqual([]);
+    }
+    const mixed: any = {
+      version: 8,
+      sources: {
+        bad: 123,
+        empty: null,
+        pm: { type: "vector", url: "https://example.com/a.pmtiles" },
+      },
+      layers: [],
+    };
+    const result = rewritePmtilesSources(mixed, "native");
+    expect(result.urls).toEqual(["https://example.com/a.pmtiles"]);
+    expect((result.style.sources as any).bad).toBe(123);
+    expect((result.style.sources as any).pm.url).toBe("pmtiles://https://example.com/a.pmtiles");
+  });
+
   it("源 ID 为 __proto__ 时改写仍作为自有属性保留", () => {
     const style: any = {
       version: 8,

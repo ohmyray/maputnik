@@ -170,4 +170,17 @@ describe("layer 纯逻辑", () => {
     expect(getSourcesForLayerType(sources, "hillshade")).toEqual(["dem"]);
     expect(getSourcesForLayerType(sources, "background")).toEqual([]);
   });
+
+  it("getSourcesForLayerType 跳过 null、原始值与数组等畸形 source 条目", () => {
+    const sources: any = {
+      vec: { type: "vector", url: "x", layers: [] },
+      nullEntry: null,
+      numberEntry: 123,
+      arrayEntry: [],
+      bogus: { type: "bogus" },
+    };
+    expect(getSourcesForLayerType(sources, "fill")).toEqual(["vec"]);
+    expect(getSourcesForLayerType(sources, "raster")).toEqual([]);
+    expect(getSourcesForLayerType(sources, "hillshade")).toEqual([]);
+  });
 });

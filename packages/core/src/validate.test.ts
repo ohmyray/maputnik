@@ -197,4 +197,74 @@ describe("validate 纯逻辑", () => {
     expect((style.layers[0] as any).paint["fill-color"]).toBe(123);
     expect(buildDirtyStyle(style, [])).toBeUndefined();
   });
+
+  it("validateStyle 报告畸形 sources 根字段与无效 source 条目", () => {
+    for (const [label, style, pattern] of [
+      ["null", { version: 8, id: "x", sources: null, layers: [{ id: "bg", type: "background" }] }, /^sources: object expected, null found$/],
+      ["array", { version: 8, id: "x", sources: [], layers: [{ id: "bg", type: "background" }] }, /^sources: object expected, array found$/],
+      ["missing", { version: 8, id: "x", layers: [{ id: "bg", type: "background" }] }, /^missing required property "sources"$/],
+      ["primitive-entry", { version: 8, id: "x", sources: { bad: 123 }, layers: [{ id: "bg", type: "background" }] }, /^sources\.bad: object expected, number found$/],
+      ["missing-type-entry", { version: 8, id: "x", sources: { bad: {} }, layers: [{ id: "bg", type: "background" }] }, /^sources\.bad: "type" is required$/],
+    ] as Array<[string, any, RegExp]>) {
+      const { errors, validationErrors } = validateStyle(ensureStyleValidity(style));
+      expect(validationErrors.some(error => pattern.test(error.message)), label).toBe(true);
+      expect(errors.some(error => pattern.test(error.message)), label).toBe(true);
+    }
+  });
+
+  it("buildDirtyStyle 隔离畸形 source 条目并剔除引用它们的图层", () => {
+    const style = makeStyle([
+      { id: "bg", type: "background" },
+      { id: "good-fill", type: "fill", source: "good" },
+      { id: "bad-fill", type: "fill", source: "bad" },
+      { id: "missing-fill", type: "fill", source: "missing" },
+      { id: "no-source-fill", type: "fill" },
+    ], {
+      good: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      bad: 123,
+    });
+    const { validationErrors } = validateStyle(style);
+    const dirty = buildDirtyStyle(style, validationErrors)!;
+    expect(dirty).toBeTruthy();
+    expect(Object.keys(dirty.sources)).toEqual(["good"]);
+    expect(dirty.layers.map(layer => layer.id)).toEqual(["bg", "good-fill"]);
+    // 原始样式与原始 sources 保持不变
+    expect((style.sources as any).bad).toBe(123);
+    expect(style.layers.map(layer => layer.id)).toContain("bad-fill");
+  });
+
+  it("buildDirtyStyle 对 sources 根字段为 null/缺失/数组时回退为空对象并保留背景层", () => {
+    for (const sources of [null, undefined, []]) {
+      const raw: any = {
+        version: 8,
+        id: "x",
+        layers: [
+          { id: "bg", type: "background" },
+          { id: "f", type: "fill", source: "s" },
+        ],
+      };
+      if (sources !== undefined) raw.sources = sources;
+      const style = ensureStyleValidity(raw);
+      const { validationErrors } = validateStyle(style);
+      const dirty = buildDirtyStyle(style, validationErrors)!;
+      expect(dirty).toBeTruthy();
+      expect(dirty.sources).toEqual({});
+      expect(dirty.layers.map(layer => layer.id)).toEqual(["bg"]);
+    }
+  });
+
+  it("buildDirtyStyle 不因 source id 含点号而误删其他 source", () => {
+    const style = makeStyle([
+      { id: "bg", type: "background" },
+      { id: "bad-fill", type: "fill", source: "my.bad" },
+      { id: "good-fill", type: "fill", source: "good" },
+    ], {
+      "my.bad": 42,
+      good: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+    });
+    const { validationErrors } = validateStyle(style);
+    const dirty = buildDirtyStyle(style, validationErrors)!;
+    expect(Object.keys(dirty.sources)).toEqual(["good"]);
+    expect(dirty.layers.map(layer => layer.id)).toEqual(["bg", "good-fill"]);
+  });
 });

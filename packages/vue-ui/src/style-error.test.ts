@@ -158,6 +158,17 @@ describe("formatStyleErrorMessage 样式校验错误中文化", () => {
       .toBe("layers[0].paint.fill-opacity: 数组索引越界：-1 < 0");
   });
 
+  it("数据源路径错误使用中文数据源标签并保留字段上下文", () => {
+    expect(formatStyleErrorMessage("sources: object expected, null found"))
+      .toBe("数据源：需要对象，实际为空值");
+    expect(formatStyleErrorMessage("sources.bad: object expected, number found"))
+      .toBe("数据源 'bad'：需要对象，实际为数字");
+    expect(formatStyleErrorMessage('sources.bad: "type" is required'))
+      .toBe("数据源 'bad'：必须提供 \"type\"");
+    expect(formatStyleErrorMessage('sources.bad.type: expected one of [vector, raster], "bogus" found'))
+      .toBe("数据源 'bad' 的字段 'type'：需要以下值之一：[vector, raster]，实际为 \"bogus\"");
+  });
+
   it("未识别的消息原样返回", () => {
     expect(formatStyleErrorMessage("some brand new upstream error")).toBe("some brand new upstream error");
     expect(formatStyleErrorMessage("自定义错误")).toBe("自定义错误");

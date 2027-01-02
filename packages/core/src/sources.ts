@@ -1,5 +1,6 @@
 import { replaceAccessTokens } from "./style";
 import { isPmtilesSourceUrl } from "./source";
+import { isPlainObject } from "./helpers";
 import type { SourceWithLayers, StyleSpecificationWithId } from "./types";
 
 function setOwnValue<T>(record: Record<string, T>, key: string, value: T): void {
@@ -66,9 +67,11 @@ export async function fetchSourceCatalog(
     console.warn("Failed to replaceAccessTokens: ", err);
   }
 
+  if (!isPlainObject(style.sources)) return sourceList;
+
   for (const key of Object.keys(style.sources)) {
     const source = style.sources[key] as any;
-    if (!source) continue;
+    if (!isPlainObject(source)) continue;
 
     if (source.type !== "vector" || typeof source.url !== "string") {
       setOwnValue(sourceList, key, { ...source, layers: [], fields: {}, catalogLoaded: true });
@@ -78,7 +81,8 @@ export async function fetchSourceCatalog(
     let layers: string[] = [];
     let fields: Record<string, string[]> = {};
     let catalogLoaded = false;
-    const resolvedSource = resolvedStyle.sources[key] as any;
+    const resolvedSources = isPlainObject(resolvedStyle.sources) ? resolvedStyle.sources : {};
+    const resolvedSource = resolvedSources[key] as any;
     const url = typeof resolvedSource?.url === "string" ? resolvedSource.url : source.url;
 
     if (isPmtilesSourceUrl(url)) {

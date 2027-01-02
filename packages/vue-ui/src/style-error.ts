@@ -536,7 +536,25 @@ export function formatStyleErrorMessage(message: string, translate: Translate = 
   const pathMatch = message.match(/^((?:[A-Za-z_$][A-Za-z0-9_$-]*|\[\d+\])(?:(?:\.[A-Za-z0-9_$-]+)|(?:\[\d+\]))*):\s+([\s\S]+)$/);
   if (pathMatch) {
     const [, path, detail] = pathMatch;
-    return `${path}: ${formatStyleErrorDetail(detail, translate)}`;
+    const localizedDetail = formatStyleErrorDetail(detail, translate);
+    if (path === "sources") {
+      return translate("Sources: {{detail}}", { detail: localizedDetail });
+    }
+    if (path.startsWith("sources.")) {
+      const rest = path.slice("sources.".length);
+      const dotIndex = rest.indexOf(".");
+      const id = dotIndex === -1 ? rest : rest.slice(0, dotIndex);
+      const field = dotIndex === -1 ? "" : rest.slice(dotIndex + 1);
+      if (!field) {
+        return translate("Source '{{id}}': {{detail}}", { id, detail: localizedDetail });
+      }
+      return translate("Source '{{id}}' field '{{field}}': {{detail}}", {
+        id,
+        field,
+        detail: localizedDetail,
+      });
+    }
+    return `${path}: ${localizedDetail}`;
   }
   return formatStyleErrorDetail(message, translate);
 }

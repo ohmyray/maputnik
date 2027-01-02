@@ -1,4 +1,5 @@
 import type { SourceSpecification } from "@maplibre/maplibre-gl-style-spec";
+import { isPlainObject } from "./helpers";
 import type { StyleSpecificationWithId } from "./types";
 
 export type SourceEditorMode =
@@ -44,7 +45,7 @@ export function isPmtilesSourceUrl(url: unknown): boolean {
 }
 
 export function deleteSource(mapStyle: StyleSpecificationWithId, sourceId: string): StyleSpecificationWithId {
-  const remainingSources = { ...mapStyle.sources };
+  const remainingSources = isPlainObject(mapStyle.sources) ? { ...mapStyle.sources } : {};
   delete remainingSources[sourceId];
   return {
     ...mapStyle,
@@ -65,8 +66,9 @@ export function changeSource(
   sourceId: string,
   source: SourceSpecification,
 ): StyleSpecificationWithId {
+  const existingSources = isPlainObject(mapStyle.sources) ? mapStyle.sources : {};
   const changedSources = {
-    ...mapStyle.sources,
+    ...existingSources,
     [sourceId]: source,
   };
   return {
@@ -76,6 +78,7 @@ export function changeSource(
 }
 
 export function sourceEditorMode(source: SourceSpecification): SourceEditorMode | null {
+  if (!isPlainObject(source)) return null;
   const src = source as any;
   switch (src.type) {
     case "raster":

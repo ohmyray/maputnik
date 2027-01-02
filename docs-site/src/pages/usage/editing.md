@@ -61,7 +61,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`，无障碍名称与 `title` 为「展开属性文档：字段名」/「收起属性文档：字段名」，随展开状态同步）、操作插槽、错误提示与主体插槽。可见标签带稳定 id，并自动为插槽内未显式命名的 `input` / `select` / `textarea` 写入 `aria-labelledby`（已有 `aria-label` / `aria-labelledby`、被 `<label>` 包裹或 hidden 的控件不覆盖；动态控件由 `MutationObserver` 补齐）。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
 
-设置弹窗的投影（「未定义 / 墨卡托 / 地球 / 垂直透视」）与光源锚点（「无值 / 地图 / 视口」）、调试弹窗开关（「显示瓦片边界 / 显示碰撞框 / 显示过度绘制检查 / 调试工具箱」）、数据源/添加图层占位符、数据源类型与切片方案、打开样式画廊「空白样式」、全局状态空态说明及 CodeMirror 折叠/搜索面板提示均已中文化；CodeMirror 搜索面板内按 Escape 仅关闭搜索面板，不关闭所在弹窗。校验栏、字段内联错误与代码编辑器语义诊断中的 style-spec/表达式/函数错误统一经 `formatStyleErrorMessage()` 中文化；第二十五轮补齐参数化数组与重载签名、表达式解析/插值/变量/分支、format、pitch/bearing 相机上下文、raster-dem 自定义编码与 resampling 冲突等模板，保留原始错误路径与关键标识符；第二十六轮补齐 rgba 通道越界提示，缩放/数据函数面板内联显示保留 `stops[n][m]` 子路径的错误，底部错误栏不再丢失嵌套路径；第二十七轮补充畸形/缺字段图层容错：底部错误栏映射并中文化 `layers[i]` 根级错误（缺少 `id`/`type`/`source` 定位到对应字段或图层），`constants` 字段自 v8 起弃用提示中文化，字段内联错误在补齐 id/type 后即时消失，含 `null`/原始值/缺 id/缺 type 图层的样式可正常加载、选中、修复或删除而不崩溃，地图预览只剔除结构性无效图层并继续渲染其余有效图层。
+设置弹窗的投影（「未定义 / 墨卡托 / 地球 / 垂直透视」）与光源锚点（「无值 / 地图 / 视口」）、调试弹窗开关（「显示瓦片边界 / 显示碰撞框 / 显示过度绘制检查 / 调试工具箱」）、数据源/添加图层占位符、数据源类型与切片方案、打开样式画廊「空白样式」、全局状态空态说明及 CodeMirror 折叠/搜索面板提示均已中文化；CodeMirror 搜索面板内按 Escape 仅关闭搜索面板，不关闭所在弹窗。校验栏、字段内联错误与代码编辑器语义诊断中的 style-spec/表达式/函数错误统一经 `formatStyleErrorMessage()` 中文化；第二十五轮补齐参数化数组与重载签名、表达式解析/插值/变量/分支、format、pitch/bearing 相机上下文、raster-dem 自定义编码与 resampling 冲突等模板，保留原始错误路径与关键标识符；第二十六轮补齐 rgba 通道越界提示，缩放/数据函数面板内联显示保留 `stops[n][m]` 子路径的错误，底部错误栏不再丢失嵌套路径；第二十七轮补充畸形/缺字段图层容错：底部错误栏映射并中文化 `layers[i]` 根级错误（缺少 `id`/`type`/`source` 定位到对应字段或图层），`constants` 字段自 v8 起弃用提示中文化，字段内联错误在补齐 id/type 后即时消失，含 `null`/原始值/缺 id/缺 type 图层的样式可正常加载、选中、修复或删除而不崩溃，地图预览只剔除结构性无效图层并继续渲染其余有效图层。第二十八轮补充畸形 `sources` 错误中文化：底部错误栏把根 `sources` 错误显示为「数据源：需要对象，实际为空值/数组/字符串」或「缺少必填属性 "sources"」，把无效条目与字段显示为「数据源 'bad'：需要对象，实际为数字」「数据源 'bad' 的字段 'type'：需要以下值之一：…」，预览副本剔除无效 source 及引用它的图层并保留其余合法图层与背景。
 
 ## 函数与表达式
 
@@ -138,6 +138,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - 新建数据源切换类型时只在同类模式间复用字段：`tilejson_*` 的 `url`、`tile_*` 的 `tiles` / 缩放 / `scheme` / `tileSize`、`geojson_json` 的 `cluster` 等；不会把 `url` 与 `tiles` 混入同一 source；编辑已有源不会把目录字段写回样式。
 
 保存后通过 `ctx.style.addSource` / `changeSource` / `deleteSource` 提交；添加新源时按自有属性判断 ID 是否已存在（允许 `toString` 等原型链同名 ID，再次添加才判重），保留名 `__proto__` 会以明确文案拒绝。
+
+第二十八轮补充畸形 `sources` 容错：当样式根 `sources` 为 `null`、数组、字符串或缺失时，编辑器保留原样式与校验错误，数据源弹窗显示「当前样式的数据源结构无效（需要对象）」警告（`modal:sources.invalid-root`）与空状态，新增数据源会重建合法对象；当 source 条目为原始值/`null`/数组时，对应卡片显示「数据源条目无效（需要对象）」提示（`source-invalid:<id>`）与删除按钮，未知 `type` 仍显示「不支持的数据源类型」，合法数据源与其他有效图层继续渲染，删除全部无效条目或补齐修复后校验恢复通过。
 
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 

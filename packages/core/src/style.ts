@@ -1,6 +1,7 @@
 import { derefLayers } from "@maplibre/maplibre-gl-style-spec";
-import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
+import type { SourceSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { tokens } from "./tokens";
+import { isPlainObject } from "./helpers";
 import type { StyleSpecificationWithId } from "./types";
 
 function generateId(): string {
@@ -91,9 +92,10 @@ function replaceSourceAccessToken(
   sourceName: string,
   opts: { allowFallback?: boolean } = {},
 ): StyleSpecification {
+  if (!isPlainObject(mapStyle.sources)) return mapStyle;
   const source = mapStyle.sources[sourceName];
-  if (!source) return mapStyle;
-  if (!("url" in source) || !source.url) return mapStyle;
+  if (!isPlainObject(source)) return mapStyle;
+  if (!("url" in source) || !source.url || typeof source.url !== "string") return mapStyle;
 
   let authSourceName = sourceName;
   if (sourceName === "thunderforest_transport" || sourceName === "thunderforest_outdoors") {
@@ -123,7 +125,7 @@ function replaceSourceAccessToken(
       [sourceName]: {
         ...source,
         url: sourceUrl,
-      },
+      } as SourceSpecification,
     },
   };
 }
@@ -135,12 +137,14 @@ export function replaceAccessTokens(
 ): StyleSpecification {
   let changedStyle = mapStyle;
 
-  Object.keys(mapStyle.sources).forEach((sourceName) => {
-    changedStyle = replaceSourceAccessToken(changedStyle, sourceName, opts);
-  });
+  if (isPlainObject(mapStyle.sources)) {
+    Object.keys(mapStyle.sources).forEach((sourceName) => {
+      changedStyle = replaceSourceAccessToken(changedStyle, sourceName, opts);
+    });
+  }
 
   if (
-    mapStyle.glyphs &&
+    typeof mapStyle.glyphs === "string" &&
     (mapStyle.glyphs.match(/\.tilehosting\.com/) || mapStyle.glyphs.match(/\.maptiler\.com/))
   ) {
     const newAccessToken = getAccessToken("openmaptiles", mapStyle, opts);
@@ -157,8 +161,9 @@ export function replaceAccessTokens(
 
 /** 导出样式时剥离 metadata 中保存的访问令牌。 */
 export function stripAccessTokens(mapStyle: StyleSpecification): StyleSpecification {
+  if (mapStyle.metadata !== undefined && !isPlainObject(mapStyle.metadata)) return mapStyle;
   const changedMetadata = {
-    ...(mapStyle.metadata as Record<string, any>),
+    ...(mapStyle.metadata ?? {}),
   };
   delete changedMetadata["maputnik:openmaptiles_access_token"];
   delete changedMetadata["maputnik:thunderforest_access_token"];
@@ -204,10 +209,9 @@ export function setFetchAccessToken(url: string, mapStyle: StyleSpecification): 
 export function applyFetchAccessTokens(
   mapStyle: StyleSpecificationWithId,
 ): StyleSpecificationWithId {
-  const newStyle: StyleSpecificationWithId = {
-    ...mapStyle,
-    sources: { ...mapStyle.sources },
-  };
+  const newStyle: StyleSpecificationWithId = isPlainObject(mapStyle.sources)
+    ? { ...mapStyle, sources: { ...mapStyle.sources } }
+    : { ...mapStyle };
 
   if (newStyle.glyphs && typeof newStyle.glyphs === "string") {
     newStyle.glyphs = setFetchAccessToken(newStyle.glyphs, newStyle);
@@ -217,12 +221,14 @@ export function applyFetchAccessTokens(
     newStyle.sprite = setFetchAccessToken(newStyle.sprite, newStyle);
   }
 
-  for (const [sourceId, source] of Object.entries(newStyle.sources)) {
-    if (source && "url" in source && typeof source.url === "string") {
-      (newStyle.sources as Record<string, any>)[sourceId] = {
-        ...source,
-        url: setFetchAccessToken(source.url, newStyle),
-      };
+  if (isPlainObject(newStyle.sources)) {
+    for (const [sourceId, source] of Object.entries(newStyle.sources)) {
+      if (isPlainObject(source) && typeof source.url === "string") {
+        (newStyle.sources as Record<string, any>)[sourceId] = {
+          ...source,
+          url: setFetchAccessToken(source.url, newStyle),
+        };
+      }
     }
   }
 

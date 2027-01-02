@@ -826,5 +826,10 @@
   "Unknown type": "未知类型",
   "Invalid layer": "无效图层",
   "Invalid layer entry": "无效的图层条目",
-  "This layer entry is not a JSON object, so it cannot be edited here. Delete it or fix it in the code editor.": "该图层条目不是 JSON 对象，无法在此编辑。请删除它，或在代码编辑器中修复。"
+  "This layer entry is not a JSON object, so it cannot be edited here. Delete it or fix it in the code editor.": "该图层条目不是 JSON 对象，无法在此编辑。请删除它，或在代码编辑器中修复。",
+  "Invalid source entry": "数据源条目无效（需要对象）",
+  "Source '{{id}}' field '{{field}}': {{detail}}": "数据源 '{{id}}' 的字段 '{{field}}'：{{detail}}",
+  "Source '{{id}}': {{detail}}": "数据源 '{{id}}'：{{detail}}",
+  "Sources: {{detail}}": "数据源：{{detail}}",
+  "Style sources structure is invalid (expected an object). Adding a source rebuilds the list; you can also fix it in the code editor.": "当前样式的数据源结构无效（需要对象）。添加数据源将重建列表，也可在代码编辑器中修复。"
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyFetchAccessTokens,
   createEmptyStyle,
@@ -89,6 +89,65 @@ describe("style 纯逻辑", () => {
     expect((next.sources.openmaptiles as any).url).toContain("key=TOKEN");
     // 不修改原对象
     expect(style.glyphs).toContain("{key}");
+  });
+
+  it("applyFetchAccessTokens 保留畸形 sources 并跳过无效条目", () => {
+    const style = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      sources: {
+        good: { type: "vector", url: "https://api.maptiler.com/tiles/{key}.json" },
+        bad: 123,
+        empty: null,
+      },
+      layers: [],
+      metadata: { "maputnik:openmaptiles_access_token": "TOKEN" },
+    } as any);
+    const next = applyFetchAccessTokens(style);
+    expect((next.sources as any).good.url).toContain("TOKEN");
+    expect((next.sources as any).bad).toBe(123);
+    expect((next.sources as any).empty).toBeNull();
+
+    const nullSources = applyFetchAccessTokens(ensureStyleValidity({
+      version: 8, id: "null-sources", sources: null, layers: [],
+    } as any));
+    expect(nullSources.sources).toBeNull();
+    const arraySources = applyFetchAccessTokens(ensureStyleValidity({
+      version: 8, id: "array-sources", sources: [], layers: [],
+    } as any));
+    expect(arraySources.sources).toEqual([]);
+    const missingSources = applyFetchAccessTokens(ensureStyleValidity({
+      version: 8, id: "missing-sources", layers: [],
+    } as any));
+    expect(Object.prototype.hasOwnProperty.call(missingSources, "sources")).toBe(false);
+  });
+
+  it("replaceAccessTokens / stripAccessTokens 对畸形根字段不抛错且不掩盖错误", () => {
+    const nullSources = {
+      version: 8, id: "s", sources: null, glyphs: 123, metadata: null, layers: [],
+    } as any;
+    expect(() => replaceAccessTokens(nullSources, { allowFallback: true })).not.toThrow();
+    expect(replaceAccessTokens(nullSources, { allowFallback: true })).toBe(nullSources);
+    expect(() => stripAccessTokens(nullSources)).not.toThrow();
+    expect(stripAccessTokens(nullSources).metadata).toBeNull();
+
+    const mixed = {
+      version: 8,
+      id: "s",
+      sources: {
+        bad: 123,
+        good: { type: "vector", url: "https://tiles.stadiamaps.com/x.json" },
+      },
+      glyphs: "https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key={key}",
+      layers: [],
+      metadata: { "maputnik:stadia_access_token": "STADIA", "maputnik:openmaptiles_access_token": "OMT" },
+    } as any;
+    const replaced = replaceAccessTokens(mixed, { allowFallback: true });
+    expect((replaced.sources as any).bad).toBe(123);
+    expect((replaced.sources as any).good.url).toContain("api_key=STADIA");
+    expect(replaced.glyphs).toContain("key=OMT");
+    const stripped = stripAccessTokens(replaced) as any;
+    expect(stripped.metadata["maputnik:stadia_access_token"]).toBeUndefined();
   });
 
   it("replaceAccessTokens / stripAccessTokens / getAccessToken", () => {
@@ -229,6 +288,31 @@ describe("fetchSourceCatalog", () => {
     expect(urls).toContain("https://tiles.locationiq.com/v3/pbf/tiles.json?key=liq-token");
     expect(catalog.stadia_outdoors.layers).toEqual(["water"]);
     expect((style.sources.stadia_outdoors as any).url).toBe("https://tiles.stadiamaps.com/data/openmaptiles.json");
+  });
+
+  it("畸形 sources 与原始值条目直接跳过，不请求、不抛错", async () => {
+    const fetchMock = vi.fn();
+    for (const sources of [null, [], undefined]) {
+      const raw: any = { version: 8, id: "s", layers: [] };
+      if (sources !== undefined) raw.sources = sources;
+      const style = ensureStyleValidity(raw);
+      const catalog = await fetchSourceCatalog(style, fetchMock as unknown as typeof fetch);
+      expect(catalog).toEqual({});
+    }
+    const mixed = ensureStyleValidity({
+      version: 8,
+      id: "s",
+      sources: {
+        good: { type: "geojson", data: {} },
+        badNumber: 123,
+        badNull: null,
+        badArray: [],
+      },
+      layers: [],
+    } as any);
+    const catalog = await fetchSourceCatalog(mixed, fetchMock as unknown as typeof fetch);
+    expect(Object.keys(catalog)).toEqual(["good"]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

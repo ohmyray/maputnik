@@ -1,4 +1,5 @@
 import { PMTiles } from "pmtiles";
+import { isPlainObject } from "@maputnik/core";
 import type { StyleSpecificationWithId } from "@maputnik/core";
 
 /**
@@ -95,12 +96,13 @@ export function rewritePmtilesSources(
   style: StyleSpecificationWithId,
   mode: PmtilesStyleMode,
 ): RewrittenPmtilesStyle {
-  const sources = (style.sources ?? {}) as Record<string, any>;
+  const sources = (isPlainObject(style.sources) ? style.sources : {}) as Record<string, any>;
   const urls: string[] = [];
   let nextSources: Record<string, any> | undefined;
 
   for (const [id, source] of Object.entries(sources)) {
-    const archiveUrl = getPmtilesArchiveUrl(source?.url);
+    if (!isPlainObject(source)) continue;
+    const archiveUrl = getPmtilesArchiveUrl(source.url);
     if (!archiveUrl) continue;
     const canonical = resolveUrl(archiveUrl);
     urls.push(canonical);

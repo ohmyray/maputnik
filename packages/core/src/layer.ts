@@ -1,5 +1,5 @@
 import { styleSpec } from "./spec";
-import { cloneJson } from "./helpers";
+import { cloneJson, isPlainObject } from "./helpers";
 import type { SourceWithLayers, StyleLayer } from "./types";
 
 /**
@@ -182,9 +182,9 @@ export function getSourcesForLayerType(
       return [];
     case "hillshade":
     case "color-relief":
-      return Object.entries(sources).filter(([, v]) => v.type === "raster-dem").map(([k]) => k);
+      return Object.entries(sources).filter(([, v]) => isPlainObject(v) && v.type === "raster-dem").map(([k]) => k);
     case "raster":
-      return Object.entries(sources).filter(([, v]) => v.type === "raster").map(([k]) => k);
+      return Object.entries(sources).filter(([, v]) => isPlainObject(v) && v.type === "raster").map(([k]) => k);
     case "heatmap":
     case "circle":
     case "fill":
@@ -192,7 +192,7 @@ export function getSourcesForLayerType(
     case "line":
     case "symbol":
       return Object.entries(sources)
-        .filter(([, v]) => v.type === "vector" || v.type === "geojson")
+        .filter(([, v]) => isPlainObject(v) && (v.type === "vector" || v.type === "geojson"))
         .map(([k]) => k);
     default:
       return [];

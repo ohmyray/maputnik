@@ -496,6 +496,63 @@ describe("ModalSources", () => {
   });
 });
 
+describe("ModalSources 畸形数据源容错", () => {
+  it("sources 根字段无效时显示警告，新增数据源后重建列表并恢复合法", async () => {
+    const style = {
+      version: 8,
+      id: "invalid-root",
+      sources: null,
+      layers: [{ id: "bg", type: "background" }],
+    } as unknown as StyleSpecificationWithId;
+    const ctx = createTestContext(style);
+    const wrapper = mountWithCordis(ModalSources, ctx, {
+      stubs: { JsonCodeEditor: { name: "JsonCodeEditor", template: "<div class='json-editor-stub' />" } },
+    });
+    expect((ctx.style.style as any).sources).toBeNull();
+    const warning = wrapper.find("[data-wd-key='modal:sources.invalid-root']");
+    expect(warning.exists()).toBe(true);
+    expect(warning.text()).toContain("当前样式的数据源结构无效（需要对象）");
+    expect(wrapper.find(".mut-empty").text()).toContain("此样式中没有数据源");
+
+    await wrapper.find("[data-wd-key='modal:sources.add.source_id']").setValue("fresh");
+    await wrapper.find("[data-wd-key='modal:sources.add.source_type']").setValue("geojson_url");
+    await wrapper.find(".mut-source-card--draft [data-wd-key='source-url']").setValue("https://example.com/fresh.geojson");
+    await wrapper.find("[data-wd-key='modal:sources.add.add_source']").trigger("click");
+    expect((ctx.style.style.sources as any).fresh.data).toBe("https://example.com/fresh.geojson");
+    expect(wrapper.find("[data-wd-key='modal:sources.invalid-root']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='source-item:fresh']").exists()).toBe(true);
+  });
+
+  it("原始值/空值 source 条目显示无效提示且可删除，孤立畸形条目不影响其他源编辑", async () => {
+    const base = testStyle();
+    const style = {
+      ...base,
+      sources: {
+        ...base.sources,
+        badNumber: 123,
+        badNull: null,
+        bogus: { type: "bogus" },
+      },
+    } as unknown as StyleSpecificationWithId;
+    const ctx = createTestContext(style);
+    const wrapper = mountWithCordis(ModalSources, ctx, {
+      stubs: { JsonCodeEditor: { name: "JsonCodeEditor", template: "<div class='json-editor-stub' />" } },
+    });
+    expect((ctx.style.style.sources as any).badNumber).toBe(123);
+    expect(wrapper.find("[data-wd-key='source-invalid:badNumber']").text()).toContain("数据源条目无效（需要对象）");
+    expect(wrapper.find("[data-wd-key='source-invalid:badNull']").text()).toContain("数据源条目无效（需要对象）");
+    const bogusCard = wrapper.find("[data-wd-key='source-item:bogus']");
+    expect(bogusCard.find("[data-wd-key='source-invalid:bogus']").exists()).toBe(false);
+    expect(bogusCard.text()).toContain("不支持的数据源类型");
+
+    await wrapper.find("[data-wd-key='source-delete:badNumber']").trigger("click");
+    expect((ctx.style.style.sources as any).badNumber).toBeUndefined();
+    expect(wrapper.find("[data-wd-key='source-item:badNumber']").exists()).toBe(false);
+    expect(wrapper.find("[data-wd-key='source-item:places']").exists()).toBe(true);
+    expect((ctx.style.style.sources as any).places).toBeTruthy();
+  });
+});
+
 describe("ModalOpen", () => {
   it("从 URL 加载合法样式并派发 open；错误样式显示错误", async () => {
     const style = testStyle();

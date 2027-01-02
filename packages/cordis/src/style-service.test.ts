@@ -330,6 +330,56 @@ describe("sourceCatalogPlugin", () => {
   });
 });
 
+describe("畸形 sources 容错", () => {
+  it("StyleService 保留畸形 sources、生成可渲染 dirtyStyle，并在新增 source 后恢复合法", () => {
+    const ctx = makeCtx({
+      initialStyle: makeStyle([{ id: "bg", type: "background" }], null),
+    });
+    expect(ctx.style.style.sources).toBeNull();
+    expect(ctx.style.errors.length).toBeGreaterThan(0);
+    expect(ctx.style.dirtyStyle!.sources).toEqual({});
+    expect(ctx.style.dirtyStyle!.layers.map(layer => layer.id)).toEqual(["bg"]);
+    expect(ctx.style.sourceCatalog).toEqual({});
+
+    const mixed = makeCtx({
+      initialStyle: makeStyle(
+        [{ id: "bg", type: "background" }],
+        { bad: 123, geo: { type: "geojson", data: {} } },
+      ),
+    });
+    expect(Object.keys(mixed.style.sourceCatalog)).toEqual(["geo"]);
+    expect(mixed.style.errors.some(error => error.message.startsWith("sources.bad:"))).toBe(true);
+
+    ctx.style.addSource("fixed", { type: "vector", url: "https://example.com/t.json" } as any);
+    expect(ctx.style.style.sources).toEqual({
+      fixed: { type: "vector", url: "https://example.com/t.json" },
+    });
+    expect(ctx.style.errors).toEqual([]);
+    expect(ctx.style.dirtyStyle).toBeUndefined();
+  });
+
+  it("sourceCatalogPlugin 在畸形 sources 下不抛错，修复后正常抓取", async () => {
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({ vector_layers: [{ id: "water" }] }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const ctx = makeCtx({
+      initialStyle: makeStyle([{ id: "bg", type: "background" }], null),
+    });
+    expect(() => ctx.plugin(sourceCatalogPlugin)).not.toThrow();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(ctx.style.sourceCatalog).toEqual({});
+
+    ctx.style.addSource("vec", { type: "vector", url: "https://example.com/t.json" } as any);
+    await vi.waitFor(() => {
+      expect(ctx.style.sourceCatalog.vec.layers).toEqual(["water"]);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("https://example.com/t.json", { mode: "cors" });
+  });
+});
+
 describe("sourceCatalog 原型同名键合并", () => {
   it("保留 constructor / toString / __proto__ 等源与图层字段目录，不污染原型", () => {
     const ctx = makeCtx({

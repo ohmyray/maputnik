@@ -19,6 +19,7 @@ import {
   getGlobalStateVariables as getGlobalStateVariablesFromStyle,
   getLayerPropertyNames,
   getSourcesForLayerType,
+  isPlainObject,
   moveLayer as moveLayerInList,
   nextLayerId,
   removeLayer as removeLayerFromList,
@@ -116,7 +117,9 @@ export class StyleService extends Service<StyleServiceConfig> {
   /** 样式中的 source 加上已抓取到的 vector_layers 列表与字段目录（合并 TileJSON 与地图运行时探测结果）。 */
   get sourceCatalog(): Record<string, SourceWithLayers> {
     const catalog: Record<string, SourceWithLayers> = {};
-    for (const [sourceId, source] of Object.entries(this.style.sources)) {
+    const sources = isPlainObject(this.style.sources) ? this.style.sources : {};
+    for (const [sourceId, source] of Object.entries(sources)) {
+      if (!isPlainObject(source)) continue;
       const fetched = Object.prototype.hasOwnProperty.call(this.catalog, sourceId) ? this.catalog[sourceId] : undefined;
       const detected = Object.prototype.hasOwnProperty.call(this.mapCatalog, sourceId) ? this.mapCatalog[sourceId] : undefined;
       const layers = [...new Set([...(fetched?.layers ?? []), ...(detected?.layers ?? [])])];

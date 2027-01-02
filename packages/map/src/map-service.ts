@@ -31,6 +31,7 @@ import {
   MAP_ENGINE_CATALOG,
   createEmptyStyle,
   engineFromMetadata,
+  isPlainObject,
   rendererFromMetadata,
   replaceAccessTokens,
 } from "@maputnik/core";
@@ -182,13 +183,13 @@ function transformRequestUrl(url: string): { url: string } {
 
 /** 只取会影响矢量图层探测结果的 source 定义字段，避免每次编辑都序列化内联 GeoJSON。 */
 function styleSourceSignature(style: StyleSpecificationWithId): string {
-  const sources = (style?.sources ?? {}) as Record<string, any>;
+  const sources = isPlainObject(style?.sources) ? style.sources : {};
   return JSON.stringify(
     Object.entries(sources).map(([sourceId, source]) => [
       sourceId,
-      source?.type,
-      source?.url ?? null,
-      source?.tiles ?? null,
+      isPlainObject(source) ? source.type : null,
+      isPlainObject(source) ? source.url ?? null : null,
+      isPlainObject(source) ? source.tiles ?? null : null,
     ]),
   );
 }
@@ -687,7 +688,7 @@ export class MapService extends Service<MapServiceConfig> {
     if (!this.map || this.mode === "inspect") return;
     const raw = this.ctx.style?.dirtyStyle ?? this.ctx.style?.style;
     if (!raw) return;
-    if ((raw.layers?.length ?? 0) > 0 || Object.keys(raw.sources ?? {}).length > 0) return;
+    if ((raw.layers?.length ?? 0) > 0 || (isPlainObject(raw.sources) && Object.keys(raw.sources).length > 0)) return;
     const center = Array.isArray(raw.center) && raw.center.length >= 2
       ? [Number(raw.center[0]), Number(raw.center[1])] as [number, number]
       : undefined;
@@ -1349,14 +1350,15 @@ export class MapService extends Service<MapServiceConfig> {
 
     // 部分引擎/测试假实现不暴露内部 source cache：退化为查询已加载要素的 sourceLayer
     if (Object.keys(sources).length === 0 && typeof map.querySourceFeatures === "function") {
-      const mapStyleSources = map.getStyle?.()?.sources as Record<string, any> | undefined;
-      const candidates: Array<{ actualId: string; displayId: string; source: any }> = mapStyleSources
+      const mapStyleSources = map.getStyle?.()?.sources;
+      const styleSources = this.ctx.style?.style?.sources;
+      const candidates: Array<{ actualId: string; displayId: string; source: any }> = isPlainObject(mapStyleSources)
         ? Object.entries(mapStyleSources).map(([actualId, source]) => ({
           actualId,
           displayId: this.resolveSourceId(actualId),
           source,
         }))
-        : Object.entries((this.ctx.style?.style?.sources ?? {}) as Record<string, any>).map(([originalId, source]) => ({
+        : Object.entries((isPlainObject(styleSources) ? styleSources : {}) as Record<string, any>).map(([originalId, source]) => ({
           actualId: this.toPreviewSourceId(originalId),
           displayId: originalId,
           source,

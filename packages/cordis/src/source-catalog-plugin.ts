@@ -1,5 +1,5 @@
 import type { Context } from "cordis";
-import { fetchSourceCatalog } from "@maputnik/core";
+import { fetchSourceCatalog, isPlainObject } from "@maputnik/core";
 
 /**
  * 源目录插件：监听样式变化，在 sources 列表/URL 真正变化时抓取各矢量源的 TileJSON，
@@ -11,8 +11,13 @@ export function sourceCatalogPlugin(ctx: Context): void {
 
   const refresh = async () => {
     const style = ctx.style.style;
+    const sources = isPlainObject(style.sources) ? style.sources : {};
     const key = JSON.stringify(
-      Object.entries(style.sources).map(([id, source]: [string, any]) => [id, source?.type, source?.url]),
+      Object.entries(sources).map(([id, source]: [string, any]) => [
+        id,
+        isPlainObject(source) ? source.type : null,
+        isPlainObject(source) ? source.url : null,
+      ]),
     );
     if (key === currentKey) return;
     currentKey = key;

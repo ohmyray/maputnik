@@ -1,4 +1,5 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import { isPlainObject } from "@maputnik/core";
 import type { StyleSpecificationWithId } from "@maputnik/core";
 
 export const INSPECT_BACKGROUND_LAYER_ID = "__inspect-background";
@@ -82,8 +83,9 @@ export function buildInspectStyle(
   highlightedLayer?: LayerSpecification,
 ): StyleSpecificationWithId {
   const sources: Record<string, any> = {};
-  for (const [sourceId, source] of Object.entries(original.sources ?? {})) {
-    if (source && (source as any).type !== "raster" && (source as any).type !== "raster-dem") {
+  const rawSources = isPlainObject(original.sources) ? original.sources : {};
+  for (const [sourceId, source] of Object.entries(rawSources)) {
+    if (isPlainObject(source) && source.type !== "raster" && source.type !== "raster-dem") {
       Object.defineProperty(sources, sourceId, { value: source, enumerable: true, writable: true, configurable: true });
     }
   }
@@ -98,6 +100,8 @@ export function buildInspectStyle(
 
   for (const layer of original.layers ?? []) {
     if (!layer || typeof layer !== "object" || typeof (layer as any).id !== "string") continue;
+    const sourceId = (layer as any).source;
+    if (typeof sourceId !== "string" || !Object.prototype.hasOwnProperty.call(sources, sourceId)) continue;
     const color = featureColor(layer.id);
     const converted = baseInspectLayer(layer, layer.id, color);
     if (converted) layers.push(converted);
@@ -109,6 +113,8 @@ export function buildInspectStyle(
     && typeof (highlightedLayer as any).id === "string"
     && highlightedLayer.type !== "background"
     && highlightedLayer.type !== "raster"
+    && typeof (highlightedLayer as any).source === "string"
+    && Object.prototype.hasOwnProperty.call(sources, (highlightedLayer as any).source)
   ) {
     const highlight = baseInspectLayer(
       highlightedLayer,

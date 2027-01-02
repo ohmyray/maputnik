@@ -5,6 +5,7 @@ import {
   SOURCE_EDITOR_MODES,
   createDefaultSource,
   generateUid,
+  isPlainObject,
   sourceEditorMode,
   type SourceEditorMode,
   type SourceSpecification,
@@ -26,7 +27,11 @@ const emit = defineEmits<{ (e: "close"): void }>();
 const ctx = useCordis();
 const state = useStyleState(ctx);
 
-const sourceIds = computed(() => Object.keys(state.style.value.sources ?? {}));
+const styleSources = computed<Record<string, any>>(() => (
+  isPlainObject(state.style.value.sources) ? state.style.value.sources as Record<string, any> : {}
+));
+const sourcesRootInvalid = computed(() => !isPlainObject(state.style.value.sources));
+const sourceIds = computed(() => Object.keys(styleSources.value));
 const sourceFilter = ref("");
 const sourceFilterQuery = computed(() => sourceFilter.value.trim().toLowerCase());
 const sourceFilterActive = computed(() => sourceFilterQuery.value.length > 0);
@@ -61,12 +66,22 @@ function onNewModeChange() {
   addError.value = "";
 }
 
+function sourceValue(id: string): unknown {
+  return styleSources.value[id];
+}
+
+function isInvalidSourceEntry(id: string): boolean {
+  return !isPlainObject(sourceValue(id));
+}
+
 function activeSource(id: string): Record<string, any> {
-  return (state.style.value.sources?.[id] as Record<string, any>) ?? {};
+  const source = sourceValue(id);
+  return isPlainObject(source) ? source : {};
 }
 
 function activeSourceMode(id: string): SourceEditorMode | null {
-  return sourceEditorMode(activeSource(id) as SourceSpecification);
+  const source = sourceValue(id);
+  return isPlainObject(source) ? sourceEditorMode(source as SourceSpecification) : null;
 }
 
 function updateSource(id: string, source: Record<string, any>) {
@@ -87,7 +102,7 @@ function addNewSource() {
     addError.value = t("Source ID cannot be __proto__");
     return;
   }
-  if (Object.prototype.hasOwnProperty.call(state.style.value.sources, id)) {
+  if (Object.prototype.hasOwnProperty.call(styleSources.value, id)) {
     addError.value = t("A source with this ID already exists");
     return;
   }
@@ -97,7 +112,7 @@ function addNewSource() {
   newSource.value = createDefaultSource(newSourceMode.value, protocol) as Record<string, any>;
 }
 
-const publicSourceEntries = computed(() => Object.entries(PUBLIC_SOURCES).filter(([key]) => !Object.prototype.hasOwnProperty.call(state.style.value.sources, key)));
+const publicSourceEntries = computed(() => Object.entries(PUBLIC_SOURCES).filter(([key]) => !Object.prototype.hasOwnProperty.call(styleSources.value, key)));
 
 function addPublicSource(key: string) {
   const { title: _title, ...source } = PUBLIC_SOURCES[key] as any;
@@ -116,6 +131,12 @@ function removeSourceLabel(id: string): string {
 <template>
   <ModalShell title="Sources" data-wd-key="modal:sources" size="lg" @close="emit('close')">
     <section class="mut-modal-section">
+      <p
+        v-if="sourcesRootInvalid"
+        class="mut-modal-error maputnik-modal-error"
+        role="alert"
+        data-wd-key="modal:sources.invalid-root"
+      >{{ t("Style sources structure is invalid (expected an object). Adding a source rebuilds the list; you can also fix it in the code editor.") }}</p>
       <h3>
         {{ t("Active Sources") }}
         <span v-if="sourceIds.length" class="mut-modal-section__count" aria-live="polite">{{ sourceFilterActive ? `${filteredSourceIds.length} / ${sourceIds.length}` : sourceIds.length }}</span>
@@ -179,6 +200,12 @@ function removeSourceLabel(id: string): string {
           :mode="activeSourceMode(id) as SourceEditorMode"
           @update:source="updateSource(id, $event)"
         />
+        <p
+          v-else-if="isInvalidSourceEntry(id)"
+          class="mut-empty"
+          role="alert"
+          :data-wd-key="`source-invalid:${id}`"
+        >{{ t("Invalid source entry") }}</p>
         <p v-else class="mut-empty">{{ t("Unsupported source type") }}</p>
       </article>
     </section>

@@ -1,5 +1,5 @@
 import type { StyleSpecificationWithId } from "@maputnik/core";
-import { cloneJson } from "@maputnik/core";
+import { cloneJson, isPlainObject } from "@maputnik/core";
 
 export const DEFAULT_MAP_CENTER: [number, number] = [113.3, 23.127];
 export const DEFAULT_MAP_ZOOM = 12;
@@ -51,7 +51,7 @@ function makeSafePreviewId(kind: "source" | "layer", id: string, used: Set<strin
 
 /** 把样式副本中的不安全 source / layer ID 重映射为安全 ID，并返回双向映射。 */
 export function remapPreviewStyleIds(style: StyleSpecificationWithId): RemappedPreviewStyle {
-  const rawSources = (style.sources ?? {}) as Record<string, any>;
+  const rawSources = (isPlainObject(style.sources) ? style.sources : {}) as Record<string, any>;
   const rawLayers = Array.isArray(style.layers) ? style.layers : [];
   const ids = createEmptyPreviewStyleIdMap();
 
@@ -125,7 +125,23 @@ export function buildPreviewStyle(
   backgroundColor = "#eef2f6",
 ): StyleSpecificationWithId {
   const preview = cloneJson(style) as any;
-  if (!Array.isArray(preview.layers) || preview.layers.length === 0) {
+  if (!isPlainObject(preview.sources)) {
+    preview.sources = {};
+  } else {
+    preview.sources = Object.fromEntries(
+      Object.entries(preview.sources).filter(([, source]) => isPlainObject(source)),
+    );
+  }
+  const validSourceIds = new Set(Object.keys(preview.sources));
+  const rawLayers: any[] = Array.isArray(preview.layers) ? preview.layers : [];
+  preview.layers = rawLayers.filter((layer) => {
+    if (!isPlainObject(layer)) return false;
+    if (layer.type === "background") return true;
+    return typeof layer.type === "string"
+      && typeof layer.source === "string"
+      && validSourceIds.has(layer.source);
+  });
+  if (preview.layers.length === 0) {
     preview.layers = [
       {
         id: PREVIEW_BACKGROUND_LAYER_ID,

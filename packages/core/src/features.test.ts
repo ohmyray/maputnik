@@ -10,6 +10,7 @@ import {
   deleteSource,
   downloadGlyphsMetadata,
   downloadSpriteMetadata,
+  ensureStyleValidity,
   exportBaseName,
   fetchSourceCatalog,
   formatGlobalStateValue,
@@ -103,6 +104,26 @@ describe("数据源管理与编辑模式", () => {
     const removed = deleteSource(changed, "vec");
     expect(removed.sources).toEqual({});
     expect((changed.sources as any).vec).toBeTruthy();
+  });
+
+  it("畸形 sources 根字段下增删改 source 可恢复为合法对象且不抛错", () => {
+    const nullSources = ensureStyleValidity({
+      version: 8, id: "null-sources", sources: null, layers: [],
+    } as any);
+    expect(deleteSource(nullSources, "x").sources).toEqual({});
+    const fixed = addSource(nullSources, "fresh", { type: "vector", url: "https://example.com/t.json" } as any);
+    expect(Object.keys(fixed.sources)).toEqual(["fresh"]);
+    expect(nullSources.sources).toBeNull();
+
+    const arraySources = ensureStyleValidity({
+      version: 8, id: "array-sources", sources: [{ type: "geojson", data: {} }] as any, layers: [],
+    } as any);
+    const changed = changeSource(arraySources, "fresh", { type: "geojson", data: {} } as any);
+    expect(Object.keys(changed.sources)).toEqual(["fresh"]);
+    expect((changed.sources as any)["0"]).toBeUndefined();
+    expect(sourceEditorMode(null as any)).toBeNull();
+    expect(sourceEditorMode(123 as any)).toBeNull();
+    expect(sourceEditorMode([] as any)).toBeNull();
   });
 
   it("sourceEditorMode 识别所有源码编辑器模式", () => {

@@ -25,6 +25,11 @@ export function sortNumerically(num1: string | number, num2: string | number): n
   return 0;
 }
 
+/** 判断值是否为 JSON 对象（排除 null 与数组），用于畸形样式容错。 */
+export function isPlainObject<T>(value: T): value is T & Record<string, any> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function formatLayerId(id: unknown): string {
   if (typeof id === "string") return id === "" ? "[empty_string]" : `'${id}'`;
   if (typeof id === "number" || typeof id === "boolean") return `'${String(id)}'`;

@@ -7,7 +7,9 @@ import type { StyleSpecificationWithId } from "@maputnik/core";
 import {
   INSPECT_BACKGROUND_LAYER_ID,
   MapService,
+  PREVIEW_BACKGROUND_LAYER_ID,
   buildInspectStyle,
+  buildPreviewStyle,
   featureColor,
   groupInspectFeatures,
   normalizeInspectLayerId,
@@ -118,6 +120,38 @@ describe("buildInspectStyle / 要素分组", () => {
     expect(inspect.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID, "water"]);
     const withMissingHighlight = buildInspectStyle(style, { type: "fill", source: "places" } as any);
     expect(withMissingHighlight.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID, "water"]);
+  });
+
+  it("检查器样式跳过畸形 sources 与引用无效 source 的图层及高亮层", () => {
+    const style: any = {
+      version: 8,
+      sources: {
+        good: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+        bad: 123,
+        empty: null,
+        list: [],
+      },
+      layers: [
+        { id: "bg", type: "background" },
+        { id: "good", type: "fill", source: "good" },
+        { id: "bad", type: "fill", source: "bad" },
+        { id: "missing", type: "fill", source: "none" },
+      ],
+    };
+    const inspect = buildInspectStyle(style, { id: "bad", type: "fill", source: "bad" } as any);
+    expect(Object.keys(inspect.sources)).toEqual(["good"]);
+    expect(inspect.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID, "good"]);
+
+    for (const sources of [null, [], "bad-root"]) {
+      const rootStyle: any = {
+        version: 8,
+        sources,
+        layers: [{ id: "bg", type: "background" }, { id: "f", type: "fill", source: "x" }],
+      };
+      const rootInspect = buildInspectStyle(rootStyle);
+      expect(rootInspect.sources).toEqual({});
+      expect(rootInspect.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID]);
+    }
   });
 
   it("选中图层生成高亮层，normalizeInspectLayerId 还原原图层 id", () => {
@@ -314,5 +348,57 @@ describe("MapService 检查器、调试选项、导航与搜索", () => {
       source: "places",
       sourceLayer: "water",
     });
+  });
+});
+
+describe("buildPreviewStyle 畸形 sources 容错", () => {
+  it("剔除畸形 source 条目及引用它们的图层，不修改原样式", () => {
+    const style: any = {
+      version: 8,
+      id: "preview-test",
+      sources: {
+        good: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+        bad: 123,
+        empty: null,
+        list: [],
+      },
+      layers: [
+        { id: "bg", type: "background" },
+        { id: "good-fill", type: "fill", source: "good" },
+        { id: "bad-fill", type: "fill", source: "bad" },
+        { id: "missing-fill", type: "fill", source: "missing" },
+        { id: "broken", type: 123, source: "good" },
+        null,
+      ],
+    };
+    const preview = buildPreviewStyle(style);
+    expect(Object.keys(preview.sources)).toEqual(["good"]);
+    expect(preview.layers.map(layer => layer.id)).toEqual(["bg", "good-fill"]);
+    expect(style.sources.bad).toBe(123);
+    expect(style.layers).toHaveLength(6);
+  });
+
+  it("sources 根字段为 null/数组/字符串时回退为空对象，并在无可用图层时补背景层", () => {
+    for (const sources of [null, [], "bad-root"]) {
+      const style: any = {
+        version: 8,
+        id: "preview-root",
+        sources,
+        layers: [
+          { id: "bg", type: "background" },
+          { id: "fill", type: "fill", source: "x" },
+        ],
+      };
+      const preview = buildPreviewStyle(style);
+      expect(preview.sources).toEqual({});
+      expect(preview.layers.map(layer => layer.id)).toEqual(["bg"]);
+
+      const onlyInvalid = buildPreviewStyle({
+        ...style,
+        layers: [{ id: "fill", type: "fill", source: "x" }],
+      } as any);
+      expect(onlyInvalid.sources).toEqual({});
+      expect(onlyInvalid.layers.map(layer => layer.id)).toEqual([PREVIEW_BACKGROUND_LAYER_ID]);
+    }
   });
 });
