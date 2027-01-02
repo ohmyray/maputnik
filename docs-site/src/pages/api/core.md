@@ -229,6 +229,8 @@ buildSingleFilter(
 
 `buildSingleFilter` 对 `has` / `!has` 生成无参数形式，其余运算符在参数为空时补一个空字符串；`parseFilterValue` 把数字/布尔字符串还原为对应类型。
 
+`checkIfSimpleFilter` 只把结构合法的旧式过滤器判定为可视化过滤器：组合运算符（`all` / `any` / `none`）至少包含一个子项且每个子项都是合法旧式过滤器（属性名为字符串、参数只能是字符串/数字/布尔字面量，不接受 `null` 或表达式数组），单条旧式运算符同样要求属性名为字符串、参数为字面量；以旧式运算符开头但结构非法的过滤器（如 `["==", 123, "x"]`）以及 `style-spec` `convertFilter` 对畸形输入返回布尔 `true` 的情况一律返回 `false`，由 `FilterEditor` 回退到表达式编辑器并保留原始 JSON（合法空组合 `["all"]`、合法嵌套组合与 `has`/`!has` 仍返回 `true`）。
+
 ## 源目录与源编辑
 
 ```ts

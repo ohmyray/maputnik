@@ -64,6 +64,19 @@ const combiningOp = computed(() => combining.value[0]);
 const parts = computed<any[]>(() => (Array.isArray(combining.value) ? combining.value.slice(1) : []));
 const isNested = computed(() => displaySimpleFilter.value && hasNestedCombiningFilter(combining.value));
 
+// 表达式模式下的 filter 错误：异常过滤器可能回退到表达式编辑器，错误仍按 `filter[1]` / `filter[1][2]`
+// 归一在 MappedLayerErrors 中；合并到 `filter` 键让字段下方也能内联展示，不再只在底部错误栏出现。
+const expressionErrors = computed<MappedLayerErrors>(() => {
+  const source = props.errors || {};
+  if (source.filter) return source;
+  const messages = Object.entries(source)
+    .filter(([key]) => /^filter(?:\[\d+\])?$/.test(key))
+    .map(([, value]) => value?.message)
+    .filter((message): message is string => typeof message === "string" && message.length > 0);
+  if (messages.length === 0) return source;
+  return { ...source, filter: { message: messages.join("；") } };
+});
+
 const opOptions = computed(() => [
   ["all", t("every filter matches")],
   ["none", t("no filter matches")],
@@ -177,7 +190,7 @@ function onDeleteExpression() {
         field-name="filter"
         :field-spec="filterDocSpec"
         :model-value="props.filter"
-        :errors="errors"
+        :errors="expressionErrors"
         @update:model-value="onExpressionChange"
         @delete="onDeleteExpression"
       />

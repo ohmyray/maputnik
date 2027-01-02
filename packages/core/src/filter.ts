@@ -73,30 +73,35 @@ function isLegacyFilterPart(part: any): boolean {
     return part.slice(1).every(isLegacyFilterPart);
   }
   if (!otherFilterOps.includes(part[0])) return false;
-  // 旧式过滤器的属性名必须是字符串，参数必须是字面量（不接受表达式数组）。
+  // 旧式过滤器的属性名必须是字符串，参数必须是字符串/数字/布尔字面量（不接受 null 或表达式数组）。
   if (typeof part[1] !== "string") return false;
-  return part.slice(2).every((arg: unknown) => arg === null || ["string", "number", "boolean"].includes(typeof arg));
+  return part.slice(2).every((arg: unknown) => ["string", "number", "boolean"].includes(typeof arg));
 }
 
 /**
- * 判断过滤器是否为「旧式（simple）过滤器」：转换结果为表达式（与原值不同）即为旧式过滤器。
- * `has` / `!has` 在旧式与表达式语法中完全相同，转换结果不会变化，因此额外按操作符结构识别。
- * 注意：函数名与 React 版 `checkIfSimpleFilter` 保持一致，返回值 true 表示用可视化过滤器面板编辑。
+ * 判断过滤器是否为「旧式（simple）过滤器」：结构上必须是合法的旧式组合/单条过滤器，
+ * 或能被 style-spec 稳定转换的旧式写法。`has` / `!has` 在旧式与表达式语法中完全相同，
+ * 因此按操作符结构识别。
+ * 注意：style-spec 的 `convertFilter` 对部分畸形输入（如 `["all", null]`）会返回 `true`，
+ * 不能仅凭“转换结果与原值不同”就判定为旧式过滤器，否则会交给可视化面板并触发渲染异常。
+ * 函数名与 React 版 `checkIfSimpleFilter` 保持一致，返回值 true 表示用可视化过滤器面板编辑。
  */
 export function checkIfSimpleFilter(filter: StyleFilter): boolean {
+  if (!Array.isArray(filter) || filter.length === 0) return false;
   if (filter.length === 1 && combiningFilterOps.includes(filter[0] as string)) {
     return true;
   }
   if (hasCombiningFilter(filter)) {
-    // 至少包含一个子项时，若每个子项都是旧式过滤器（含嵌套组合），继续用可视化面板编辑。
-    if (filter.length > 1 && filter.slice(1).every(isLegacyFilterPart)) {
-      return true;
-    }
-  } else if (isLegacyFilterPart(filter)) {
-    return true;
+    // 至少包含一个子项时，只有每个子项都是合法旧式过滤器（含嵌套组合）才继续用可视化面板编辑；
+    // 畸形子项（对象 / null / 非字符串属性名 / 非字面量参数等）一律回退表达式编辑器保留原值。
+    return filter.length > 1 && filter.slice(1).every(isLegacyFilterPart);
   }
+  if (isLegacyFilterPart(filter)) return true;
+  const op = filter[0];
+  // 旧式运算符开头但结构非法（如 ["==", 123, "x"]）不是旧式过滤器，也不应误交给可视化面板。
+  if (typeof op === "string" && otherFilterOps.includes(op)) return false;
   const expression = convertFilter(filter);
-  return !isDeepEqual(expression, filter);
+  return Array.isArray(expression) && !isDeepEqual(expression, filter);
 }
 
 export function hasCombiningFilter(filter: any): boolean {

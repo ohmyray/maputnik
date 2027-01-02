@@ -46,22 +46,25 @@ function translateTypePhrase(phrase: string, translate: Translate): string {
   const whole = translate(wholeKey);
   if (whole !== wholeKey) return whole;
 
+  // 「string, number, or boolean」这类列表在逗号后的 or 前面没有可依附的词，
+  // 先归一为「string, number or boolean」，避免把 "or boolean" 当作一个未知类型原样输出。
+  const tokenText = trimmed.replace(/,\s*or\s+/gi, " or ");
   const tokens: string[] = [];
   let buffer = "";
   let depth = 0;
-  for (let i = 0; i < trimmed.length; i++) {
-    const ch = trimmed[i];
+  for (let i = 0; i < tokenText.length; i++) {
+    const ch = tokenText[i];
     if (ch === "<" || ch === "(") depth++;
     else if (ch === ">" || ch === ")") depth = Math.max(0, depth - 1);
     if (depth === 0 && ch === ",") {
       if (buffer.trim()) tokens.push(buffer.trim());
       buffer = "";
       tokens.push("、");
-      while (i + 1 < trimmed.length && /\s/.test(trimmed[i + 1])) i++;
+      while (i + 1 < tokenText.length && /\s/.test(tokenText[i + 1])) i++;
       continue;
     }
     if (depth === 0 && /\s/.test(ch)) {
-      const rest = trimmed.slice(i);
+      const rest = tokenText.slice(i);
       const orMatch = rest.match(/^\s+or\s+/);
       if (orMatch) {
         if (buffer.trim()) tokens.push(buffer.trim());

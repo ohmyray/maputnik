@@ -32,6 +32,35 @@ describe("filter 纯逻辑", () => {
     expect(checkIfSimpleFilter(["all", ["==", ["get", "kind"], "water"]] as any)).toBe(false);
   });
 
+  it("checkIfSimpleFilter 对畸形过滤器回退表达式编辑器而非误判为旧式过滤器", () => {
+    const invalidFilters: any[] = [
+      [],
+      null,
+      "bad",
+      {},
+      123,
+      { a: 1 },
+      ["all", { a: 1 }],
+      ["all", null],
+      ["all", "bad"],
+      ["any", 123],
+      ["none", []],
+      ["all", ["all", { a: 1 }]],
+      ["all", ["==", 123, "x"]],
+      ["all", ["==", "name", {}]],
+      ["all", ["all", ["==", "name", null]]],
+      ["all", ["in", "name", "a", null]],
+      ["==", 123, "x"],
+      ["==", "name", {}],
+    ];
+    for (const filter of invalidFilters) {
+      expect(checkIfSimpleFilter(filter)).toBe(false);
+    }
+    // 合法旧式过滤器（含嵌套组合与 has / !has）仍使用可视化面板
+    expect(checkIfSimpleFilter(["all", ["all", ["==", "a", 1]]])).toBe(true);
+    expect(checkIfSimpleFilter(["all", ["has", "kind"]])).toBe(true);
+  });
+
   it("hasNestedCombiningFilter 检测嵌套组合过滤器", () => {
     expect(hasNestedCombiningFilter(["all", ["==", "a", 1]])).toBe(false);
     expect(hasNestedCombiningFilter(["all", ["any", ["==", "a", 1]]])).toBe(true);

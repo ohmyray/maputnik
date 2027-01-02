@@ -15,6 +15,8 @@ describe("formatStyleErrorMessage 样式校验错误中文化", () => {
       .toBe("layers[0].paint.circle-radius: 0 小于最小值 1");
     expect(formatStyleErrorMessage("layers[0].layout.line-cap: array length 2 expected, length 1 found"))
       .toBe("layers[0].layout.line-cap: 需要长度为 2 的数组，实际长度为 1");
+    expect(formatStyleErrorMessage("layers[0].filter[1][2]: string, number, or boolean expected, null found"))
+      .toBe("layers[0].filter[1][2]: 需要字符串、数字或布尔值，实际为空值");
   });
 
   it("翻译必填、未知属性与图层/数据源关系错误", () => {

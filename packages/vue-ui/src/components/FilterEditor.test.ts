@@ -84,6 +84,31 @@ describe("FilterEditor", () => {
     expect(wrapper.find(".mut-single-filter").exists()).toBe(false);
   });
 
+  it("畸形过滤器回退表达式编辑器，不渲染可视化子过滤器也不触发渲染异常", () => {
+    for (const filter of [
+      ["all", { a: 1 }],
+      ["all", null],
+      ["all", "bad"],
+      ["any", 123],
+      ["none", []],
+      ["all", ["all", ["==", "name", null]]],
+    ]) {
+      const wrapper = mountFilter({ filter });
+      expect(wrapper.find(".json-editor-stub").exists()).toBe(true);
+      expect(wrapper.find(".mut-single-filter").exists()).toBe(false);
+      expect(wrapper.find(".mut-filter-unsupported").exists()).toBe(false);
+    }
+    const invalidLegacyOp = mountFilter({ filter: ["==", 123, "x"] });
+    expect(invalidLegacyOp.find(".json-editor-stub").exists()).toBe(true);
+    expect(invalidLegacyOp.find(".mut-single-filter").exists()).toBe(false);
+
+    const withError = mountFilter({
+      filter: ["==", 123, "x"],
+      errors: { "filter[1]": { message: "string expected, number found" } },
+    });
+    expect(withError.find(".mut-field__error").text()).toBe("需要字符串，实际为数字");
+  });
+
   it("嵌套过滤器：提示不支持并允许升级为表达式", async () => {
     const wrapper = mountFilter({ filter: ["all", ["any", ["==", "a", 1]]] });
     expect(wrapper.find(".mut-filter-unsupported").text()).toContain("不支持嵌套过滤器。");
