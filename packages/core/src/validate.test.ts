@@ -291,6 +291,111 @@ describe("validate 纯逻辑", () => {
     }
   });
 
+
+  it("buildDirtyStyle 剔除根级标量/数组字段错误并保留合法图层与原样式", () => {
+    const goodSource = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
+    const raw: any = {
+      version: 8,
+      id: "bad-root-fields",
+      name: { bad: true },
+      center: ["bad", "bad"],
+      zoom: "bad",
+      bearing: "bad",
+      pitch: null,
+      glyphs: 123,
+      sprite: [{ id: 123 }],
+      sources: { good: goodSource },
+      layers: [
+        { id: "bg", type: "background" },
+        { id: "good-fill", type: "fill", source: "good" },
+      ],
+    };
+    const style = ensureStyleValidity(raw);
+    const { validationErrors } = validateStyle(style);
+    expect(validationErrors.length).toBeGreaterThan(0);
+    const dirty = buildDirtyStyle(style, validationErrors)!;
+    for (const key of ["name", "center", "zoom", "bearing", "pitch", "glyphs", "sprite"]) {
+      expect(dirty).not.toHaveProperty(key);
+    }
+    expect(dirty.layers.map(layer => layer.id)).toEqual(["bg", "good-fill"]);
+    expect(dirty.sources).toEqual({ good: goodSource });
+    // 原样式保持不变
+    expect(style.name).toEqual({ bad: true });
+    expect(style.center).toEqual(["bad", "bad"]);
+    expect(style.sprite).toEqual([{ id: 123 }]);
+  });
+
+  it("buildDirtyStyle 按实际拥有字段的根子对象清理 light/terrain/sky/transition/projection", () => {
+    const goodSource = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
+    const raw: any = {
+      version: 8,
+      id: "bad-root-sections",
+      center: ["bad", "bad"],
+      light: { position: "bad", color: "#fff" },
+      terrain: { source: 123, exaggeration: "bad" },
+      sky: { "sky-color": 123, "horizon-color": "#fff" },
+      transition: { duration: "bad", delay: 100 },
+      projection: "bad",
+      sources: { good: goodSource },
+      layers: [{ id: "bg", type: "background" }],
+    };
+    const style = ensureStyleValidity(raw);
+    const { validationErrors } = validateStyle(style);
+    const dirty = buildDirtyStyle(style, validationErrors)!;
+    for (const key of ["center", "light", "terrain", "sky", "transition", "projection"]) {
+      expect(dirty).not.toHaveProperty(key);
+    }
+    expect(dirty.layers.map(layer => layer.id)).toEqual(["bg"]);
+    expect(dirty.sources).toEqual({ good: goodSource });
+    // 原样式中的错误值仍保留给校验与代码编辑器修复
+    expect((style as any).light).toEqual({ position: "bad", color: "#fff" });
+    expect((style as any).terrain).toEqual({ source: 123, exaggeration: "bad" });
+  });
+
+  it("buildDirtyStyle 只清理出错的根子对象，保留未出错的 light 等合法段", () => {
+    const raw: any = {
+      version: 8,
+      id: "keep-good-section",
+      light: { color: "#ffffff", intensity: 0.4 },
+      sky: { "sky-color": 123 },
+      sources: {},
+      layers: [{ id: "bg", type: "background" }],
+    };
+    const style = ensureStyleValidity(raw);
+    const { validationErrors } = validateStyle(style);
+    const dirty = buildDirtyStyle(style, validationErrors)!;
+    expect((dirty as any).light).toEqual({ color: "#ffffff", intensity: 0.4 });
+    expect(dirty).not.toHaveProperty("sky");
+  });
+
+  it("buildDirtyStyle 对缺失/非法根级 version 统一预览为 8 并保留原始值", () => {
+    const versions: Array<{ label: string; present: boolean; value?: unknown }> = [
+      { label: "missing", present: false },
+      { label: "null", present: true, value: null },
+      { label: "string", present: true, value: "8" },
+      { label: "number-9", present: true, value: 9 },
+      { label: "object", present: true, value: { bad: 1 } },
+    ];
+    for (const { label, present, value } of versions) {
+      const raw: any = {
+        id: "bad-version",
+        center: ["bad", "bad"],
+        sources: {},
+        layers: [{ id: "bg", type: "background" }],
+      };
+      if (present) raw.version = value;
+      const style = ensureStyleValidity(raw);
+      const { validationErrors } = validateStyle(style);
+      expect(validationErrors.length, label).toBeGreaterThan(0);
+      const dirty = buildDirtyStyle(style, validationErrors)!;
+      expect(dirty.version, label).toBe(8);
+      expect(dirty).not.toHaveProperty("center");
+      expect(dirty.layers.map(layer => layer.id), label).toEqual(["bg"]);
+      if (present) expect((style as any).version, label).toEqual(value);
+      else expect(style, label).not.toHaveProperty("version");
+    }
+  });
+
   it("buildDirtyStyle 对根级 layers 畸形回退空数组并保留 sources", () => {
     const goodSource = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
     for (const layers of [null, { id: "bg" }, "bad", 123, undefined]) {

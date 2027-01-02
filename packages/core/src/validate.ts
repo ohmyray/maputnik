@@ -215,6 +215,22 @@ export function unsetPath(target: any, path: string): void {
  * 生成可交给地图渲染的“干净样式”：拷贝样式并移除校验失败的属性路径，
  * 避免一个属性写错导致整张地图无法渲染（对应 App.tsx 中的 dirtyMapStyle）。
  */
+const ROOT_SECTIONS = ["light", "terrain", "sky", "transition", "projection"] as const;
+
+/**
+ * style-spec 对 light / terrain / sky 等根级子对象的字段错误不会带上容器前缀
+ * （例如 `position: array expected, string found`、`exaggeration: ...`）。
+ * 这里根据错误路径首段定位实际拥有该字段的根级子对象，供预览副本剔除整个无效子对象。
+ */
+function rootSectionsOwningPath(style: Record<string, any>, objPath: string): string[] {
+  const first = objPath.split(/[.[]/)[0];
+  if (!first) return [];
+  return ROOT_SECTIONS.filter((section) => {
+    const value = style[section];
+    return isPlainObject(value) && Object.prototype.hasOwnProperty.call(value, first);
+  });
+}
+
 export function buildDirtyStyle(
   style: StyleSpecificationWithId,
   validationErrors: ValidationErrorLike[],
@@ -228,6 +244,9 @@ export function buildDirtyStyle(
   let invalidLayersRoot = false;
   const invalidSources = new Set<string>();
   let invalidSourcesRoot = false;
+  let invalidVersionRoot = false;
+  const invalidRootFields = new Set<string>();
+  const invalidRootSections = new Set<string>();
   const sourceKeys = isPlainObject(dirtyStyle.sources)
     ? Object.keys(dirtyStyle.sources).sort((a, b) => b.length - a.length)
     : [];
@@ -239,6 +258,10 @@ export function buildDirtyStyle(
       invalidSourcesRoot = true;
       continue;
     }
+    if (/^missing required property "version"$/.test(message)) {
+      invalidVersionRoot = true;
+      continue;
+    }
     // 根级 layers 结构错误（null / 对象 / 原始值 / 缺失）无法逐层修复，预览时改用空数组兜底。
     if (/^missing required property "layers"$/.test(message) || /^layers:\s/.test(message)) {
       invalidLayersRoot = true;
@@ -246,6 +269,10 @@ export function buildDirtyStyle(
     }
     try {
       const objPath = message.split(":")[0];
+      if (objPath === "version") {
+        invalidVersionRoot = true;
+        continue;
+      }
       // 根级 sources 结构错误（null / 数组等）无法逐项修复，预览时改用空对象兜底。
       if (objPath === "sources") {
         invalidSourcesRoot = true;
@@ -277,6 +304,31 @@ export function buildDirtyStyle(
         console.warn(`Unable to resolve error path: ${message}`);
         continue;
       }
+      // 根级子对象（light / terrain / sky / transition / projection）的字段错误：
+      // 预览副本移除整个无效子对象，避免引擎因单个字段错误拒绝整份样式；
+      // 原样式与错误列表保持不变。
+      const rootKey = objPath.split(/[.[]/)[0];
+      if (rootKey !== "layers" && rootKey !== "sources") {
+        if ((ROOT_SECTIONS as readonly string[]).includes(rootKey)) {
+          invalidRootSections.add(rootKey);
+          continue;
+        }
+        // 其余根级字段（version 已单独处理；name / center / zoom / sprite / glyphs 等）：
+        // 出现校验错误时从预览副本删除该字段，让引擎按默认值渲染而不是报错。
+        if (rootKey && invalidRootFields.has(rootKey)) continue;
+        if (rootKey && Object.prototype.hasOwnProperty.call(dirtyStyle, rootKey)) {
+          invalidRootFields.add(rootKey);
+          delete (dirtyStyle as any)[rootKey];
+          continue;
+        }
+        // 无容器前缀的根子对象字段（如 light.position、terrain.source、sky.sky-color）：
+        // 按实际拥有该字段的根子对象定位并移除，避免残留在预览样式里触发引擎校验失败。
+        const owningSections = rootSectionsOwningPath(dirtyStyle, objPath);
+        if (owningSections.length > 0) {
+          for (const section of owningSections) invalidRootSections.add(section);
+          continue;
+        }
+      }
       const typePathMatch = objPath.match(/^layers\[(\d+)\]\.type$/);
       if (typePathMatch) {
         invalidLayers.add(parseInt(typePathMatch[1], 10));
@@ -291,6 +343,13 @@ export function buildDirtyStyle(
     } catch (err) {
       console.warn(`${message} ${err}`);
     }
+  }
+
+  if (invalidVersionRoot) {
+    (dirtyStyle as any).version = 8;
+  }
+  for (const section of invalidRootSections) {
+    delete (dirtyStyle as any)[section];
   }
 
   if (invalidSourcesRoot || !isPlainObject(dirtyStyle.sources)) {

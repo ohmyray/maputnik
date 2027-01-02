@@ -4,6 +4,10 @@ import type { IStyleStore, StyleSpecificationWithId } from "./types";
 
 export const LOCAL_STYLE_STORAGE_KEY = "maputnik:vue:latest_style";
 
+function isStoredStyleCandidate(value: Record<string, unknown>): boolean {
+  return ["version", "layers", "sources"].some(key => Object.prototype.hasOwnProperty.call(value, key));
+}
+
 /** 内存样式存储（测试或非持久化场景使用）。 */
 export class MemoryStyleStore implements IStyleStore {
   private style: StyleSpecificationWithId;
@@ -44,15 +48,16 @@ export class LocalStorageStyleStore implements IStyleStore {
   }
 
   /**
-   * 读取并规整本地持久化的样式。根级 `layers` 畸形（null / 对象 / 原始值 / 缺失）
-   * 也按原样保留，让校验错误与空图层列表兜底接管，而不是回退演示样式丢弃用户数据。
+   * 读取并规整本地持久化的样式。根级 `version`（缺失 / null / 字符串 / 非 8 数字 / 对象）
+   * 与 `layers` / `sources` 畸形也按原样保留，让校验错误与界面兜底接管，
+   * 而不是回退演示样式丢弃用户数据；明显的非样式对象（如空对象 / 无关键字段）仍返回 null。
    */
   private readStoredStyle(): StyleSpecificationWithId | null {
     try {
       const raw = this.storage?.getItem(this.key);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (isPlainObject(parsed) && (parsed as any).version === 8) {
+      if (isPlainObject(parsed) && isStoredStyleCandidate(parsed)) {
         return ensureStyleValidity(parsed as StyleSpecificationWithId);
       }
     } catch (err) {

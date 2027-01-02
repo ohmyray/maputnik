@@ -388,6 +388,31 @@ describe("样式存储", () => {
     expect(malformed.layers[0]).toBeNull();
     expect((malformed.layers[1] as any).id).toBe("ok");
 
+    // 根级 version 缺失 / null / 字符串 / 非 8 数字 / 对象时也保留原值交给校验，不回退演示样式
+    for (const version of [undefined, null, "8", 9, 0, { bad: 1 }]) {
+      const raw: any = {
+        id: "bad-version",
+        sources: {},
+        layers: [{ id: "bg", type: "background" }],
+      };
+      if (version !== undefined) raw.version = version;
+      fakeStorage.setItem("test-key", JSON.stringify(raw));
+      const restoredVersion = await store.getStoredStyle();
+      expect(restoredVersion).not.toBeNull();
+      expect(restoredVersion!.id).toBe("bad-version");
+      if (version === undefined) {
+        expect(Object.prototype.hasOwnProperty.call(restoredVersion, "version")).toBe(false);
+      } else {
+        expect((restoredVersion as any).version).toEqual(version);
+      }
+      expect(restoredVersion!.layers.map(layer => layer.id)).toEqual(["bg"]);
+    }
+    // 明显的非样式对象仍回退为空样式
+    for (const invalid of [{}, { foo: 1 }, [], null, "bad", 123]) {
+      fakeStorage.setItem("test-key", JSON.stringify(invalid));
+      expect(await store.getStoredStyle()).toBeNull();
+    }
+
     // 根级 layers 为 null / 对象 / 原始值 / 缺失时保留畸形值交给校验，不回退演示样式
     for (const layers of [null, { bad: 1 }, "oops", 123, undefined]) {
       const raw: any = { version: 8, id: "bad-layers", sources: {} };

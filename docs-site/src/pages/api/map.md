@@ -267,7 +267,7 @@ groupInspectFeatures(features: Array<Record<string, any>>): InspectFeatureGroup[
 normalizeInspectLayerId(layerId: string): string;
 ```
 
-`buildPreviewStyle` 仅在 `layers` 为空时插入 `__preview-background` 背景层；`buildInspectStyle` 过滤栅格源、按几何类型把可检查图层转换为 fill / line / circle 配色，并可追加选中图层的高亮副本（id 加 `__highlight` 后缀），纯函数且不修改入参。
+`buildPreviewStyle` 仅在 `layers` 为空时插入 `__preview-background` 背景层，并统一将预览 `version` 归一为 8、清理非数组或非有限数字的 `center`/`zoom`/`bearing`/`pitch` 相机字段；`buildInspectStyle` 过滤栅格源、按几何类型把可检查图层转换为 fill / line / circle 配色，并可追加选中图层的高亮副本（id 加 `__highlight` 后缀），同样输出 `version: 8`，纯函数且不修改入参。
 
 常量：`DEFAULT_MAP_CENTER`（`[113.3, 23.127]`）、`DEFAULT_MAP_ZOOM`（`12`）、`PREVIEW_BACKGROUND_LAYER_ID`、`INSPECT_BACKGROUND_LAYER_ID`、`INSPECT_HIGHLIGHT_SUFFIX`。
 

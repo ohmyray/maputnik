@@ -19,6 +19,8 @@ describe("formatStyleErrorMessage 样式校验错误中文化", () => {
 
   it("翻译必填、未知属性与图层/数据源关系错误", () => {
     expect(formatStyleErrorMessage('missing required property "version"')).toBe('缺少必填属性 "version"');
+    expect(formatStyleErrorMessage("version: expected one of [8], 9 found"))
+      .toBe("version: 需要以下值之一：[8]，实际为 9");
     expect(formatStyleErrorMessage('layers[0]: missing required property "id"')).toBe('layers[0]: 缺少必填属性 "id"');
     expect(formatStyleErrorMessage('foo: unknown property "foo"')).toBe('foo: 未知属性 "foo"');
     expect(formatStyleErrorMessage('layers[1]: duplicate layer id "dup", previously used at line undefined'))

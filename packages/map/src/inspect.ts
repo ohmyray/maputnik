@@ -128,6 +128,7 @@ export function buildInspectStyle(
 
   return {
     ...original,
+    version: 8,
     sources,
     layers,
   } as StyleSpecificationWithId;

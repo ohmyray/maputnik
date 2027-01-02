@@ -402,6 +402,34 @@ describe("buildPreviewStyle 畸形 sources 容错", () => {
     }
   });
 
+
+  it("buildPreviewStyle / buildInspectStyle 将异常 version 归一为 8 并清理无效相机字段", () => {
+    for (const version of [undefined, null, "8", 9, { bad: 1 }]) {
+      const raw: any = {
+        id: "preview-bad-version",
+        center: ["bad", "bad"],
+        zoom: "bad",
+        bearing: Number.NaN,
+        pitch: "bad",
+        sources: { good: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+        layers: [{ id: "bg", type: "background" }],
+      };
+      if (version !== undefined) raw.version = version;
+      const preview = buildPreviewStyle(raw);
+      expect(preview.version).toBe(8);
+      for (const key of ["center", "zoom", "bearing", "pitch"]) {
+        expect(preview).not.toHaveProperty(key);
+      }
+      expect(preview.layers.map(layer => layer.id)).toEqual(["bg"]);
+      // 原样式保持不变
+      if (version !== undefined) expect(raw.version).toEqual(version);
+      expect(raw.center).toEqual(["bad", "bad"]);
+
+      const inspect = buildInspectStyle(raw);
+      expect(inspect.version).toBe(8);
+    }
+  });
+
   it("根级 layers 为 null/对象/字符串时预览补背景层，检查器样式不抛错", () => {
     for (const layers of [null, { id: "bg" }, "bad", 123, undefined]) {
       const raw: any = {

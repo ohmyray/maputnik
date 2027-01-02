@@ -143,6 +143,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 第二十九轮补充根级 `layers` 容错与空白样式持久化：当样式根 `layers` 为 `null`、对象、字符串、数字或缺失时，编辑器保留用户样式与原始畸形值（不再回退演示样式），图层列表为空并显示「当前样式的图层结构无效（需要数组）」警告（`layer-list.invalid-root`），底部错误栏显示中文校验错误（如 `layers: 需要数组，实际为空值` / `缺少必填属性 "layers"`），地图预览以背景占位继续显示且检查器模式不崩溃；点击快速添加图层会重建合法 `layers` 数组并清空警告与错误，也可在代码编辑器中修复。合法空白样式（`layers: []`）、通过工具栏「新建空白样式」创建或删除最后一个图层得到的空白样式，刷新后都会保持空白与空状态，不再被演示样式覆盖。
 
+第三十轮补充根级 `version` 与根字段容错：样式根 `version` 缺失、为 `null`、字符串、非 8 数字或对象时，编辑器保留用户样式、图层列表与本地存储原值（刷新不再回退演示样式），底部错误栏显示中文校验错误（`缺少必填属性 "version"` / `version: 需要以下值之一：[8]，实际为 …`）；`center`、`zoom`、`bearing`、`pitch`、`name`、`glyphs`、`sprite` 与 `light` / `terrain` / `sky` / `transition` / `projection` 等根字段或根子对象出现非法值时，同样保留原始值与原样式并显示中文错误，但地图预览副本会忽略无效根字段/子对象（`buildDirtyStyle` 归一 `version: 8` 并清理错误路径），预览不再出现引擎错误条且合法图层继续渲染；在代码编辑器中进行任意编辑会按现有行为写入 `version: 8` 并清空相关错误。
+
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 
 地图要素/检查器属性弹窗的标题显示要素来源：`source`，矢量瓦片图层显示 `source: source-layer`；GeoJSON 等没有 `source-layer` 的图层只显示 `source`，不会残留孤立冒号。

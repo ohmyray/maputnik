@@ -125,6 +125,19 @@ export function buildPreviewStyle(
   backgroundColor = "#eef2f6",
 ): StyleSpecificationWithId {
   const preview = cloneJson(style) as any;
+  // 地图引擎只接受 version: 8；校验错误存在时通常已由 buildDirtyStyle 兜底，
+  // 这里再兜底一次以防直接调用方传入畸形版本号导致整份预览被拒绝。
+  preview.version = 8;
+  if (
+    !Array.isArray(preview.center)
+    || preview.center.length !== 2
+    || !preview.center.every((value: unknown) => typeof value === "number" && Number.isFinite(value))
+  ) {
+    delete preview.center;
+  }
+  for (const key of ["zoom", "bearing", "pitch"] as const) {
+    if (typeof preview[key] !== "number" || !Number.isFinite(preview[key])) delete preview[key];
+  }
   if (!isPlainObject(preview.sources)) {
     preview.sources = {};
   } else {

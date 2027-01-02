@@ -380,6 +380,42 @@ describe("sourceCatalogPlugin", () => {
   });
 });
 
+describe("畸形根 version 与根级字段容错", () => {
+  it("保留非法 version 与根字段原值，同时生成可渲染 dirtyStyle", () => {
+    const ctx = makeCtx({
+      initialStyle: ensureStyleValidity({
+        version: 9,
+        id: "bad-version-fields",
+        center: ["bad", "bad"],
+        zoom: "bad",
+        light: { position: "bad", color: "#fff" },
+        transition: { duration: "bad" },
+        sources: {},
+        layers: [{ id: "bg", type: "background" }],
+      } as any),
+    });
+    expect((ctx.style.style as any).version).toBe(9);
+    expect(ctx.style.errors.some(error => error.message.startsWith("version:"))).toBe(true);
+    expect(ctx.style.errors.some(error => error.message.startsWith("center"))).toBe(true);
+    expect(ctx.style.dirtyStyle).toBeTruthy();
+    expect(ctx.style.dirtyStyle!.version).toBe(8);
+    expect(ctx.style.dirtyStyle).not.toHaveProperty("center");
+    expect(ctx.style.dirtyStyle).not.toHaveProperty("zoom");
+    expect(ctx.style.dirtyStyle).not.toHaveProperty("light");
+    expect(ctx.style.dirtyStyle).not.toHaveProperty("transition");
+    expect(ctx.style.dirtyStyle!.layers.map(layer => layer.id)).toEqual(["bg"]);
+
+    // 在代码编辑器/设置中修正 version 与根字段后错误清空、dirtyStyle 消失
+    ctx.style.setStyleProperty("version", 8);
+    ctx.style.setStyleProperty("center", [113.3, 23.127]);
+    ctx.style.setStyleProperty("zoom", 12);
+    ctx.style.setStyleProperty("light", { color: "#ffffff" });
+    ctx.style.setStyleProperty("transition", { duration: 300 });
+    expect(ctx.style.errors).toEqual([]);
+    expect(ctx.style.dirtyStyle).toBeUndefined();
+  });
+});
+
 describe("畸形 sources 容错", () => {
   it("StyleService 保留畸形 sources、生成可渲染 dirtyStyle，并在新增 source 后恢复合法", () => {
     const ctx = makeCtx({
