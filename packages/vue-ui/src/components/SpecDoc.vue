@@ -70,6 +70,8 @@ const SDK_HEADERS = [
   { key: "ios", label: "iOS" },
 ] as const;
 
+const SDK_STATUS_KEYS = new Set(["no", "supported", "wontfix"]);
+
 const sdkRows = computed<Array<{ key: string; cells: Array<{ text: string; href?: string }> }>>(() => {
   const support = props.fieldSpec?.["sdk-support"];
   if (!support || typeof support !== "object" || Array.isArray(support)) return [];
@@ -82,7 +84,7 @@ const sdkRows = computed<Array<{ key: string; cells: Array<{ text: string; href?
       if (raw.toLowerCase().startsWith("https://")) {
         return { text: `#${raw.split("/").pop()}`, href: raw };
       }
-      return { text: raw };
+      return { text: SDK_STATUS_KEYS.has(raw) ? t(raw) : raw };
     }),
   }));
 });

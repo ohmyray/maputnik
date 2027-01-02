@@ -759,5 +759,12 @@
   "in": "属于",
   "!in": "不属于",
   "has": "存在",
-  "!has": "不存在"
+  "!has": "不存在",
+  "omit to use local fonts": "省略以使用本地字体",
+  "0-60 degrees": "0–60 度",
+  "0-85 degrees": "0–85 度",
+  "0-180 degrees": "0–180 度",
+  "supported": "支持",
+  "wontfix": "不计划支持",
+  "no": "否"
 }
