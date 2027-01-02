@@ -261,6 +261,24 @@ describe("LayerEditor", () => {
     expect((ctx.style.layers[1] as any).metadata?.["maputnik:comment"]).toBeUndefined();
   });
 
+  it("畸形 metadata 的备注显示为空，修改后写回干净对象并清空移除", async () => {
+    const style = groupedStyle();
+    (style.layers[1] as any).metadata = "bad";
+    const ctx = createTestContext(style);
+    const wrapper = mountEditor(ctx, 1);
+    const textarea = wrapper.find("[data-wd-key='layer-comment.input']");
+    expect((textarea.element as HTMLTextAreaElement).value).toBe("");
+    await textarea.setValue("修复备注");
+    expect((ctx.style.layers[1] as any).metadata).toEqual({ "maputnik:comment": "修复备注" });
+    await wrapper.find("[data-wd-key='layer-comment.input']").setValue("");
+    expect((ctx.style.layers[1] as any).metadata).toBeUndefined();
+
+    const objectStyle = groupedStyle();
+    (objectStyle.layers[1] as any).metadata = { "maputnik:comment": { bad: 1 } };
+    const objectWrapper = mountEditor(createTestContext(objectStyle), 1);
+    expect((objectWrapper.find("[data-wd-key='layer-comment.input']").element as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("source 为 vector 且已抓取 vector_layers 时，source-layer 使用组合框自动补全", async () => {
     const ctx = createTestContext(groupedStyle());
     ctx.style.setSourceCatalog({

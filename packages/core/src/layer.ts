@@ -10,11 +10,20 @@ import type { SourceWithLayers, StyleLayer } from "./types";
 export const NON_SOURCE_LAYERS = ["background", "raster", "hillshade", "color-relief"];
 
 /**
+ * 复制属性分组（paint / layout / metadata 等）为普通对象；
+ * 分组为字符串、数组、`null` 或原始值时不能直接展开，否则字符串/数组下标会变成
+ * `"0"`、`"1"` 等未知属性并污染用户样式，这里回退为空对象再写入新属性。
+ */
+function copyPropertyGroup(value: unknown): Record<string, any> {
+  return isPlainObject(value) ? { ...value } : {};
+}
+
+/**
  * 修改图层类型，同时清理新类型不再支持的 paint/layout 属性；
  * 切换为 background 时移除 source / source-layer / filter。
  */
 export function changeType(layer: StyleLayer, newType: string): StyleLayer {
-  const changedPaintProps: Record<string, any> = { ...(layer as any).paint };
+  const changedPaintProps: Record<string, any> = copyPropertyGroup((layer as any).paint);
   const paintAllowed = (styleSpec[`paint_${newType}`] || {}) as Record<string, any>;
   Object.keys(changedPaintProps).forEach((propertyName) => {
     if (!(propertyName in paintAllowed)) {
@@ -22,7 +31,7 @@ export function changeType(layer: StyleLayer, newType: string): StyleLayer {
     }
   });
 
-  const changedLayoutProps: Record<string, any> = { ...(layer as any).layout };
+  const changedLayoutProps: Record<string, any> = copyPropertyGroup((layer as any).layout);
   const layoutAllowed = (styleSpec[`layout_${newType}`] || {}) as Record<string, any>;
   Object.keys(changedLayoutProps).forEach((propertyName) => {
     if (!(propertyName in layoutAllowed)) {
@@ -58,15 +67,13 @@ export function changeProperty(
 ): StyleLayer {
   if (newValue === undefined) {
     if (group) {
-      const newLayer: any = {
-        ...layer,
-        [group]: {
-          ...(layer as any)[group],
-        },
-      };
-      delete newLayer[group][property];
-      if (Object.keys(newLayer[group]).length < 1) {
+      const nextGroup = copyPropertyGroup((layer as any)[group]);
+      delete nextGroup[property];
+      const newLayer: any = { ...layer };
+      if (Object.keys(nextGroup).length < 1) {
         delete newLayer[group];
+      } else {
+        newLayer[group] = nextGroup;
       }
       return newLayer;
     } else {
@@ -79,7 +86,7 @@ export function changeProperty(
       return {
         ...layer,
         [group]: {
-          ...(layer as any)[group],
+          ...copyPropertyGroup((layer as any)[group]),
           [property]: newValue,
         },
       } as StyleLayer;
@@ -162,7 +169,7 @@ export function duplicateLayer(layers: StyleLayer[], index: number): StyleLayer[
 
 export function toggleLayerVisibility(layer: StyleLayer): StyleLayer {
   if (!isLayerObject(layer)) return layer;
-  const changedLayout: Record<string, any> = "layout" in layer ? { ...(layer as any).layout } : {};
+  const changedLayout: Record<string, any> = copyPropertyGroup((layer as any).layout);
   changedLayout.visibility = changedLayout.visibility === "none" ? "visible" : "none";
   return { ...layer, layout: changedLayout } as StyleLayer;
 }

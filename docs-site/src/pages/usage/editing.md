@@ -147,6 +147,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 第三十一轮补充畸形过滤器容错：当图层的 `filter` 结构非法（例如 `["all", {"a": 1}]`、`["all", null]`、`["all", "bad"]`、`["any", 123]`、`["none", []]` 或 `["==", 123, "x"]`）时，过滤器区域自动回退到表达式编辑器并保留原始 JSON，不再误判为旧式可视化过滤器而抛出异常；字段下方与底部错误栏同步显示中文校验错误（包括「需要字符串、数字或布尔值，实际为空值」这类复合类型提示），地图预览显示「预览已忽略无效属性」并继续渲染其他合法图层；删除无效表达式可恢复默认 `["all"]` 并通过校验，合法旧式过滤器仍使用可视化面板。
 
+第三十二轮补充畸形属性分组容错：当图层的 `paint`、`layout` 或 `metadata` 被写成非对象（例如字符串 `"bad"`、数组 `["bad"]`）时，加载阶段保留原始样式并在底部错误栏显示中文校验错误（如「图层 'water'：需要对象，实际为字符串」）；随后编辑任一绘制/布局属性、切换显隐、修改或清空备注、切换图层类型时，编辑器会丢弃无法解析的畸形分组并只写回新属性，不再把字符串/数组下标展开成 `"0"`、`"1"`、`"2"` 等未知属性，校验随之恢复通过；畸形 `metadata` 的备注框显示为空，不会出现 `[object Object]`。
+
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 
 地图要素/检查器属性弹窗的标题显示要素来源：`source`，矢量瓦片图层显示 `source: source-layer`；GeoJSON 等没有 `source-layer` 的图层只显示 `source`，不会残留孤立冒号。

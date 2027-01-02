@@ -81,7 +81,9 @@ const filterProperties = computed<Record<string, unknown>>(() => {
 
 const rawComment = computed(() => {
   const metadata = (layer.value as any)?.metadata;
-  return metadata ? metadata["maputnik:comment"] ?? "" : "";
+  const comment = metadata ? metadata["maputnik:comment"] : "";
+  // 畸形 metadata（字符串/数组/对象备注）不直接渲染成 [object Object]，留空等待用户覆盖修复。
+  return typeof comment === "string" ? comment : "";
 });
 
 const layerJsonError = ref("");

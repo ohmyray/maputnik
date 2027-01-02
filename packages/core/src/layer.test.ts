@@ -41,6 +41,24 @@ describe("layer 纯逻辑", () => {
     expect(next).not.toHaveProperty("paint");
   });
 
+  it("畸形 paint/layout/metadata 在写入、删除与显隐切换时重建为干净对象", () => {
+    for (const malformed of ["bad", ["bad"], 123, true, null, {}]) {
+      const layer = fillLayer({ paint: malformed, layout: malformed, metadata: malformed });
+      const painted = changeProperty(layer, "paint", "fill-opacity", 0.5);
+      expect((painted as any).paint).toEqual({ "fill-opacity": 0.5 });
+      const laidOut = changeProperty(layer, "layout", "visibility", "none");
+      expect((laidOut as any).layout).toEqual({ visibility: "none" });
+      const commented = changeProperty(layer, "metadata", "maputnik:comment", "修复备注");
+      expect((commented as any).metadata).toEqual({ "maputnik:comment": "修复备注" });
+      expect(changeProperty(layer, "paint", "fill-opacity", undefined)).not.toHaveProperty("paint");
+      expect((toggleLayerVisibility(layer) as any).layout).toEqual({ visibility: "none" });
+      expect((toggleLayerVisibility(toggleLayerVisibility(layer)) as any).layout).toEqual({ visibility: "visible" });
+      const changedType = changeType(layer, "line");
+      expect((changedType as any).paint).toEqual({});
+      expect((changedType as any).layout).toEqual({});
+    }
+  });
+
   it("changeProperty 在 group 为 null 时修改顶层字段", () => {
     const layer = fillLayer();
     const next = changeProperty(layer, null, "minzoom", 3);

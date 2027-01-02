@@ -225,7 +225,7 @@ export const layerStatsPlugin: Plugin.Object = {
 ### 图层列表与图层编辑器
 
 - `LayerList.vue`：前缀分组折叠、倒序展示、选中高亮、错误徽标、拖拽排序、行内复制/删除/显隐、分组头 `aria-controls` 与稳定的行 id；快速添加下拉选项与行内类型徽标通过 `formatLayerType()` 中文化（徽标 `title` 同步使用中文类型名）；头部筛选框 `layer-list-filter` 按 id/type/source/source-layer 不区分大小写筛选（type 同时匹配原始值与中文类型名），筛选时计数显示 `匹配数 / 总数`、自动展开匹配分组并禁用折叠全部与拖拽，无匹配显示空态与清除按钮，`Escape` 清除；列表行使用 `content-visibility: auto` 降低大数据量绘制成本。
-- `LayerEditor.vue` + `LayerEditorMenu.vue`：基础字段、折叠分组、Layer options 菜单键盘交互、扩展分组渲染、字段文档与错误提示；头部筛选框 `layer-editor-property-filter` 按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选，自动展开匹配分组，属性分组仅渲染命中属性，无匹配显示空态与清除按钮，清空后恢复原折叠状态。
+- `LayerEditor.vue` + `LayerEditorMenu.vue`：基础字段、折叠分组、Layer options 菜单键盘交互、扩展分组渲染、字段文档与错误提示；头部筛选框 `layer-editor-property-filter` 按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选，自动展开匹配分组，属性分组仅渲染命中属性，无匹配显示空态与清除按钮，清空后恢复原折叠状态。畸形 `paint`/`layout`/`metadata` 分组（字符串、数组等非对象值）在属性编辑、显隐切换、类型切换与备注写入时由 `@maputnik/core` 的 `copyPropertyGroup` 重建为干净对象，不会展开字符串/数组下标；备注框仅显示字符串类型 `metadata["maputnik:comment"]`，非字符串内容显示为空而不是 `[object Object]`。
 - 当 `selectionRevision` 递增（显式切换选中图层）时重置所有折叠分组为展开；移动/重命名当前图层不会递增该值，折叠状态保持。
 
 ### 弹窗
