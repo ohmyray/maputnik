@@ -833,6 +833,7 @@
   "Sources: {{detail}}": "数据源：{{detail}}",
   "Style sources structure is invalid (expected an object). Adding a source rebuilds the list; you can also fix it in the code editor.": "当前样式的数据源结构无效（需要对象）。添加数据源将重建列表，也可在代码编辑器中修复。",
   "Style layers structure is invalid (expected an array). Adding a layer rebuilds the list; you can also fix it in the code editor.": "当前样式的图层结构无效（需要数组）。添加图层将重建列表，也可在代码编辑器中修复。",
+  "Some global state variables are invalid (expected an object): {keys}. Adding or editing a variable rebuilds the state and removes invalid entries; you can also fix them in the code editor.": "部分全局状态变量结构无效（需要对象）：{{keys}}。添加或修改变量将重建 state 并移除无效条目，也可在代码编辑器中修复。",
   "Style metadata structure is invalid (expected an object). Editing a token or renderer rebuilds metadata; you can also fix it in the code editor.": "当前样式的 metadata 结构无效（需要对象）。编辑访问令牌或渲染器将重建 metadata，也可在代码编辑器中修复。",
   "Style state structure is invalid (expected an object). Adding a variable rebuilds the state; you can also fix it in the code editor.": "当前样式的 state 结构无效（需要对象）。添加变量将重建 state，也可在代码编辑器中修复。"
 }

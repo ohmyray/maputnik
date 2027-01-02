@@ -68,12 +68,15 @@ export type GlobalStateVariable = { key: string; value: unknown };
 
 export function getGlobalStateVariables(style: StyleSpecificationWithId): GlobalStateVariable[] {
   const state = (style as any).state;
-  // 根 state 畸形时（字符串/数组/数字/null）不能按索引展开伪变量，视为空状态。
+  // 根 state 畸形时（字符串/数组/数字/null）不能按索引展开伪变量，视为空状态；
+  // 条目必须是对象（{ default: value }），原始值/null/数组条目不能显示成空白变量。
   if (!isPlainObject(state)) return [];
-  return Object.entries(state).map(([key, value]: [string, any]) => ({
-    key,
-    value: value?.default,
-  }));
+  return Object.entries(state)
+    .filter(([, value]) => isPlainObject(value))
+    .map(([key, value]: [string, any]) => ({
+      key,
+      value: value?.default,
+    }));
 }
 
 export function formatGlobalStateValue(value: unknown): string {
@@ -146,7 +149,8 @@ function sanitizeFileBaseName(value: string): string {
  * 并移除 Windows / macOS / Linux 文件名非法字符与 Windows 保留设备名。
  */
 export function exportBaseName(style: StyleSpecificationWithId): string {
-  if (style.name) {
+  // name 畸形（对象/数组/数字/null）时不能迭代或拼出 [object Object]，回退到样式 ID / 默认名。
+  if (typeof style.name === "string" && style.name) {
     const slug = stripControlChars(style.name)
       .toLowerCase()
       .replace(/[*\-+~.()'"!:<>"/\\|?*]/g, "")
@@ -154,7 +158,8 @@ export function exportBaseName(style: StyleSpecificationWithId): string {
     const safeSlug = sanitizeFileBaseName(slug);
     if (safeSlug) return safeSlug;
   }
-  return sanitizeFileBaseName(String(style.id || "")) || "style";
+  const id = typeof style.id === "string" || typeof style.id === "number" ? String(style.id) : "";
+  return sanitizeFileBaseName(id) || "style";
 }
 
 export type ExportHtmlOptions = { maplibreVersion?: string };
@@ -165,7 +170,8 @@ export function createExportHtml(style: StyleSpecificationWithId, options: Expor
   const tokenStyle = serializeExportStyle(style);
   // 避免样式内容中的 </script> 提前闭合内联脚本；把 < 转为等价 JSON 的 Unicode 转义。
   const embeddedStyle = tokenStyle.replace(/</g, "\\u003c");
-  const title = (style.name || "Map").replace(/[<>&]/g, ch => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[ch] ?? ch));
+  const title = (typeof style.name === "string" && style.name ? style.name : "Map")
+    .replace(/[<>&]/g, ch => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[ch] ?? ch));
   return `<!DOCTYPE html>
 <html>
 <head>

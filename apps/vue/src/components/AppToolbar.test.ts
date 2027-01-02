@@ -43,6 +43,18 @@ describe("AppToolbar", () => {
     expect((wrapper.find("[data-wd-key='toolbar-redo']").element as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("畸形样式名回退到样式 ID 或未命名样式，不显示 JSON / [object Object]", () => {
+    const withId = { ...createDemoStyle(), id: "style-42", name: { x: 1 } } as any;
+    const wrapper = mountToolbar(createCtx(withId));
+    expect(wrapper.find(".mut-toolbar__style-name").text()).toBe("style-42");
+    expect(wrapper.find(".mut-toolbar__style").attributes("title")).toBe("style-42");
+
+    const malformedId = { ...createDemoStyle(), id: { x: 1 }, name: ["a", "b"] } as any;
+    const fallback = mountToolbar(createCtx(malformedId));
+    expect(fallback.find(".mut-toolbar__style-name").text()).toBe("未命名样式");
+    expect(fallback.find(".mut-toolbar__style").attributes("title")).toBe("未命名样式");
+  });
+
   it("可切换浅色/深色主题并持久化到 localStorage", async () => {
     localStorage.removeItem(THEME_STORAGE_KEY);
     resetThemeForTests();

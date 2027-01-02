@@ -61,6 +61,12 @@ describe("对齐 React InputSpec 的输入控件", () => {
     const color = mount(DynamicArrayInput, { props: { type: "color" } });
     await color.find("[data-wd-key='dynamic-array-add']").trigger("click");
     expect(color.emitted("update:modelValue")![0]).toEqual([["#000000"]]);
+
+    const strings = mount(DynamicArrayInput, {
+      props: { modelValue: ["https://x/a.mp4", { x: 1 }, 42], type: "string" },
+    });
+    expect(strings.findAll(".mut-dynamic-array__row input").map(input => (input.element as HTMLInputElement).value))
+      .toEqual(["https://x/a.mp4", "", ""]);
   });
 
   it("VariableAnchorOffsetCollectionInput：成对增删锚点与偏移", async () => {

@@ -26,6 +26,13 @@ const variables = computed<GlobalStateVariable[]>(() => getGlobalStateVariables(
 const stateRootInvalid = computed(() => (
   state.style.value.state !== undefined && !isPlainObject(state.style.value.state)
 ));
+const invalidStateKeys = computed<string[]>(() => {
+  const raw = state.style.value.state;
+  if (!isPlainObject(raw)) return [];
+  return Object.entries(raw)
+    .filter(([, value]) => !isPlainObject(value))
+    .map(([key]) => key);
+});
 const stateSpec = styleSpec.$root?.state ?? {};
 const keyError = ref("");
 
@@ -87,6 +94,12 @@ function remove(index: number) {
       role="alert"
       data-wd-key="modal:global-state.invalid-root"
     >{{ t("Style state structure is invalid (expected an object). Adding a variable rebuilds the state; you can also fix it in the code editor.") }}</p>
+    <p
+      v-if="invalidStateKeys.length > 0"
+      class="mut-modal-error maputnik-modal-error"
+      role="alert"
+      data-wd-key="modal:global-state.invalid-entries"
+    >{{ t("Some global state variables are invalid (expected an object): {keys}. Adding or editing a variable rebuilds the state and removes invalid entries; you can also fix them in the code editor.", { keys: invalidStateKeys.join(", ") }) }}</p>
     <div v-if="variables.length === 0" class="mut-state-empty">
       <p class="mut-empty">
         {{ t("No global state variables defined. Add variables to create reusable values in your style.") }}

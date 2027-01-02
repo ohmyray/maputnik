@@ -170,8 +170,8 @@ function onPromoteIdMapping(value: unknown) {
       </FieldBlock>
       <FieldBlock :label="t('Cluster')">
         <label class="mut-checkbox">
-          <input type="checkbox" :checked="!!source.cluster" :aria-label="t('Cluster')" data-wd-key="source-cluster" @change="setBoolean('cluster', $event)" />
-          <span>{{ source.cluster ? t("Yes") : t("No") }}</span>
+          <input type="checkbox" :checked="source.cluster === true" :aria-label="t('Cluster')" data-wd-key="source-cluster" @change="setBoolean('cluster', $event)" />
+          <span>{{ source.cluster === true ? t("Yes") : t("No") }}</span>
         </label>
       </FieldBlock>
     </template>
@@ -257,8 +257,8 @@ function onPromoteIdMapping(value: unknown) {
     <div v-if="isGeojson" class="mut-form-grid">
       <FieldBlock :label="t('Line metrics')">
         <label class="mut-checkbox">
-          <input type="checkbox" :checked="!!source.lineMetrics" :aria-label="t('Line metrics')" data-wd-key="source-line-metrics" @change="setBoolean('lineMetrics', $event)" />
-          <span>{{ source.lineMetrics ? t("Yes") : t("No") }}</span>
+          <input type="checkbox" :checked="source.lineMetrics === true" :aria-label="t('Line metrics')" data-wd-key="source-line-metrics" @change="setBoolean('lineMetrics', $event)" />
+          <span>{{ source.lineMetrics === true ? t("Yes") : t("No") }}</span>
         </label>
       </FieldBlock>
     </div>
@@ -267,8 +267,8 @@ function onPromoteIdMapping(value: unknown) {
     <div v-if="isGeojson || isVector" class="mut-form-grid">
       <FieldBlock v-if="source.type === 'geojson'" :label="t('Generate feature IDs')">
         <label class="mut-checkbox">
-          <input type="checkbox" :checked="!!source.generateId" :aria-label="t('Generate feature IDs')" data-wd-key="source-generate-id" @change="onGenerateIdChange" />
-          <span>{{ source.generateId ? t("Yes") : t("No") }}</span>
+          <input type="checkbox" :checked="source.generateId === true" :aria-label="t('Generate feature IDs')" data-wd-key="source-generate-id" @change="onGenerateIdChange" />
+          <span>{{ source.generateId === true ? t("Yes") : t("No") }}</span>
         </label>
       </FieldBlock>
       <FieldBlock

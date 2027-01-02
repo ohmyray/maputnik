@@ -151,6 +151,11 @@ const tokens = computed(() => [
   },
 ]);
 
+function metadataText(key: string): string {
+  const value = metadata.value[key];
+  return typeof value === "string" ? value : "";
+}
+
 const spriteText = computed(() => {
   const sprite = style.value.sprite;
   if (sprite === undefined) return "";
@@ -213,10 +218,10 @@ function useCurrentView() {
     >{{ t("Style metadata structure is invalid (expected an object). Editing a token or renderer rebuilds metadata; you can also fix it in the code editor.") }}</p>
     <div class="mut-form-grid">
       <FieldBlock :label="t('Name')" :field-spec="spec.$root?.name ?? {}">
-        <input class="mut-input" type="text" :value="style.name ?? ''" data-wd-key="modal:settings.name" @change="onText('name', $event)" />
+        <input class="mut-input" type="text" :value="typeof style.name === 'string' ? style.name : ''" data-wd-key="modal:settings.name" @change="onText('name', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Owner')" :field-spec="{ doc: t('Owner ID of the style. Used by Mapbox or future style APIs.') }">
-        <input class="mut-input" type="text" :value="style.owner ?? ''" data-wd-key="modal:settings.owner" @change="onText('owner', $event)" />
+        <input class="mut-input" type="text" :value="typeof style.owner === 'string' ? style.owner : ''" data-wd-key="modal:settings.owner" @change="onText('owner', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Sprite URL')" :field-spec="spec.$root?.sprite ?? {}" wide data-wd-key="modal:settings.sprite">
         <input class="mut-input mut-input--mono" type="text" :value="spriteText" @change="onSpriteChange" />
@@ -237,7 +242,7 @@ function useCurrentView() {
         <input
           class="mut-input mut-input--mono"
           type="text"
-          :value="metadata[token.key] ?? ''"
+          :value="metadataText(token.key)"
           :aria-label="token.fieldSpec.label"
           :data-wd-key="`modal:settings.${token.key}`"
           @change="setMetadata(token.key, ($event.target as HTMLInputElement).value)"
@@ -415,7 +420,7 @@ function useCurrentView() {
             autocomplete="off"
             spellcheck="false"
             placeholder="pk..."
-            :value="metadata['maputnik:mapbox_access_token'] ?? ''"
+            :value="metadataText('maputnik:mapbox_access_token')"
             data-wd-key="modal:settings.maputnik:mapbox_access_token"
             @change="setMetadata('maputnik:mapbox_access_token', textOf($event))"
           />

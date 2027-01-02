@@ -79,10 +79,12 @@ export function getAccessToken(
   opts: { allowFallback?: boolean } = {},
 ): string | undefined {
   const metadata = isPlainObject(mapStyle.metadata) ? mapStyle.metadata : {};
-  let accessToken = metadata[`maputnik:${sourceName}_access_token`];
+  const raw = metadata[`maputnik:${sourceName}_access_token`];
+  // 令牌必须是字符串；畸形对象/数组/数字不能拼接进 URL 变成 [object Object]。
+  const accessToken = typeof raw === "string" ? raw : undefined;
 
   if (opts.allowFallback && !accessToken) {
-    accessToken = tokens[sourceName];
+    return tokens[sourceName];
   }
 
   return accessToken;

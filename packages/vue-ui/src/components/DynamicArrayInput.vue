@@ -125,7 +125,7 @@ function deleteValue(index: number) {
           v-else
           class="mut-input mut-input--mono"
           type="text"
-          :value="value ?? ''"
+          :value="typeof value === 'string' ? value : ''"
           :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           :data-wd-key="itemDataWdKey"
           spellcheck="false"

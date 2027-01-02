@@ -72,6 +72,17 @@ describe("样式根属性与全局变量", () => {
     expect((setStyleMetadataProperty(validMeta, "maputnik:renderer", undefined) as any).metadata).toEqual({ keep: 1 });
   });
 
+  it("全局状态条目畸形时跳过无效条目，重建时移除", () => {
+    const style = {
+      ...createEmptyStyle(),
+      state: { good: { default: 1 }, badString: "bad", badNull: null, badNumber: 2, badArray: ["x"] },
+    } as any;
+    expect(getGlobalStateVariables(style)).toEqual([{ key: "good", value: 1 }]);
+    const next = setGlobalStateVariables(style, [...getGlobalStateVariables(style), { key: "added", value: true }]);
+    expect((next as any).state).toEqual({ good: { default: 1 }, added: { default: true } });
+    expect(Object.keys((next as any).state)).toEqual(["good", "added"]);
+  });
+
   it("全局状态变量读写与值解析", () => {
     const vars = [
       { key: "primary", value: "#ff0000" },
@@ -414,6 +425,19 @@ describe("导出与公共配置", () => {
     const start = html.indexOf("style: ") + "style: ".length;
     const end = html.indexOf(",\n    });", start);
     expect(JSON.parse(html.slice(start, end)).name).toBe(style.name);
+  });
+
+  it("畸形样式名导出时回退到 ID / 默认标题且不抛错", () => {
+    for (const bad of [{ x: 1 }, 123, ["a", "b"], null] as any[]) {
+      const style = { ...createEmptyStyle(), id: "bad/id:1", name: bad } as any;
+      expect(exportBaseName(style)).toBe("badid1");
+      expect(JSON.parse(serializeExportStyle(style)).name).toEqual(bad);
+      expect(createExportHtml(style)).toContain("<title>Map</title>");
+      const idless = { ...createEmptyStyle(), id: undefined, name: bad } as any;
+      expect(exportBaseName(idless)).toBe("style");
+    }
+    const objectId = { ...createEmptyStyle(), id: { x: 1 }, name: ["a", "b"] } as any;
+    expect(exportBaseName(objectId)).toBe("style");
   });
 
   it("公共样式与公共源配置包含上游条目", () => {

@@ -52,7 +52,12 @@ const errorCount = computed(() => state.errors.value.length);
 const themeToggleLabel = computed(() => (
   theme.value === "dark" ? t("Switch to light theme") : t("Switch to dark theme")
 ));
-const styleName = computed(() => state.style.value.name || state.style.value.id || t("Untitled style"));
+const styleName = computed(() => {
+  const { name, id } = state.style.value;
+  if (typeof name === "string" && name) return name;
+  if (typeof id === "string" && id) return id;
+  return t("Untitled style");
+});
 const renderer = computed(() => rendererFromMetadata(state.style.value.metadata));
 
 function flash(text: string, kind: "info" | "error" = "info") {

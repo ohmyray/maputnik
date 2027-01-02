@@ -257,6 +257,31 @@ describe("ModalSettings", () => {
     const noMetadata = mountWithCordis(ModalSettings, createTestContext({ ...testStyle(), metadata: undefined } as any));
     expect(noMetadata.find("[data-wd-key='modal:settings.invalid-metadata']").exists()).toBe(false);
   });
+
+  it("样式名与所有者畸形时输入框为空，编辑后写回干净字符串", async () => {
+    const ctx = createTestContext({ ...testStyle(), name: { x: 1 }, owner: ["bad"] } as any);
+    const wrapper = mountWithCordis(ModalSettings, ctx);
+    expect((wrapper.find("[data-wd-key='modal:settings.name']").element as HTMLInputElement).value).toBe("");
+    expect((wrapper.find("[data-wd-key='modal:settings.owner']").element as HTMLInputElement).value).toBe("");
+    await wrapper.find("[data-wd-key='modal:settings.name']").setValue("修复样式");
+    await wrapper.find("[data-wd-key='modal:settings.owner']").setValue("team-1");
+    expect(ctx.style.style.name).toBe("修复样式");
+    expect((ctx.style.style as any).owner).toBe("team-1");
+    wrapper.unmount();
+
+    const tokenCtx = createTestContext({
+      ...testStyle(),
+      metadata: {
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:openmaptiles_access_token": { x: 1 },
+        "maputnik:mapbox_access_token": ["bad"],
+      },
+    } as any);
+    const tokenWrapper = mountWithCordis(ModalSettings, tokenCtx);
+    expect((tokenWrapper.find("[data-wd-key='modal:settings.maputnik:openmaptiles_access_token']").element as HTMLInputElement).value).toBe("");
+    expect((tokenWrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").element as HTMLInputElement).value).toBe("");
+    tokenWrapper.unmount();
+  });
 });
 
 describe("SourceTypeEditor", () => {
@@ -361,6 +386,32 @@ describe("SourceTypeEditor", () => {
     editor.vm.$emit("update:modelValue", { water: 123 });
     await nextTick();
     expect(vector.text()).toContain("输入一个将源图层名称映射到属性名称的 JSON 对象。");
+  });
+
+  it("畸形布尔字段显示未勾选「否」，点击后写回 true", async () => {
+    const wrapper = mount(SourceTypeEditor, {
+      props: {
+        mode: "geojson_json" as const,
+        source: {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+          cluster: "bad",
+          lineMetrics: 1,
+          generateId: "yes",
+        } as any,
+      },
+    });
+    for (const key of ["source-cluster", "source-line-metrics", "source-generate-id"]) {
+      const checkbox = wrapper.find(`[data-wd-key='${key}']`);
+      expect((checkbox.element as HTMLInputElement).checked).toBe(false);
+      expect(checkbox.element.parentElement?.textContent?.trim()).toBe("否");
+    }
+    await wrapper.find("[data-wd-key='source-cluster']").setValue(true);
+    expect(await applySourceEmit(wrapper)).toMatchObject({ cluster: true });
+    await wrapper.find("[data-wd-key='source-line-metrics']").setValue(true);
+    expect(await applySourceEmit(wrapper)).toMatchObject({ lineMetrics: true });
+    await wrapper.find("[data-wd-key='source-generate-id']").setValue(true);
+    expect(await applySourceEmit(wrapper)).toMatchObject({ generateId: true });
   });
 });
 
@@ -844,6 +895,27 @@ describe("ModalExport", () => {
     expect(wrapper.find("[data-wd-key='modal:export.status']").classes()).not.toContain("mut-modal-status--error");
     delete (window as any).showSaveFilePicker;
   });
+
+  it("畸形样式名与令牌值安全显示并导出，不抛异常", async () => {
+    const ctx = createTestContext({
+      ...testStyle(),
+      name: { x: 1 },
+      metadata: {
+        "maputnik:openmaptiles_access_token": { x: 1 },
+        "maputnik:mapbox_access_token": ["bad"],
+      },
+    } as any);
+    const wrapper = mountWithCordis(ModalExport, ctx, { props: { maplibreVersion: "6.0.0" } });
+    expect((wrapper.find("[data-wd-key='modal:export.maputnik:openmaptiles_access_token']").element as HTMLInputElement).value).toBe("");
+    expect((ctx.style.style.metadata as any)["maputnik:openmaptiles_access_token"]).toEqual({ x: 1 });
+    await wrapper.find("[data-wd-key='modal:export.save']").trigger("click");
+    expect(downloadMock).toHaveBeenLastCalledWith("test-style.json", expect.stringContaining("\"version\": 8"), "application/json");
+    expect(wrapper.find("[data-wd-key='modal:export.status']").text()).toContain("已保存 test-style.json");
+    await wrapper.find("[data-wd-key='modal:export.html']").trigger("click");
+    expect(downloadMock).toHaveBeenLastCalledWith("test-style.html", expect.stringContaining("<title>Map</title>"), "text/html");
+    expect(wrapper.find("[data-wd-key='modal:export.status']").text()).toContain("已保存 test-style.html");
+    wrapper.unmount();
+  });
 });
 
 describe("ModalAddLayer", () => {
@@ -1183,6 +1255,34 @@ describe("ModalGlobalState", () => {
     const okCtx = createTestContext({ ...testStyle(), state: undefined } as any);
     const okWrapper = mountWithCordis(ModalGlobalState, okCtx);
     expect(okWrapper.find("[data-wd-key='modal:global-state.invalid-root']").exists()).toBe(false);
+  });
+
+  it("全局状态条目畸形时跳过无效条目并提示，编辑或添加后移除", async () => {
+    const ctx = createTestContext({
+      ...testStyle(),
+      state: { good: { default: 1 }, badString: "bad", badNull: null },
+    } as any);
+    const wrapper = mountWithCordis(ModalGlobalState, ctx);
+    expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(1);
+    expect((wrapper.find("[data-wd-key='global-state-variable-key:0']").element as HTMLInputElement).value).toBe("good");
+    const warning = wrapper.find("[data-wd-key='modal:global-state.invalid-entries']");
+    expect(warning.exists()).toBe(true);
+    expect(warning.text()).toContain("badString, badNull");
+    expect(warning.text()).toContain("移除无效条目");
+    await wrapper.find("[data-wd-key='global-state-variable-value:0']").setValue("2");
+    expect((ctx.style.style as any).state).toEqual({ good: { default: 2 } });
+    expect(wrapper.find("[data-wd-key='modal:global-state.invalid-entries']").exists()).toBe(false);
+    await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
+    expect((ctx.style.style as any).state).toEqual({ good: { default: 2 }, key1: { default: "value" } });
+    wrapper.unmount();
+
+    const onlyBadCtx = createTestContext({ ...testStyle(), state: { a: "bad" } } as any);
+    const onlyBad = mountWithCordis(ModalGlobalState, onlyBadCtx);
+    expect(onlyBad.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(0);
+    expect(onlyBad.find("[data-wd-key='modal:global-state.invalid-entries']").text()).toContain("a");
+    await onlyBad.find("[data-wd-key='global-state-add-variable']").trigger("click");
+    expect((onlyBadCtx.style.style as any).state).toEqual({ key1: { default: "value" } });
+    onlyBad.unmount();
   });
 });
 

@@ -236,6 +236,13 @@ describe("style 纯逻辑", () => {
       expect(getAccessToken("openmaptiles", style)).toBeUndefined();
       expect(getAccessToken("thunderforest", style, { allowFallback: true })).toBeTruthy();
     }
+    const malformedToken = {
+      ...createEmptyStyle(),
+      metadata: { "maputnik:openmaptiles_access_token": { x: 1 }, "maputnik:thunderforest_access_token": ["bad"] },
+    } as any;
+    expect(getAccessToken("openmaptiles", malformedToken)).toBeUndefined();
+    expect(getAccessToken("thunderforest", malformedToken)).toBeUndefined();
+    expect(getAccessToken("openmaptiles", malformedToken, { allowFallback: true })).toBeTruthy();
   });
 });
 

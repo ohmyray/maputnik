@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { createExportHtml, exportBaseName, serializeExportStyle } from "@maputnik/core";
+import { createExportHtml, exportBaseName, isPlainObject, serializeExportStyle } from "@maputnik/core";
 import { useCordis, useStyleState } from "../../context";
 import { downloadText } from "../../download";
 import FieldBlock from "../FieldBlock.vue";
@@ -20,9 +20,16 @@ const emit = defineEmits<{
 const ctx = useCordis();
 const state = useStyleState(ctx);
 const style = computed(() => state.style.value);
-const metadata = computed<Record<string, any>>(() => (style.value.metadata as Record<string, any>) ?? {});
+const metadata = computed<Record<string, any>>(() => (
+  isPlainObject(style.value.metadata) ? style.value.metadata : {}
+));
 const status = ref("");
 const statusError = ref(false);
+
+function metadataText(key: string): string {
+  const value = metadata.value[key];
+  return typeof value === "string" ? value : "";
+}
 
 function reportSaveError(err: unknown) {
   if ((err as any)?.name === "AbortError") return;
@@ -137,11 +144,16 @@ async function saveAs() {
 }
 
 function exportHTML() {
+  status.value = "";
   statusError.value = false;
-  const name = `${exportBaseName(style.value)}.html`;
-  const html = createExportHtml(style.value, { maplibreVersion: props.maplibreVersion });
-  downloadText(name, html, "text/html");
-  status.value = `${t("Saved")} ${name}`;
+  try {
+    const name = `${exportBaseName(style.value)}.html`;
+    const html = createExportHtml(style.value, { maplibreVersion: props.maplibreVersion });
+    downloadText(name, html, "text/html");
+    status.value = `${t("Saved")} ${name}`;
+  } catch (err) {
+    reportSaveError(err);
+  }
 }
 </script>
 
@@ -161,7 +173,7 @@ function exportHTML() {
           <input
             class="mut-input mut-input--mono"
             type="text"
-            :value="metadata[token.key] ?? ''"
+            :value="metadataText(token.key)"
             :aria-label="token.fieldSpec.label"
             :data-wd-key="`modal:export.${token.key}`"
             @change="setToken(token.key, ($event.target as HTMLInputElement).value)"
