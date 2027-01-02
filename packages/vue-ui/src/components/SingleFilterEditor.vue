@@ -59,7 +59,7 @@ function onArgsChange(event: Event) {
       :aria-label="`${ariaPrefix}${t('Operator')}`"
       @change="onOperatorChange"
     >
-      <option v-for="op in otherFilterOps" :key="op" :value="op">{{ op }}</option>
+      <option v-for="op in otherFilterOps" :key="op" :value="op">{{ t(op) }}</option>
     </select>
 
     <input

@@ -28,8 +28,9 @@ describe("DataFunctionPanel", () => {
     const typeBlock = wrapper.find("[data-wd-key='function-type']");
     expect(typeBlock.element.tagName).toBe("DIV");
     expect(typeBlock.find("select").attributes("data-wd-key")).toBeUndefined();
-    const typeOptions = typeBlock.find("select").findAll("option").map(o => o.element.value);
-    expect(typeOptions).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
+    const typeOptions = typeBlock.find("select").findAll("option");
+    expect(typeOptions.map(o => o.element.value)).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
+    expect(typeOptions.map(o => o.text())).toEqual(["插值", "分类", "区间", "指数", "恒等"]);
     expect((typeBlock.find("select").element as HTMLSelectElement).value).toBe("categorical");
     // 未设置 base 时输入框为空，placeholder 提示规范默认值
     const baseInput = wrapper.find("[data-wd-key='function-base'] input");

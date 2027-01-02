@@ -32,8 +32,9 @@ describe("ZoomFunctionPanel", () => {
     expect(typeBlock.element.tagName).toBe("DIV");
     expect(typeBlock.find("select").attributes("data-wd-key")).toBeUndefined();
     expect(typeBlock.find("select").attributes("title")).toBe("选择数据尺度的类型（默认为“分类”）。");
-    const typeOptions = typeBlock.find("select").findAll("option").map(o => o.element.value);
-    expect(typeOptions).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
+    const typeOptions = typeBlock.find("select").findAll("option");
+    expect(typeOptions.map(o => o.element.value)).toEqual(["interpolate", "categorical", "interval", "exponential", "identity"]);
+    expect(typeOptions.map(o => o.text())).toEqual(["插值", "分类", "区间", "指数", "恒等"]);
 
     expect(wrapper.find("[data-wd-key='function-base'] [data-wd-key='spec-field:base']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='function-base'] input").attributes("data-wd-key")).toBe("spec-field-input:base");

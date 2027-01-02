@@ -14,8 +14,11 @@ describe("SingleFilterEditor", () => {
     expect((inputs[1].element as HTMLInputElement).value).toBe("city");
     expect(wrapper.find("datalist").exists()).toBe(false);
 
-    const options = wrapper.find("select").findAll("option").map(option => option.element.value);
-    expect(options).toEqual(otherFilterOps);
+    const options = wrapper.find("select").findAll("option");
+    expect(options.map(option => option.element.value)).toEqual(otherFilterOps);
+    // 符号运算符保持原样，旧式英文关键字显示中文标签但仍提交原始运算符值
+    const labels = Object.fromEntries(options.map(option => [option.element.value, option.text()]));
+    expect(labels).toMatchObject({ in: "属于", "!in": "不属于", has: "存在", "!has": "不存在", "==": "==" });
   });
 
   it("带行号时生成唯一且本地化的属性/运算符/值名称与属性占位符", () => {

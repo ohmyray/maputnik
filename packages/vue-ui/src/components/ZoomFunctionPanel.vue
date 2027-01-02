@@ -15,6 +15,7 @@ import SpecValueInput from "./SpecValueInput.vue";
 import Icon from "./Icon.vue";
 import NumberInput from "./NumberInput.vue";
 import HighlightText from "./HighlightText.vue";
+import { enumOptionLabel } from "../labels";
 import { t } from "../i18n";
 
 /**
@@ -110,7 +111,7 @@ function onAddStop() {
         :aria-label="t('Function')"
         @change="onTypeChange"
       >
-        <option v-for="type in functionTypes" :key="type" :value="type">{{ type }}</option>
+        <option v-for="type in functionTypes" :key="type" :value="type">{{ enumOptionLabel(type) }}</option>
       </select>
     </div>
 

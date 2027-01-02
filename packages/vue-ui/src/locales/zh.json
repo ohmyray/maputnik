@@ -750,5 +750,14 @@
   "style-error.type.formatted": "格式化文本",
   "Invalid color value {value}": "无效的颜色值 {value}",
   "data expressions not supported": "不支持数据表达式",
-  "zoom expressions not supported": "不支持缩放表达式"
+  "zoom expressions not supported": "不支持缩放表达式",
+  "Interpolate": "插值",
+  "Categorical": "分类",
+  "Interval": "区间",
+  "Exponential": "指数",
+  "Identity": "恒等",
+  "in": "属于",
+  "!in": "不属于",
+  "has": "存在",
+  "!has": "不存在"
 }
