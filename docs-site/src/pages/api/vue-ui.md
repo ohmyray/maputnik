@@ -185,7 +185,7 @@ export interface ExpressionPresetContribution {
 | `ModalExport` | 导出样式弹窗 |
 | `ModalAddLayer` | 添加图层弹窗 |
 | `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮；变量 key 支持 `__proto__` 等原型属性名并保持行可见） |
-| `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键；可选 `renderer` prop 在 `ol` 下隐藏俯仰项并显示二维渲染器说明） |
+| `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键；方向键帽显示为 `↑/↓/←/→`，`Shift`/`+`/`-` 保持标准键名；可选 `renderer` prop 在 `ol` 下隐藏俯仰项并显示二维渲染器说明） |
 | `ModalDebug` | 调试选项弹窗（标题按渲染器通过 `mapSettingsTitleKey()` 显示「MapLibre 设置 / Mapbox 设置 / OpenLayers 设置」，OSM 说明句使用中文全角句号；开关标签中文化并保留原始 `data-wd-key`） |
 | `ModalCodeEditor` | 整份样式代码编辑器弹窗（`JsonCodeEditor` 固定 `lintType="style"`，通过 `lintStyle` 标出 style-spec 语义错误；提交前校验图层/source 条目结构，拒绝数组 `sources`、`null` 图层与原始值 source） |
 
@@ -216,7 +216,7 @@ export interface ExpressionPresetContribution {
 - `SpritePicker` 最多渲染 80 个匹配项（`MAX_VISIBLE_SPRITES`），同样提供剩余数量提示、无匹配空态与高亮项滚动可见，并补齐 `aria-autocomplete="list"`、`aria-controls`、`aria-activedescendant` 关联。
 - `AutocompleteInput` 候选菜单展开时按 `Escape` 只关闭菜单，同时在 `keydown` 与配对的 `keyup` 上阻断冒泡，避免 `ModalShell`/`App.vue` 的全局 `Escape` 关闭所在弹窗；菜单已关闭时 `Escape` 正常冒泡以关闭弹窗。`SpritePicker` 的 `Escape` 关闭同样阻断 keydown 冒泡。
 - `LayerList` 使用 `layer-list` 尺寸容器（`container-type: inline-size`）适配窄侧栏：宽度不超过 150px 时隐藏「折叠全部」按钮、把「添加图层」按钮收起为仅图标（按钮保留 `aria-label`/`title` 完整名称），并压缩快捷添加、筛选框与行内间距、隐藏行类型徽标，避免在 100px 最小侧栏宽度下横向溢出。
-- `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选并高亮命中片段（type 同时匹配原始值 `circle` 与中文类型名「圆」）；快速添加下拉选项与类型徽标通过 `formatLayerType()` 中文化（徽标 `title` 保留原始类型值）；筛选时计数徽标显示 `匹配数 / 总数` 并带 `aria-live="polite"`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态并滚回当前选中图层；筛选变化时回到结果顶部，`Enter` 选中第一条匹配结果，`ArrowDown` 从筛选框进入结果首行，行内支持 `ArrowUp`/`ArrowDown`/`Home`/`End` 移动焦点；列表行启用 `content-visibility: auto`。
+- `LayerList` 顶栏提供 `layer-list-filter`，按图层 id/type/source/source-layer 不区分大小写筛选并高亮命中片段（type 同时匹配原始值 `circle` 与中文类型名「圆」）；快速添加下拉选项与类型徽标通过 `formatLayerType()` 中文化（徽标 `title` 与可见文字同步使用中文类型名，校验错误徽标 `title` 与 `aria-label` 使用「{count} 个校验错误」）；筛选时计数徽标显示 `匹配数 / 总数` 并带 `aria-live="polite"`，自动展开匹配分组，禁用折叠全部与拖拽并隐藏拖拽手柄，无匹配时显示空态与 `layer-list-filter-reset` 清除按钮，`Escape` 清除后恢复原分组折叠状态并滚回当前选中图层；筛选变化时回到结果顶部，`Enter` 选中第一条匹配结果，`ArrowDown` 从筛选框进入结果首行，行内支持 `ArrowUp`/`ArrowDown`/`Home`/`End` 移动焦点；列表行启用 `content-visibility: auto`。
 - `LayerEditor` 头部提供 `layer-editor-property-filter`，按基础字段 key/标签、分组标题/ID、属性名与本地化标签筛选并高亮命中片段；筛选时字段标签旁以 `.mut-field__key`/`.mut-function__key` 展示原始属性 key（`highlightQuery` 沿 `PropertyGroup`→`FieldFunction`→`FieldBlock`/`ExpressionProperty`/函数面板传递），自动展开匹配分组并禁用分组折叠，属性分组只渲染命中属性，无匹配时显示空态与 `layer-editor-property-filter-reset` 清除按钮，清空后恢复原折叠状态。
 - `FieldBlock` 为可见标签生成稳定 id，并在挂载、`label` 变化与子节点变化时（`MutationObserver`）扫描主体插槽：跳过 hidden、已有 `aria-label` / `aria-labelledby` 或被 `<label>` 包裹的控件，其余 `input` / `select` / `textarea` 自动写入 `aria-labelledby`，使设置、数据源、添加图层、调试、导出、全局状态与图层编辑器的全部控件都有可访问名称。
 - `ModalShell` 负责打开时聚焦对话框、Tab/Shift+Tab 在顶层弹窗内循环、卸载时归还触发元素焦点；`App.vue` 的 `Escape` keyup 仅在目标为可编辑控件或地图画布时失焦，避免误清除刚归还的按钮焦点。

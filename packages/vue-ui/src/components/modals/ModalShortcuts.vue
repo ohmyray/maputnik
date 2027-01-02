@@ -8,6 +8,11 @@ const props = withDefaults(defineProps<{ renderer?: string }>(), { renderer: "ml
 const emit = defineEmits<{ (e: "close"): void }>();
 const isOpenLayers = computed(() => props.renderer === "ol");
 
+const KEY_SYMBOLS: Record<string, string> = { Up: "↑", Down: "↓", Left: "←", Right: "→" };
+function keyLabel(key: string) {
+  return KEY_SYMBOLS[key] ?? key;
+}
+
 const help = [
   { keys: ["?"], text: "Shortcuts menu" },
   { keys: ["o"], text: "Open modal" },
@@ -53,7 +58,7 @@ const visibleMapShortcuts = computed(() => isOpenLayers.value
       <p v-if="isOpenLayers" class="mut-modal-hint" data-wd-key="shortcuts-ol-note">{{ t("OpenLayers is a 2D renderer: pitch shortcuts are unavailable.") }}</p>
       <ul class="mut-shortcuts__list">
         <li v-for="item in visibleMapShortcuts" :key="item.keys.join('+') + item.text">
-          <span class="mut-shortcuts__keys"><kbd v-for="key in item.keys" :key="key">{{ key }}</kbd></span>
+          <span class="mut-shortcuts__keys"><kbd v-for="key in item.keys" :key="key">{{ keyLabel(key) }}</kbd></span>
           {{ t(item.text) }}
         </li>
       </ul>

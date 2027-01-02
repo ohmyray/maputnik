@@ -1196,16 +1196,22 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     expect(wrapper.text()).toContain("全局状态弹窗");
     expect(wrapper.text()).toContain("切换检查");
     expect(wrapper.text()).toContain("将旋转角度增加15度。");
+    expect(wrapper.text()).toContain("将俯仰角增加10度。");
     expect(wrapper.find("[data-wd-key='shortcuts-ol-note']").exists()).toBe(false);
+    const keys = new Set(wrapper.findAll(".mut-shortcuts__list kbd").map(node => node.text()));
+    expect(keys).toEqual(new Set(["Shift", "+", "-", "↑", "↓", "←", "→"]));
+    expect(wrapper.find(".mut-shortcuts__list").text()).not.toMatch(/\b(Up|Down|Left|Right)\b/);
   });
 
   it("ModalShortcuts 在 OpenLayers 渲染器下隐藏不可用的俯仰快捷键并给出说明", () => {
     const wrapper = mount(ModalShortcuts, { props: { renderer: "ol" } });
     expect(wrapper.findAll(".mut-shortcuts__list li")).toHaveLength(10);
-    expect(wrapper.text()).not.toContain("将俯仰角度增加10度。");
-    expect(wrapper.text()).not.toContain("将俯仰角度减小10度。");
+    expect(wrapper.text()).not.toContain("将俯仰角增加10度。");
+    expect(wrapper.text()).not.toContain("将俯仰角减少10度。");
     expect(wrapper.find("[data-wd-key='shortcuts-ol-note']").text()).toContain("二维渲染器");
     expect(wrapper.text()).toContain("将旋转角度增加15度。");
+    const keys = new Set(wrapper.findAll(".mut-shortcuts__list kbd").map(node => node.text()));
+    expect(keys).toEqual(new Set(["Shift", "+", "-", "↑", "↓", "←", "→"]));
   });
 
   it("ModalCodeEditor 使用 style 语义校验模式", () => {

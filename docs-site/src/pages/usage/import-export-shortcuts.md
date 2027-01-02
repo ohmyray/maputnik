@@ -117,7 +117,7 @@ Vue 版快捷键在 `App.vue` 中全局监听，与 React 版保持一致：
 | `Shift` + `ArrowLeft` / `ArrowRight` | 逆时针/顺时针旋转 15° |
 | `Shift` + `ArrowUp` / `ArrowDown` | 调整俯仰角（仅 MapLibre / Mapbox；OpenLayers 为二维渲染器不支持） |
 
-OpenLayers 后端会接管地图容器的键盘事件（`tabindex="0"`），并关闭 OpenLayers 默认键盘交互避免重复处理；快捷键帮助弹窗在 OpenLayers 下隐藏两条俯仰快捷键并显示「OpenLayers 为二维渲染器，不支持俯仰快捷键。」说明，同时保留缩放/平移/旋转 10 项地图快捷键。切回其他渲染器时会清理容器 `tabindex` 与监听。
+快捷键帮助弹窗中的方向键帽以 `↑`/`↓`/`←`/`→` 显示，`Shift` 修饰键与 `+`/`-` 保持原样。OpenLayers 后端会接管地图容器的键盘事件（`tabindex="0"`），并关闭 OpenLayers 默认键盘交互避免重复处理；快捷键帮助弹窗在 OpenLayers 下隐藏两条俯仰快捷键并显示「OpenLayers 为二维渲染器，不支持俯仰快捷键。」说明，同时保留缩放/平移/旋转 10 项地图快捷键。切回其他渲染器时会清理容器 `tabindex` 与监听。
 
 ### 图层编辑器菜单
 
