@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Icon, downloadText, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
-import { exportBaseName, serializeExportStyle } from "@maputnik/core";
+import { Icon, downloadText, mapSettingsTitleKey, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { exportBaseName, rendererFromMetadata, serializeExportStyle } from "@maputnik/core";
 import pkg from "../../../../package.json";
 import logoUrl from "../assets/maputnik-logo.svg";
 import { useTheme } from "../composables/useTheme";
@@ -53,7 +53,7 @@ const themeToggleLabel = computed(() => (
   theme.value === "dark" ? t("Switch to light theme") : t("Switch to dark theme")
 ));
 const styleName = computed(() => state.style.value.name || state.style.value.id || t("Untitled style"));
-const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
+const renderer = computed(() => rendererFromMetadata(state.style.value.metadata));
 
 function flash(text: string, kind: "info" | "error" = "info") {
   toast.value = text;
@@ -211,8 +211,8 @@ const toolbarItems = computed<ToolbarItem[]>(() => [
     id: "maplibreSettings",
     kind: "action",
     wdKey: "nav:maplibre-settings",
-    label: t("Maplibre Settings"),
-    title: `${t("Maplibre Settings")} (!)`,
+    label: t(mapSettingsTitleKey(renderer.value)),
+    title: `${t(mapSettingsTitleKey(renderer.value))} (!)`,
     run: () => openModal("debug"),
   },
   {

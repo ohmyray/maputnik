@@ -8,6 +8,7 @@ import {
   zh,
 } from "./i18n";
 import { mapControlLocale } from "./map-control-locale";
+import { mapSettingsTitleKey } from "./map-settings-label";
 
 describe("Vue i18n", () => {
   it("内置与 React 版一致的简体中文语言列表和完整词典键", () => {
@@ -34,6 +35,18 @@ describe("Vue i18n", () => {
     expect(locale.value).toBe("zh");
     expect(setLanguage("zh")).toBe(true);
     expect(getLanguage()).toBe("zh");
+  });
+
+  it("按渲染器返回地图设置标题词条并本地化", () => {
+    expect(mapSettingsTitleKey(undefined)).toBe("Maplibre Settings");
+    expect(mapSettingsTitleKey("mapboxgl@1.13")).toBe("Mapbox Settings");
+    expect(t(mapSettingsTitleKey("mlgljs"))).toBe("MapLibre 设置");
+    expect(t(mapSettingsTitleKey("mapboxgl"))).toBe("Mapbox 设置");
+    expect(t(mapSettingsTitleKey("mapboxgl@1.13"))).toBe("Mapbox 设置");
+    expect(t(mapSettingsTitleKey("ol"))).toBe("OpenLayers 设置");
+    expect(t(".")).toBe("。");
+    expect(t("Network request failed: {url}", { url: "https://example.com/tile" }))
+      .toBe("网络请求失败：https://example.com/tile");
   });
 
   it("地图控件与调试覆盖层文案表全部本地化且保留引擎键", () => {

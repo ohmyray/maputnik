@@ -10,12 +10,17 @@ import AppToolbar from "./AppToolbar.vue";
 import { createDemoStyle } from "../demo-style";
 import { resetThemeForTests, THEME_STORAGE_KEY } from "../composables/useTheme";
 
-function createCtx() {
+function createCtx(initialStyle = createDemoStyle()) {
   const ctx = new Context();
   ctx.plugin(SpecService);
-  ctx.plugin(StyleService, { initialStyle: createDemoStyle() });
+  ctx.plugin(StyleService, { initialStyle });
   ctx.plugin(UiService);
   return ctx;
+}
+
+function styleWithRenderer(renderer: string) {
+  const style = createDemoStyle();
+  return { ...style, metadata: { ...(style.metadata ?? {}), "maputnik:renderer": renderer } };
 }
 
 function mountToolbar(ctx = createCtx()) {
@@ -126,6 +131,20 @@ describe("AppToolbar", () => {
     expect(wrapper.find("[data-wd-key='root:skip:layer-list']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='root:skip:layer-editor']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='root:skip:map-view']").exists()).toBe(true);
+  });
+
+  it("调试设置入口按当前渲染器切换标题并归一化内联 Mapbox 版本写法", () => {
+    const ol = mountToolbar(createCtx(styleWithRenderer("ol")));
+    const olButton = ol.find("[data-wd-key='nav:maplibre-settings']");
+    expect(olButton.text()).toBe("OpenLayers 设置");
+    expect(olButton.attributes("title")).toBe("OpenLayers 设置 (!)");
+    ol.unmount();
+
+    const mapbox = mountToolbar(createCtx(styleWithRenderer("mapboxgl@1.13")));
+    const mapboxButton = mapbox.find("[data-wd-key='nav:maplibre-settings']");
+    expect(mapboxButton.text()).toBe("Mapbox 设置");
+    expect(mapboxButton.attributes("title")).toBe("Mapbox 设置 (!)");
+    mapbox.unmount();
   });
 
   it("地图跳过链接优先聚焦当前渲染器画布（含 Mapbox GL canvas）", async () => {

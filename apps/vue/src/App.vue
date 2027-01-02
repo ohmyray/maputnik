@@ -14,7 +14,7 @@ import {
   useCordis,
   useStyleState,
 } from "@maputnik/vue-ui";
-import { formatLayerId, hashStyle, type MappedError, type StyleSpecificationWithId } from "@maputnik/core";
+import { formatLayerId, hashStyle, rendererFromMetadata, type MappedError, type StyleSpecificationWithId } from "@maputnik/core";
 import AppToolbar from "./components/AppToolbar.vue";
 import { useMapState } from "./composables/useMapState";
 import { useSidebarLayout } from "./composables/useSidebarLayout";
@@ -48,7 +48,7 @@ const leftPanels = computed(() => ctx.ui.panelsIn("left"));
 const centerPanels = computed(() => ctx.ui.panelsIn("center"));
 const rightPanels = computed(() => ctx.ui.panelsIn("right"));
 
-const renderer = computed(() => String((state.style.value.metadata as any)?.["maputnik:renderer"] || "mlgljs"));
+const renderer = computed(() => rendererFromMetadata(state.style.value.metadata));
 const errors = computed(() => state.errors.value);
 const infos = ref<string[]>(ctx.style.infos ? [...ctx.style.infos] : []);
 

@@ -29,9 +29,9 @@ npm run vue:build
 | `@maputnik/core` | 11 | 94 |
 | `@maputnik/cordis` | 2 | 23 |
 | `@maputnik/map` | 8 | 88 |
-| `@maputnik/vue-ui` | 27 | 211 |
-| `@maputnik/vue-app` | 9 | 60 |
-| **合计** | **57** | **476** |
+| `@maputnik/vue-ui` | 27 | 212 |
+| `@maputnik/vue-app` | 10 | 65 |
+| **合计** | **58** | **482** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 

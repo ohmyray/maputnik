@@ -21,6 +21,7 @@ import {
   t,
   setLanguage,
   mapControlLocale,
+  mapSettingsTitleKey,
 } from "@maputnik/vue-ui";
 import "@maputnik/vue-ui/style.css";
 ```
@@ -185,7 +186,7 @@ export interface ExpressionPresetContribution {
 | `ModalAddLayer` | 添加图层弹窗 |
 | `ModalGlobalState` | 全局状态弹窗（底栏固定变量数量与添加按钮；变量 key 支持 `__proto__` 等原型属性名并保持行可见） |
 | `ModalShortcuts` | 快捷键帮助弹窗（含 `g` 全局状态快捷键；可选 `renderer` prop 在 `ol` 下隐藏俯仰项并显示二维渲染器说明） |
-| `ModalDebug` | 调试选项弹窗（标题「MapLibre 设置」、开关标签中文化并保留原始 `data-wd-key`） |
+| `ModalDebug` | 调试选项弹窗（标题按渲染器通过 `mapSettingsTitleKey()` 显示「MapLibre 设置 / Mapbox 设置 / OpenLayers 设置」，OSM 说明句使用中文全角句号；开关标签中文化并保留原始 `data-wd-key`） |
 | `ModalCodeEditor` | 整份样式代码编辑器弹窗（`JsonCodeEditor` 固定 `lintType="style"`，通过 `lintStyle` 标出 style-spec 语义错误；提交前校验图层/source 条目结构，拒绝数组 `sources`、`null` 图层与原始值 source） |
 
 ### 组件接口约定
@@ -251,12 +252,18 @@ export function setLanguage(language: string): boolean;
 export function t(key: string, params?: Record<string, string | number>): string;
 export const zh: Record<string, string>;
 export function mapControlLocale(): Record<string, string>;
+export function mapSettingsTitleKey(renderer: unknown): MapSettingsTitleKey;
+export type MapSettingsTitleKey =
+  | "Maplibre Settings"
+  | "Mapbox Settings"
+  | "OpenLayers Settings";
 ```
 
 - `locale` 是响应式 ref，`setLanguage("zh")` 返回是否接受该语言。
 - `t(key)` 读取当前语言词典，缺省回退到 `zh` 词典，再回退 key 本身；传入 `params` 时会把文案中的 `{name}` 与 `\{\{name\}\}` 占位符替换为对应值（缺失参数保留原占位符），用于「找到 2 个地点」「3 个校验错误」等动态文案。
+- `mapSettingsTitleKey(renderer)` 通过 `rendererFromMetadata({ "maputnik:renderer": renderer })` 归一化后返回工具栏与调试弹窗共用的标题词条：`ol` → `OpenLayers Settings`，`mapboxgl`（含 `mapboxgl@1.13` 等内联写法）→ `Mapbox Settings`，其余回退 `Maplibre Settings`；调用方再用 `t()` 得到「MapLibre 设置 / Mapbox 设置 / OpenLayers 设置」。
 - `mapControlLocale()` 生成 33 个地图控件本地化键值（MapLibre GL JS / Mapbox GL JS `locale` 选项的导航、版权、定位、全屏、比例尺、Logo、地图画布标题、交互拦截提示，以及 Vue 版缩放读数 `Zoom:`、OpenLayers 调试浮层 `Cursor:`/`Center:`/`Rotation:` 与 `Reset rotation`），应用入口把它作为 `MapService` 的 `controlLocale` 传入，四套引擎的按钮 `title`/`aria-label`、画布标题与缩放读数均显示中文。
-- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 631 个 key，覆盖 10 种图层全部 99 个字段标签、全部 72 个 style-spec 枚举值的展示标签与 10 种图层类型名称，字段标签、枚举选项与表达式编辑器无障碍名称不再残留英文；枚举与图层类型通过 `labels.ts` 的 `enumOptionLabel()` / `formatLayerType()` 统一查词典，未收录值仍回退首字母大写，图层列表快速添加下拉与类型徽标同样中文化且筛选兼容中英文类型名）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）；`ColorInput` 的取色对话框与滑块、`SpecValueInput` 未显式传 `ariaLabel` 时的字段默认名、`visibility` 枚举「显示/隐藏」、短枚举原生单选框（如 `点/线/线中心`、`地面/绝对`、`从不/始终/协作`）、`FieldBlock` 带字段名的文档按钮 `aria-label`/`title`、访问令牌字段中文标签与文档链接、字体列表带行号输入/移除名称、过滤器/动态数组/锚点/全局状态的带行号重复控件、数据源布尔复选框（可见「是/否」）与经纬度坐标无障碍名称同样使用本地化词典。新增 42 个 key 覆盖 CodeMirror 折叠/搜索/诊断/补全短语（`code-editor-phrases.ts` + `EditorState.phrases`）、设置投影/光源锚点、调试开关、数据源类型与切片方案标签、空白样式与全局状态空态说明；在此基础上再新增 33 个 key 覆盖地图控件本地化（导航/版权/定位/全屏/比例尺/Logo/画布标题、滚动缩放与触摸平移拦截提示、自定义缩放读数与 OpenLayers 调试浮层）；`SpecDoc` 新增 `docOverride` 本地化覆盖与 SDK 行标签查词典；`ModalShell`/`App` 会忽略已被内部控件 `preventDefault()` 的 Escape keydown，CodeMirror 搜索面板按 Escape 仅关闭面板。
+- 词典文件位于 `packages/vue-ui/src/locales/zh.json`（当前 641 个 key，覆盖 10 种图层全部 99 个字段标签、全部 72 个 style-spec 枚举值的展示标签与 10 种图层类型名称，字段标签、枚举选项与表达式编辑器无障碍名称不再残留英文；枚举与图层类型通过 `labels.ts` 的 `enumOptionLabel()` / `formatLayerType()` 统一查词典，未收录值仍回退首字母大写，图层列表快速添加下拉与类型徽标同样中文化且筛选兼容中英文类型名）；`MapPreview`、`LayerList`、`AppToolbar` 中的可见文案与无障碍标签也统一走词典，界面操作控件全部使用 `Icon` 内联 SVG 图标（含 `rotate-ccw` 用于恢复表达式）；`ColorInput` 的取色对话框与滑块、`SpecValueInput` 未显式传 `ariaLabel` 时的字段默认名、`visibility` 枚举「显示/隐藏」、短枚举原生单选框（如 `点/线/线中心`、`地面/绝对`、`从不/始终/协作`）、`FieldBlock` 带字段名的文档按钮 `aria-label`/`title`、访问令牌字段中文标签与文档链接、字体列表带行号输入/移除名称、过滤器/动态数组/锚点/全局状态的带行号重复控件、数据源布尔复选框（可见「是/否」）与经纬度坐标无障碍名称同样使用本地化词典。新增 42 个 key 覆盖 CodeMirror 折叠/搜索/诊断/补全短语（`code-editor-phrases.ts` + `EditorState.phrases`）、设置投影/光源锚点、调试开关、数据源类型与切片方案标签、空白样式与全局状态空态说明；在此基础上再新增 33 个 key 覆盖地图控件本地化（导航/版权/定位/全屏/比例尺/Logo/画布标题、滚动缩放与触摸平移拦截提示、自定义缩放读数与 OpenLayers 调试浮层）；再新增 10 个 key：`Mapbox Settings` / `OpenLayers Settings` 两个渲染器标题、全角句点 `.` → `。`，以及 7 条地图错误提示模板（`Network request failed` / `Network request failed: {url}` / `Access denied (HTTP {status}): {url}` / `Resource not found (HTTP {status}): {url}` / `Too many requests (HTTP {status}): {url}` / `Server error (HTTP {status}): {url}` / `Resource request failed (HTTP {status}): {url}`）；`SpecDoc` 新增 `docOverride` 本地化覆盖与 SDK 行标签查词典；`ModalShell`/`App` 会忽略已被内部控件 `preventDefault()` 的 Escape keydown，CodeMirror 搜索面板按 Escape 仅关闭面板。
 
 ## 样式入口
 

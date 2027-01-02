@@ -259,6 +259,26 @@ describe("MapPreview 组件", () => {
     wrapper.unmount();
   });
 
+  it("瓦片加载错误以中文提示展示，同时保留 ctx.map.error 原始诊断信息", async () => {
+    const { ctx, getMap } = createCtx();
+    const wrapper = mountPreview(ctx);
+    await flushPromises();
+    const map = getMap();
+    const raw = "AJAXError: Not Found (404): https://example.com/tiles/13/6672/3553.pbf";
+
+    map.emit("error", { error: { message: raw } });
+    await nextTick();
+    const errorBar = wrapper.find(".mut-map-preview__error");
+    expect(errorBar.exists()).toBe(true);
+    expect(errorBar.text()).toContain("资源不存在（HTTP 404）：https://example.com/tiles/13/6672/3553.pbf");
+    expect(errorBar.text()).not.toContain("AJAXError");
+    expect(ctx.map.error).toBe(raw);
+
+    await errorBar.find("button").trigger("click");
+    expect(ctx.map.error).toBe("");
+    wrapper.unmount();
+  });
+
   it("挂载后添加导航控件；检查器模式切换样式并显示徽标", async () => {
     const { ctx, getMap } = createCtx();
     const wrapper = mountPreview(ctx);

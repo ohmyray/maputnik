@@ -629,5 +629,15 @@
   "Cursor:": "光标：",
   "Center:": "中心：",
   "Rotation:": "旋转：",
-  "Reset rotation": "重置旋转"
+  "Reset rotation": "重置旋转",
+  ".": "。",
+  "Access denied (HTTP {status}): {url}": "无权访问资源（HTTP {status}）：{url}",
+  "Mapbox Settings": "Mapbox 设置",
+  "Network request failed": "网络请求失败",
+  "Network request failed: {url}": "网络请求失败：{url}",
+  "OpenLayers Settings": "OpenLayers 设置",
+  "Resource not found (HTTP {status}): {url}": "资源不存在（HTTP {status}）：{url}",
+  "Resource request failed (HTTP {status}): {url}": "资源加载失败（HTTP {status}）：{url}",
+  "Server error (HTTP {status}): {url}": "服务器错误（HTTP {status}）：{url}",
+  "Too many requests (HTTP {status}): {url}": "请求过于频繁（HTTP {status}）：{url}"
 }

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount } from "vue";
 import NumberInput from "../NumberInput.vue";
 import ModalShell from "./ModalShell.vue";
 import { t } from "../../i18n";
+import { mapSettingsTitleKey } from "../../map-settings-label";
 
 /**
  * 调试设置弹窗（对应 React 版 ModalDebug.tsx / Maplibre Settings）：
@@ -32,7 +33,8 @@ const emit = defineEmits<{
 }>();
 
 const options = computed(() => props.debugOptions ?? {});
-const isOpenLayers = computed(() => props.renderer === "ol");
+const settingsTitle = computed(() => mapSettingsTitleKey(props.renderer));
+const isOpenLayers = computed(() => settingsTitle.value === "OpenLayers Settings");
 const toggles = [
   "showTileBoundaries",
   "showCollisionBoxes",
@@ -93,7 +95,7 @@ const osmLink = computed(() => {
 </script>
 
 <template>
-  <ModalShell title="Maplibre Settings" data-wd-key="modal:debug" size="sm" @close="emit('close')">
+  <ModalShell :title="settingsTitle" data-wd-key="modal:debug" size="sm" @close="emit('close')">
     <section class="mut-modal-section">
       <h3>{{ t("Options") }}</h3>
       <ul v-if="!isOpenLayers" class="mut-check-list">
@@ -137,9 +139,8 @@ const osmLink = computed(() => {
     </section>
     <section class="mut-modal-section">
       <h3>{{ t("Links") }}</h3>
-      <p>
-        <a :href="osmLink" target="_blank" rel="noopener noreferrer" data-wd-key="modal:debug.osm">{{ t("Open in OSM") }}</a>.
-        {{ t("Opens the current view on openstreetmap.org") }}
+      <p class="mut-debug-osm">
+        <span><a :href="osmLink" target="_blank" rel="noopener noreferrer" data-wd-key="modal:debug.osm">{{ t("Open in OSM") }}</a>{{ t(".") }}</span><span class="mut-debug-osm__hint">{{ t("Opens the current view on openstreetmap.org") }}</span>
       </p>
     </section>
   </ModalShell>

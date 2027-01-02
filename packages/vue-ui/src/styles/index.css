@@ -3287,3 +3287,8 @@
     display: none;
   }
 }
+
+/* 调试弹窗 OSM 链接后的说明句：全角句点后不需要空格，半角句点保留 0.25em 间距 */
+.mut-debug-osm__hint {
+  margin-inline-start: 0.25em;
+}

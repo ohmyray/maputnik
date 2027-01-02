@@ -1775,7 +1775,8 @@ body {
 
   .mut-map-preview__search {
     top: auto;
-    bottom: 8px;
+    /* 抬高 40px：避开 Mapbox 左下角 Logo（23px + 10px 边距）与底部版权控件 */
+    bottom: 40px;
     left: 8px;
     width: calc(100% - 16px);
   }
@@ -1791,7 +1792,7 @@ body {
   }
 
   .mut-map-preview__error {
-    bottom: 50px;
+    bottom: 82px;
     max-height: 80px;
   }
 }

@@ -102,7 +102,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 - 自定义缩放读数与导航控件由 `MapService` 统一创建：MapLibre 为 `maplibre:ctrl-zoom`，Mapbox GL 引擎为 `mapboxgl:ctrl-zoom`。
 - 检查器徽标 `map-inspect-badge`：在检查器模式下显示。
 - 要素弹窗：点击/悬停要素时显示 `feature-layer-popup` 与 `feature-property-popup`，可查看要素属性。弹窗默认出现在点击点右下侧，靠近地图右/下边缘时自动翻转到另一侧并钳制在地图容器内（窄面板下最大宽高同步收敛到容器可用空间）；地图平移/缩放后按要素经纬度重新投影并跟随锚点，锚点移出地图可视区域时自动关闭弹窗。
-- 地图错误提示：例如 Mapbox v3 缺少访问令牌时，会显示本地化指引而不是创建空白地图。
+- 地图错误提示：例如 Mapbox v3 缺少访问令牌时，会显示本地化指引而不是创建空白地图；瓦片/样式请求失败时会把 MapLibre `AJAXError`、Mapbox `Failed to fetch` 折算为中文并保留 HTTP 状态码与 URL（`ctx.map.error` 保留原始错误供诊断）。
 - 地图画布容器带 `maplibre:map` / `maplibre:container` 键名。
 
 ## 视图模式
@@ -148,7 +148,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 
 ## 语言与无障碍
 
-- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（482 个 key，覆盖 10 种图层全部 99 个字段标签），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
+- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（641 个 key，覆盖 10 种图层全部 99 个字段标签），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
 - 工具栏右侧 `toolbar-theme-toggle` 可在浅色与深色主题间切换，偏好保存在 `localStorage` 的 `maputnik:vue:theme`；首次访问跟随系统 `prefers-color-scheme`，深色主题同步覆盖弹窗、CodeMirror 代码编辑器与地图控件。
 - 工具栏提供键盘跳转链接：`root:skip:layer-list`、`root:skip:layer-editor`、`root:skip:map-view`，分别跳到图层列表、图层编辑器与地图预览。
 - 主要交互控件都有 `aria-label`、`aria-expanded`、`aria-current` 等属性；`FieldBlock` 会把可见字段标签自动通过 `aria-labelledby` 关联到主体内未显式命名的输入框/下拉框/文本域，因此设置、数据源、添加图层、调试、导出、全局状态与图层编辑器中的原生控件都具备可访问名称。

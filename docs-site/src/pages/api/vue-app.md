@@ -143,6 +143,7 @@ export function focusMapSurface(): void;
 - 地图视图下拉（`maputnik-select`）与语言下拉（`maputnik-lang-select`）。
 - Vue 版附加入口（载入演示样式、新建空白样式、导入/导出 JSON 等）排在核心入口之后。
 - 响应式溢出：`calculateVisibleToolbarCount(...)` 根据容器宽度、各项宽度与优先级计算可见项数量，并为 `nav:menu` 预留位置；溢出项渲染到 `nav:menu-dropdown`。
+- 调试设置入口 `nav:maplibre-settings` 的 label/title 通过 `mapSettingsTitleKey(renderer)` 随渲染器显示「MapLibre 设置 / Mapbox 设置 / OpenLayers 设置」，`renderer` 由 `rendererFromMetadata(state.style.metadata)` 归一化（`mapboxgl@1.13` 等内联写法同样识别为 Mapbox）。
 - `toolbar-file-input` 隐藏文件输入、`toolbar-toast` 反馈提示。
 
 `src/toolbar.ts`：
@@ -177,12 +178,23 @@ export function calculateVisibleToolbarCount(
 
 - 根节点 `data-wd-key="map-preview-panel"`，内部 `maplibre:map` / `maplibre:container` 对应 React 键名。
 - `onMounted` 调用 `ctx.map.attach(container)`，`onBeforeUnmount` 调用 `ctx.map.detach()`；不再直接导入或操作任何地图引擎实例。
-- 通过 `useMapState(ctx)` 获取 `zoom`、`center`、`error`、`ready`、`mode` 等响应式状态，渲染缩放/坐标读数、检查器徽标 `map-inspect-badge` 与错误提示（如 Mapbox 缺令牌指引）。
+- 通过 `useMapState(ctx)` 获取 `zoom`、`center`、`error`、`ready`、`mode` 等响应式状态，渲染缩放/坐标读数、检查器徽标 `map-inspect-badge` 与错误提示（如 Mapbox 缺令牌指引）。错误条通过 `formatMapErrorText(mapError, t)` 把 MapLibre `AJAXError: <statusText> (<status>): <url>` 与 Mapbox `Failed to fetch` 折算为中文（网络失败、401/403、404、429、5xx 与其他状态），保留状态码与 URL 并原样返回未知错误，同时 `ctx.map.error` 仍保存引擎原始错误字符串。
 - 搜索表单：`map-search-input`、`map-search-submit`、`map-search-results`、`map-search-result:<index>`、`map-search-status`，调用 `ctx.map.search` 与 `ctx.map.flyToSearchResult`。每个搜索请求带递增请求号，只有最新请求能写入结果/错误并结束加载态；清空搜索或选择结果会取消在途请求并重置加载态，迟到响应不会复活旧结果；手动改写查询词（非空且不同于原有结果）会立即收起旧结果/错误并取消在途请求，之后回车按新词搜索而不是选择旧结果。
 - 搜索无障碍与键盘：输入框为 `role="combobox"`（`aria-autocomplete="list"`、`aria-controls="map-search-results-list"`、`aria-expanded`、`aria-activedescendant`），结果列表为 `role="listbox"`，每项为带地图定位图标的 `role="option"`；结果加载后默认激活首项，`ArrowDown`/`ArrowUp` 循环移动活跃项并滚动到可见位置，`Enter` 选择当前活跃项，`Escape` 先关闭结果面板并保留查询、再次按下清空查询；手动清空输入框会立即关闭旧结果并取消在途请求；多条结果时结果面板顶部显示「找到 N 个地点」，隐藏的 `role="status" aria-live="polite"` 区域播报搜索中/结果数/错误信息。
-- 窄地图面板适配：地图预览是名为 `map-preview` 的尺寸容器（`container-type: inline-size`）。宽度不超过 420px 时搜索框自动移到底部（结果面板向上展开、错误条随之上移），HUD 限制宽度预留右上角控件空间；不超过 320px 时隐藏标题胶囊只保留缩放读数，从而在最小 200px 地图宽度下与右上角缩放/导航控件互不重叠。
+- 窄地图面板适配：地图预览是名为 `map-preview` 的尺寸容器（`container-type: inline-size`）。宽度不超过 420px 时搜索框自动移到底部并抬高至 `bottom: 40px`（结果面板向上展开、错误条 `bottom: 82px` 位于搜索栏上方），避开 Mapbox 左下角 Logo 与底部版权控件；HUD 限制宽度预留右上角控件空间；不超过 320px 时隐藏标题胶囊只保留缩放读数，从而在最小 200px 地图宽度下不与右上角缩放/导航控件、底部 Logo/版权或错误条互相遮挡。
 - 监听 `map/click`、`map/hover` 等事件显示要素弹窗：`feature-layer-popup`、`feature-property-popup`、`map-popup-layer:<layerId>`。弹窗定位由 `src/map-popup.ts` 的纯函数 `positionMapPopup(anchor, popupSize, viewportSize)` 计算：默认在锚点右下侧留 12px 间隙，越界时翻转到左侧/上方或钳制到 4px 边距内；`MapPreview` 通过 `ResizeObserver` 跟踪弹窗与地图容器尺寸变化，并在 `map/view` 时调用 `ctx.map.project(lngLat)` 让弹窗跟随地图平移/缩放后的要素位置，锚点投影移出地图可视区域时关闭弹窗。
 - 右键菜单等交互可在源码中查看完整事件绑定。
+
+## 地图错误文案 `src/map-error.ts`
+
+```ts
+export function formatMapErrorText(
+  message: string | null | undefined,
+  translate: (key: string, params?: Record<string, string | number>) => string,
+): string;
+```
+
+纯函数，把常见瓦片/样式加载错误折算为中文：`AJAXError: Failed to fetch (0): <url>` → `网络请求失败：<url>`；401/403 → `无权访问资源（HTTP <status>）：<url>`；404 → `资源不存在（HTTP <status>）：<url>`；429 → `请求过于频繁（HTTP <status>）：<url>`；5xx → `服务器错误（HTTP <status>）：<url>`；其他 `AJAXError` → `资源加载失败（HTTP <status>）：<url>`；Mapbox 1.13 裸 `Failed to fetch` → `网络请求失败`，Mapbox v3 `Failed to fetch <url>` → `网络请求失败：<url>`；其他文本（如 `style boom`）原样返回。对应测试见 `src/map-error.test.ts`。
 
 ## 组合式函数
 

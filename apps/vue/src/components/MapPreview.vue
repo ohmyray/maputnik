@@ -4,6 +4,7 @@ import { Icon, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { featureColor, MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR } from "@maputnik/map";
 import type { MapFeatureEvent, MapFeatureInfo, MapSearchResult } from "@maputnik/map";
 import { useMapState } from "../composables/useMapState";
+import { formatMapErrorText } from "../map-error";
 import { positionMapPopup } from "../map-popup";
 
 /**
@@ -21,7 +22,7 @@ const errorCount = computed(() => state.errors.value.length);
 const mapErrorText = computed(() => (
   mapError.value === MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR
     ? t("Mapbox GL JS requires a valid access token. Add it in Style Settings or set VITE_MAPBOX_ACCESS_TOKEN.")
-    : mapError.value
+    : formatMapErrorText(mapError.value, t)
 ));
 
 type PopupState = {

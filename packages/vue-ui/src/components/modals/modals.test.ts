@@ -1095,6 +1095,9 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     expect(wrapper.find("[data-wd-key='modal:debug.showTileBoundaries']").element).toHaveProperty("checked", true);
     expect(wrapper.find("[data-wd-key='modal:debug.osm']").attributes("href"))
       .toBe("https://www.openstreetmap.org/#map=13/-12.34568/23.12911");
+    expect(wrapper.find(".mut-debug-osm").text()).toContain("在 OSM 中打开。");
+    expect(wrapper.find(".mut-debug-osm").text()).toContain("在 openstreetmap.org 上打开当前视图");
+    expect(wrapper.find(".mut-debug-osm").text()).not.toContain("打开.");
     await wrapper.find("[data-wd-key='modal:debug.showCollisionBoxes']").setValue(true);
     expect(wrapper.emitted("update:debug")!.at(-1)).toEqual([{ showCollisionBoxes: true }]);
     vi.useFakeTimers();
@@ -1126,10 +1129,11 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
     const wrapper = mount(ModalDebug, {
       props: {
         debugOptions: { showTileBoundaries: true },
-        renderer: "mapboxgl",
+        renderer: "mapboxgl@1.13",
         view: { center: [113.3, 23.1], zoom: 12 },
       },
     });
+    expect(wrapper.find(".mut-modal__title").text()).toBe("Mapbox 设置");
     expect(wrapper.find("[data-wd-key='modal:debug.showTileBoundaries']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='modal:debug.max-zoom']").exists()).toBe(true);
     expect(wrapper.find("[data-wd-key='modal:debug.debugToolbox']").exists()).toBe(false);
@@ -1143,6 +1147,7 @@ describe("ModalDebug / ModalShortcuts / ModalCodeEditor", () => {
         view: { center: [113.3, 23.1], zoom: 12 },
       },
     });
+    expect(wrapper.find(".mut-modal__title").text()).toBe("OpenLayers 设置");
     expect(wrapper.find("[data-wd-key='modal:debug.showTileBoundaries']").exists()).toBe(false);
     expect(wrapper.find("[data-wd-key='modal:debug.max-zoom']").exists()).toBe(false);
     const checkbox = wrapper.find("[data-wd-key='modal:debug.debugToolbox']");
