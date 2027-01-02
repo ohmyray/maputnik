@@ -149,6 +149,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 第三十二轮补充畸形属性分组容错：当图层的 `paint`、`layout` 或 `metadata` 被写成非对象（例如字符串 `"bad"`、数组 `["bad"]`）时，加载阶段保留原始样式并在底部错误栏显示中文校验错误（如「图层 'water'：需要对象，实际为字符串」）；随后编辑任一绘制/布局属性、切换显隐、修改或清空备注、切换图层类型时，编辑器会丢弃无法解析的畸形分组并只写回新属性，不再把字符串/数组下标展开成 `"0"`、`"1"`、`"2"` 等未知属性，校验随之恢复通过；畸形 `metadata` 的备注框显示为空，不会出现 `[object Object]`。
 
+第三十三轮补充畸形根 `metadata`、样式分区、`state` 与布尔值容错：当样式根 `metadata` 为字符串、数组、数字或 `null` 时，加载阶段保留原值（此时 style-spec 不会报错），样式设置弹窗顶部显示「当前样式的 metadata 结构无效（需要对象）。编辑访问令牌或渲染器将重建 metadata，也可在代码编辑器中修复。」的中文警告；编辑访问令牌或切换渲染器后 `metadata` 重建为只含新字段的干净对象，不再把字符串字符或数组元素展开成 `"0"`、`"1"` 垃圾键。根 `light`、`terrain`、`sky`、`transition`、`projection` 为畸形值时加载保留原值并显示中文对象校验错误，地图预览继续渲染；在样式设置逐项编辑后会重建为只含新属性的干净分区并恢复校验通过。根 `state` 为畸形值时全局状态弹窗显示「当前样式的 state 结构无效（需要对象）。添加变量将重建 state，也可在代码编辑器中修复。」警告与空态，不再把字符串字符/数组元素展开为伪变量；点击添加变量后重建只含新变量的干净 `state`。图层布尔属性（如 `fill-antialias`）为 `"bad"`、`1` 等非布尔真值时，复选框保持未勾选「否」而不再错误显示为勾选「是」，校验栏与字段下方显示中文「需要布尔值，实际为字符串/数字」错误；点击复选框即写回合法布尔值并恢复校验通过。
+
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 
 地图要素/检查器属性弹窗的标题显示要素来源：`source`，矢量瓦片图层显示 `source: source-layer`；GeoJSON 等没有 `source-layer` 的图层只显示 `source`，不会残留孤立冒号。
@@ -167,7 +169,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - 转场：`transition-delay` / `transition-duration`。
 - 字体集合 `modal:settings.font-faces` 与精灵 `modal:settings.sprite`（字体名称列表）。
 
-设置项通过 `ctx.style.setStyleProperty(key, value)`、`setStyleSectionProperty(section, property, value)` 与 `setStyleMetadataProperty(property, value)` 写入。
+设置项通过 `ctx.style.setStyleProperty(key, value)`、`setStyleSectionProperty(section, property, value)` 与 `setStyleMetadataProperty(property, value)` 写入。根 `metadata` 或 `light` / `terrain` / `sky` / `transition` / `projection` 为畸形值时，弹窗只按纯对象读取并在编辑对应字段时重建干净对象，不展开数字下标垃圾键。
 
 ## 全局状态（Global State）
 
@@ -177,6 +179,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - 支持新增/删除变量行（`global-state-add-variable`、`global-state-remove-variable`），行内字段带 `global-state-row:<index>` 等键名。
 - 全局状态变量可在表达式中通过 `["global-state", "key"]` 引用；同时对应样式规范中的 `$root` 扩展。
 - 空状态时展示 `SpecDoc` 说明文档。
+- 根 `state` 为字符串、数组、数字或 `null` 等畸形值时，弹窗顶部显示中文重建警告与空态（不展开伪变量），点击添加变量后重建干净 `state` 并移除警告。
 
 ## 代码编辑器
 

@@ -223,6 +223,19 @@ describe("style 纯逻辑", () => {
   it("setDefaultValues 补默认渲染器", () => {
     const style = createEmptyStyle();
     expect((setDefaultValues(style).metadata as any)["maputnik:renderer"]).toBe("mlgljs");
+    const existing = { ...createEmptyStyle(), metadata: { "maputnik:renderer": "ol", keep: 1 } };
+    expect(setDefaultValues(existing)).toBe(existing);
+    expect(setDefaultValues(existing).metadata).toEqual({ "maputnik:renderer": "ol", keep: 1 });
+  });
+
+  it("setDefaultValues / getAccessToken 保留畸形 metadata，不展开字符串或数组下标", () => {
+    for (const bad of ["bad", ["bad"], 123, null] as const) {
+      const style = { ...createEmptyStyle(), metadata: bad } as any;
+      expect(setDefaultValues(style)).toBe(style);
+      expect((setDefaultValues(style) as any).metadata).toBe(bad);
+      expect(getAccessToken("openmaptiles", style)).toBeUndefined();
+      expect(getAccessToken("thunderforest", style, { allowFallback: true })).toBeTruthy();
+    }
   });
 });
 

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import {
   formatGlobalStateValue,
   getGlobalStateVariables,
+  isPlainObject,
   parseGlobalStateValue,
   styleSpec,
   type GlobalStateVariable,
@@ -22,6 +23,9 @@ const emit = defineEmits<{ (e: "close"): void }>();
 const ctx = useCordis();
 const state = useStyleState(ctx);
 const variables = computed<GlobalStateVariable[]>(() => getGlobalStateVariables(state.style.value));
+const stateRootInvalid = computed(() => (
+  state.style.value.state !== undefined && !isPlainObject(state.style.value.state)
+));
 const stateSpec = styleSpec.$root?.state ?? {};
 const keyError = ref("");
 
@@ -77,6 +81,12 @@ function remove(index: number) {
 
 <template>
   <ModalShell title="Global State Variables" data-wd-key="modal:global-state" size="md" @close="emit('close')">
+    <p
+      v-if="stateRootInvalid"
+      class="mut-modal-error maputnik-modal-error"
+      role="alert"
+      data-wd-key="modal:global-state.invalid-root"
+    >{{ t("Style state structure is invalid (expected an object). Adding a variable rebuilds the state; you can also fix it in the code editor.") }}</p>
     <div v-if="variables.length === 0" class="mut-state-empty">
       <p class="mut-empty">
         {{ t("No global state variables defined. Add variables to create reusable values in your style.") }}

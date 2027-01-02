@@ -50,6 +50,28 @@ describe("样式根属性与全局变量", () => {
     expect((setStyleMetadataProperty(withMeta, "maputnik:renderer", undefined) as any).metadata).toBeUndefined();
   });
 
+  it("畸形根分区/metadata/state 编辑时重建干净对象，不展开下标垃圾键", () => {
+    const sections = ["light", "terrain", "sky", "transition", "projection"] as const;
+    for (const bad of ["bad", ["bad"], 123, null] as const) {
+      const malformed = { ...createEmptyStyle(), metadata: bad, state: bad, light: bad } as any;
+      for (const section of sections) {
+        const next = setStyleSectionProperty(malformed, section, "updated", 1) as any;
+        expect(next[section]).toEqual({ updated: 1 });
+        expect(next[section]["0"]).toBeUndefined();
+      }
+      expect(malformed.light).toBe(bad);
+      const withMeta = setStyleMetadataProperty(malformed, "maputnik:renderer", "mlgljs") as any;
+      expect(withMeta.metadata).toEqual({ "maputnik:renderer": "mlgljs" });
+      expect(withMeta.metadata["0"]).toBeUndefined();
+      expect(malformed.metadata).toBe(bad);
+      expect((setStyleMetadataProperty(malformed, "maputnik:renderer", undefined) as any).metadata).toBeUndefined();
+      // 根 state 畸形时不能把字符串字符或数组元素展开成伪变量
+      expect(getGlobalStateVariables(malformed)).toEqual([]);
+    }
+    const validMeta = { ...createEmptyStyle(), metadata: { keep: 1, "maputnik:renderer": "ol" } } as any;
+    expect((setStyleMetadataProperty(validMeta, "maputnik:renderer", undefined) as any).metadata).toEqual({ keep: 1 });
+  });
+
   it("全局状态变量读写与值解析", () => {
     const vars = [
       { key: "primary", value: "#ff0000" },

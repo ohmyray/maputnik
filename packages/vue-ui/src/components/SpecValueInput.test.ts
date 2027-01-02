@@ -74,6 +74,18 @@ describe("SpecValueInput", () => {
     expect(defaulted.emitted("update:modelValue")![0]).toEqual([false]);
   });
 
+  it("boolean：畸形真值不显示为已勾选，避免把非法值误呈现为「是」", () => {
+    for (const bad of ["bad", 1, {}, ["yes"]] as const) {
+      const wrapper = mount(SpecValueInput, {
+        props: { modelValue: bad as any, fieldSpec: { type: "boolean" }, fieldName: "fill-antialias" },
+      });
+      const checkbox = wrapper.find("input[type='checkbox']");
+      expect((checkbox.element as HTMLInputElement).checked).toBe(false);
+      expect(wrapper.text()).toContain("否");
+      expect(wrapper.text()).not.toContain("是");
+    }
+  });
+
   it("enum：短枚举渲染原生单选框（不包含空选项），选择发送对应值", async () => {
     const wrapper = mount(SpecValueInput, {
       props: {

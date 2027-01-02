@@ -213,6 +213,50 @@ describe("ModalSettings", () => {
     await wrapper.find("[data-wd-key='modal:settings.projection']").setValue("");
     expect((ctx.style.style as any).projection).toEqual({});
   });
+
+  it("根 metadata 与样式分区畸形时显示警告，编辑后重建干净对象且不展开下标", async () => {
+    const malformed = {
+      ...testStyle(),
+      metadata: "bad",
+      light: "bad",
+      terrain: ["bad"],
+      sky: "bad",
+      transition: ["bad"],
+      projection: "bad",
+    } as any;
+    const ctx = createTestContext(malformed);
+    const wrapper = mountWithCordis(ModalSettings, ctx);
+    const warning = wrapper.find("[data-wd-key='modal:settings.invalid-metadata']");
+    expect(warning.exists()).toBe(true);
+    expect(warning.text()).toContain("metadata 结构无效（需要对象）");
+
+    await wrapper.find("[data-wd-key='modal:settings.maputnik:stadia_access_token']").setValue("tok-1");
+    expect(ctx.style.style.metadata).toEqual({ "maputnik:stadia_access_token": "tok-1" });
+    expect(wrapper.find("[data-wd-key='modal:settings.invalid-metadata']").exists()).toBe(false);
+    await wrapper.find("[data-wd-key='modal:settings.maputnik:renderer']").setValue("ol");
+    expect(ctx.style.style.metadata).toEqual({
+      "maputnik:stadia_access_token": "tok-1",
+      "maputnik:renderer": "ol",
+      "maputnik:renderer_version": "10",
+    });
+
+    await wrapper.find("[data-wd-key='modal:settings.light-intensity']").setValue("0.5");
+    await wrapper.find("[data-wd-key='modal:settings.maputnik:terrain_source']").setValue("dem");
+    await wrapper.find("[data-wd-key='modal:settings.sky-horizon-blend']").setValue("0.2");
+    await wrapper.find("[data-wd-key='modal:settings.transition-duration']").setValue("300");
+    await wrapper.find("[data-wd-key='modal:settings.projection']").setValue("globe");
+    expect((ctx.style.style as any).light).toEqual({ intensity: 0.5 });
+    expect((ctx.style.style as any).terrain).toEqual({ source: "dem" });
+    expect((ctx.style.style as any).sky).toEqual({ "sky-horizon-blend": 0.2 });
+    expect((ctx.style.style as any).transition).toEqual({ duration: 300 });
+    expect((ctx.style.style as any).projection).toEqual({ type: "globe" });
+    for (const section of ["light", "terrain", "sky", "transition", "projection"]) {
+      expect(Object.keys((ctx.style.style as any)[section])).not.toContain("0");
+    }
+
+    const noMetadata = mountWithCordis(ModalSettings, createTestContext({ ...testStyle(), metadata: undefined } as any));
+    expect(noMetadata.find("[data-wd-key='modal:settings.invalid-metadata']").exists()).toBe(false);
+  });
 });
 
 describe("SourceTypeEditor", () => {
@@ -1118,6 +1162,27 @@ describe("ModalGlobalState", () => {
     expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(2);
     expect((key1.element as HTMLInputElement).value).toBe("__proto__");
     wrapper.unmount();
+  });
+
+  it("根 state 畸形时显示警告且不展开伪变量，添加变量后重建干净 state", async () => {
+    for (const bad of ["bad", ["bad", "evil"], 123, null] as const) {
+      const ctx = createTestContext({ ...testStyle(), state: bad } as any);
+      const wrapper = mountWithCordis(ModalGlobalState, ctx);
+      const warning = wrapper.find("[data-wd-key='modal:global-state.invalid-root']");
+      expect(warning.exists()).toBe(true);
+      expect(warning.text()).toContain("state 结构无效（需要对象）");
+      expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(0);
+      expect(wrapper.find(".mut-empty").text()).toContain("未定义全局状态变量");
+      await wrapper.find("[data-wd-key='global-state-add-variable']").trigger("click");
+      expect((ctx.style.style as any).state).toEqual({ key1: { default: "value" } });
+      expect(wrapper.find("[data-wd-key='modal:global-state.invalid-root']").exists()).toBe(false);
+      expect(wrapper.findAll("[data-wd-key^='global-state-row:']")).toHaveLength(1);
+      wrapper.unmount();
+    }
+
+    const okCtx = createTestContext({ ...testStyle(), state: undefined } as any);
+    const okWrapper = mountWithCordis(ModalGlobalState, okCtx);
+    expect(okWrapper.find("[data-wd-key='modal:global-state.invalid-root']").exists()).toBe(false);
   });
 });
 

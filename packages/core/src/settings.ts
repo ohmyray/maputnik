@@ -1,8 +1,14 @@
 import { format } from "@maplibre/maplibre-gl-style-spec";
+import { isPlainObject } from "./helpers";
 import { replaceAccessTokens, stripAccessTokens } from "./style";
 import type { StyleSpecificationWithId } from "./types";
 
 type StyleSection = "light" | "terrain" | "sky" | "transition" | "projection";
+
+/** 畸形分组值（字符串/数组/数字/null）在编辑时重建为干净对象，避免展开出 "0"/"1" 垃圾键。 */
+function copyPropertyGroup(value: unknown): Record<string, any> {
+  return isPlainObject(value) ? { ...value } : {};
+}
 
 /** 修改样式顶层字段；value 为 undefined 时删除该字段（返回新样式，不修改入参）。 */
 export function setStyleProperty<K extends keyof StyleSpecificationWithId>(
@@ -26,7 +32,7 @@ export function setStyleSectionProperty(
   property: string,
   value: unknown,
 ): StyleSpecificationWithId {
-  const current = { ...((style as any)[section] ?? {}) } as Record<string, unknown>;
+  const current = copyPropertyGroup((style as any)[section]);
   if (value === undefined) {
     delete current[property];
   } else {
@@ -41,7 +47,7 @@ export function setStyleMetadataProperty(
   property: string,
   value: unknown,
 ): StyleSpecificationWithId {
-  const metadata = { ...((style.metadata ?? {}) as Record<string, unknown>) };
+  const metadata = copyPropertyGroup(style.metadata);
   if (value === undefined) {
     delete metadata[property];
   } else {
@@ -61,7 +67,9 @@ export function setStyleMetadataProperty(
 export type GlobalStateVariable = { key: string; value: unknown };
 
 export function getGlobalStateVariables(style: StyleSpecificationWithId): GlobalStateVariable[] {
-  const state = (style as any).state ?? {};
+  const state = (style as any).state;
+  // 根 state 畸形时（字符串/数组/数字/null）不能按索引展开伪变量，视为空状态。
+  if (!isPlainObject(state)) return [];
   return Object.entries(state).map(([key, value]: [string, any]) => ({
     key,
     value: value?.default,

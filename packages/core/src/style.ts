@@ -78,7 +78,7 @@ export function getAccessToken(
   mapStyle: StyleSpecification,
   opts: { allowFallback?: boolean } = {},
 ): string | undefined {
-  const metadata = (mapStyle.metadata || {}) as Record<string, any>;
+  const metadata = isPlainObject(mapStyle.metadata) ? mapStyle.metadata : {};
   let accessToken = metadata[`maputnik:${sourceName}_access_token`];
 
   if (opts.allowFallback && !accessToken) {
@@ -246,7 +246,9 @@ export function applyFetchAccessTokens(
 
 /** 为缺少 `maputnik:renderer` 的样式补上默认渲染器（对应 App.tsx setDefaultValues）。 */
 export function setDefaultValues(styleObj: StyleSpecificationWithId): StyleSpecificationWithId {
-  const metadata = (styleObj.metadata || {}) as Record<string, any>;
+  // 根 metadata 为畸形值（字符串/数组/数字/null）时保留原样，不能展开下标伪造 metadata。
+  if (styleObj.metadata !== undefined && !isPlainObject(styleObj.metadata)) return styleObj;
+  const metadata = (styleObj.metadata ?? {}) as Record<string, any>;
   if (metadata["maputnik:renderer"] === undefined) {
     return {
       ...styleObj,

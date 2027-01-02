@@ -49,7 +49,7 @@ const ariaLabel = computed(() => {
 const dataWdKey = computed(() => props.fieldName ? `spec-field-input:${props.fieldName}` : undefined);
 const fieldWdKey = computed(() => props.fieldName ? `spec-field:${props.fieldName}` : undefined);
 const booleanValue = computed(() => (
-  props.modelValue === undefined ? Boolean(props.fieldSpec?.default) : Boolean(props.modelValue)
+  props.modelValue === undefined ? props.fieldSpec?.default === true : props.modelValue === true
 ));
 const isIconProperty = computed(() => !!props.fieldName && ICON_PROPERTIES.includes(props.fieldName));
 const isFontProperty = computed(() => props.fieldName === "text-font");

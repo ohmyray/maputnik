@@ -3,6 +3,7 @@ import { computed } from "vue";
 import {
   engineFromMetadata,
   enginesForRenderer,
+  isPlainObject,
   rendererFromMetadata,
   type MapRendererFamily,
 } from "@maputnik/core";
@@ -77,13 +78,20 @@ function fieldDefault(field: any): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
-const metadata = computed<Record<string, any>>(() => (style.value.metadata as Record<string, any>) ?? {});
+const metadataRootInvalid = computed(() => (
+  style.value.metadata !== undefined && !isPlainObject(style.value.metadata)
+));
+const metadata = computed<Record<string, any>>(() => (
+  isPlainObject(style.value.metadata) ? style.value.metadata : {}
+));
 const renderer = computed<MapRendererFamily>(() => rendererFromMetadata(metadata.value));
 const engineOptions = computed(() => enginesForRenderer(renderer.value));
 const currentEngine = computed(() => engineFromMetadata(metadata.value));
 
 function updateMetadata(patch: Record<string, unknown>) {
-  const nextMetadata = { ...((ctx.style.style.metadata as Record<string, unknown> | undefined) ?? {}), ...patch };
+  const raw = ctx.style.style.metadata;
+  // 畸形 metadata（字符串/数组/数字/null）在写入令牌或渲染器时重建为干净对象。
+  const nextMetadata = { ...(isPlainObject(raw) ? raw : {}), ...patch };
   ctx.style.updateStyle({ ...ctx.style.style, metadata: nextMetadata as any });
 }
 
@@ -170,14 +178,14 @@ const centerValue = computed<unknown[] | undefined>(() => (
   Array.isArray(style.value.center) ? style.value.center : undefined
 ));
 
-const light = computed<any>(() => style.value.light ?? {});
+const light = computed<any>(() => (isPlainObject(style.value.light) ? style.value.light : {}));
 const lightPositionValue = computed<unknown[] | undefined>(() => (
   Array.isArray(light.value.position) ? light.value.position : undefined
 ));
-const terrain = computed<any>(() => style.value.terrain ?? {});
-const sky = computed<any>(() => style.value.sky ?? {});
-const transition = computed<any>(() => style.value.transition ?? {});
-const projection = computed<any>(() => style.value.projection ?? {});
+const terrain = computed<any>(() => (isPlainObject(style.value.terrain) ? style.value.terrain : {}));
+const sky = computed<any>(() => (isPlainObject(style.value.sky) ? style.value.sky : {}));
+const transition = computed<any>(() => (isPlainObject(style.value.transition) ? style.value.transition : {}));
+const projection = computed<any>(() => (isPlainObject(style.value.projection) ? style.value.projection : {}));
 
 const lightAnchors = computed<string[]>(() => Object.keys(spec.value?.light?.anchor?.values ?? { map: {}, viewport: {} }));
 
@@ -197,6 +205,12 @@ function useCurrentView() {
 
 <template>
   <ModalShell title="Style Settings" data-wd-key="modal:settings" size="md" @close="emit('close')">
+    <p
+      v-if="metadataRootInvalid"
+      class="mut-modal-error maputnik-modal-error"
+      role="alert"
+      data-wd-key="modal:settings.invalid-metadata"
+    >{{ t("Style metadata structure is invalid (expected an object). Editing a token or renderer rebuilds metadata; you can also fix it in the code editor.") }}</p>
     <div class="mut-form-grid">
       <FieldBlock :label="t('Name')" :field-spec="spec.$root?.name ?? {}">
         <input class="mut-input" type="text" :value="style.name ?? ''" data-wd-key="modal:settings.name" @change="onText('name', $event)" />
