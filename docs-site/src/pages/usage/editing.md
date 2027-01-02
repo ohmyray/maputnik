@@ -155,6 +155,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 第三十五轮补充畸形数据函数、字符串/字体数组与地形字段容错：数据函数（如 `fill-opacity`）的 `property` 为对象、停靠点 `zoom` 为对象、分类输入值为对象、`default` 或输出为对象时，面板对应输入框显示为空而不是 `[object Object]` 或 `NaN`，底部与地图预览保留中文校验错误，逐项编辑后写回干净函数（`property=kind`、`stops=alpha→0.8 / b→0.5`、`default=0.8`）并清除该图层错误；`text-field: 42` 显示为空而不是 `42`，`text-font: ["Arial", 42, true]` 显示 `Arial` 加两个空行而不是 `42`/`true`，编辑后写回字符串与 `["Arial", "Noto Sans"]` 并清除对应校验错误；样式设置 `terrain.source` 为对象、`exaggeration` 为字符串时两个输入框均为空（`exaggeration` 仅显示规范默认占位 `1`）而不出现 `[object Object]`，编辑后写回 `{ source: "dem", exaggeration: 1.5 }` 并清空底部校验错误。
 
+第三十六轮补充畸形动态数组与瓦片源数字字段容错：动态数字/字符串/颜色/枚举数组（如 `line-dasharray: [1, "bad", 4, true]`、`text-variable-anchor: ["center", "bad", 42]`、`text-writing-mode: ["horizontal", "bad", 1]`）中的畸形项显示为空行，枚举项显示「无值」且不回退首项，不再伪装为合法值；点击编辑、添加或删除任一值时会过滤畸形项并写回干净数组（`[1, 4, 0]`、`["left", "center"]`、`["vertical", "horizontal"]`）并清除对应中文校验错误。瓦片数据源的 `minzoom`、`maxzoom`、`tileSize` 对对象/字符串等畸形值显示为空并仅以占位符提示规范默认值 `0`/`22`/`512`，不再把损坏值伪装为默认数字；畸形 `tiles` 项显示空行，点击「添加值」仅保留字符串项、过滤数字/布尔/对象；编辑数字字段后写回真实数值并同步清除源错误。
+
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 
 地图要素/检查器属性弹窗的标题显示要素来源：`source`，矢量瓦片图层显示 `source: source-layer`；GeoJSON 等没有 `source-layer` 的图层只显示 `source`，不会残留孤立冒号。

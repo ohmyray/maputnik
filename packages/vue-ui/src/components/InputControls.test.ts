@@ -89,6 +89,53 @@ describe("对齐 React InputSpec 的输入控件", () => {
       .toEqual(["https://x/a.mp4", "", ""]);
   });
 
+  it("DynamicArrayInput 数字畸形项：空槽显示，添加/编辑/删除写回干净数组", async () => {
+    const wrapper = mount(DynamicArrayInput, {
+      props: { modelValue: [1, "bad", 4, true, { x: 1 }], type: "number" },
+    });
+    expect(wrapper.findAll(".mut-number-input").map(input => (input.element as HTMLInputElement).value))
+      .toEqual(["1", "", "4", "", ""]);
+    await wrapper.find("[data-wd-key='dynamic-array-add']").trigger("click");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([[1, 4, 0]]);
+
+    await wrapper.setProps({ modelValue: [1, "bad", 4, true] });
+    await wrapper.findAll(".mut-number-input")[2].setValue("7");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([[1, 7]]);
+
+    const emittedBeforeClear = wrapper.emitted("update:modelValue")!.length;
+    await wrapper.findAll(".mut-number-input")[0].setValue("");
+    expect(wrapper.emitted("update:modelValue")!.length).toBe(emittedBeforeClear);
+
+    await wrapper.setProps({ modelValue: [1, "bad", 4] });
+    await wrapper.find("[data-wd-key='dynamic-array-remove:1']").trigger("click");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([[1, 4]]);
+  });
+
+  it("DynamicArrayInput 枚举与字符串畸形项：编辑/添加时过滤非字符串与无效枚举", async () => {
+    const fieldSpec = { type: "enum" as const, values: { center: {}, left: {}, right: {}, top: {} } };
+    const enumWrapper = mount(DynamicArrayInput, {
+      props: { modelValue: ["center", "bad", 42], type: "enum", fieldSpec },
+    });
+    expect(enumWrapper.findAll("select").map(select => (select.element as HTMLSelectElement).value))
+      .toEqual(["center", "", ""]);
+    expect(enumWrapper.findAll("select")[0].findAll("option").map(option => option.text())).not.toContain("无值");
+    expect(enumWrapper.findAll("select")[1].findAll("option").map(option => option.text())).toContain("无值");
+    await enumWrapper.findAll("select")[0].setValue("left");
+    expect(enumWrapper.emitted("update:modelValue")!.at(-1)).toEqual([["left"]]);
+
+    const addEnum = mount(DynamicArrayInput, {
+      props: { modelValue: ["center", "bad", 42], type: "enum", fieldSpec },
+    });
+    await addEnum.find("[data-wd-key='dynamic-array-add']").trigger("click");
+    expect(addEnum.emitted("update:modelValue")!.at(-1)).toEqual([["center", "center"]]);
+
+    const strings = mount(DynamicArrayInput, {
+      props: { modelValue: ["https://x/a.mp4", { x: 1 }, 42], type: "string" },
+    });
+    await strings.find("[data-wd-key='dynamic-array-add']").trigger("click");
+    expect(strings.emitted("update:modelValue")!.at(-1)).toEqual([["https://x/a.mp4", ""]]);
+  });
+
   it("VariableAnchorOffsetCollectionInput：成对增删锚点与偏移", async () => {
     const wrapper = mount(VariableAnchorOffsetCollectionInput, {
       props: { modelValue: ["top", [1, 2]] },

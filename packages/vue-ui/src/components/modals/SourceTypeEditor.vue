@@ -58,6 +58,13 @@ function setBoolean(key: string, event: Event) {
 const isTileList = computed(() => ["tile_vector", "tile_raster", "tilexyz_raster-dem"].includes(props.mode));
 const isTileSizeMode = computed(() => props.mode === "tile_raster" || props.mode === "tilexyz_raster-dem");
 const isRasterDemMode = computed(() => props.mode === "tilexyz_raster-dem");
+
+/** 瓦片源数字字段：缺省时显示规范默认值；畸形非数字值留空（仅作占位提示），避免把损坏值伪装成 0/22/512。 */
+function tileNumber(key: "minzoom" | "maxzoom" | "tileSize", fallback: number): number | undefined {
+  const value = props.source[key];
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  return value === undefined ? fallback : undefined;
+}
 const isGeojson = computed(() => props.source.type === "geojson" || props.mode.startsWith("geojson"));
 const isVector = computed(() => props.source.type === "vector" || props.mode.includes("vector"));
 const isImageOrVideo = computed(() => props.mode === "image" || props.mode === "video");
@@ -195,14 +202,15 @@ function onPromoteIdMapping(value: unknown) {
         </select>
       </FieldBlock>
       <FieldBlock :label="t('Min Zoom')">
-        <NumberInput :model-value="typeof source.minzoom === 'number' ? source.minzoom : 0" data-wd-key="modal:sources.add.minzoom" @update:model-value="setNumber('minzoom', $event)" />
+        <NumberInput :model-value="tileNumber('minzoom', 0)" :default-value="0" data-wd-key="modal:sources.add.minzoom" @update:model-value="setNumber('minzoom', $event)" />
       </FieldBlock>
       <FieldBlock :label="t('Max Zoom')">
-        <NumberInput :model-value="typeof source.maxzoom === 'number' ? source.maxzoom : 22" data-wd-key="modal:sources.add.maxzoom" @update:model-value="setNumber('maxzoom', $event)" />
+        <NumberInput :model-value="tileNumber('maxzoom', 22)" :default-value="22" data-wd-key="modal:sources.add.maxzoom" @update:model-value="setNumber('maxzoom', $event)" />
       </FieldBlock>
       <FieldBlock v-if="isTileSizeMode" :label="t('Tile Size')">
         <NumberInput
-          :model-value="typeof source.tileSize === 'number' ? source.tileSize : 512"
+          :model-value="tileNumber('tileSize', 512)"
+          :default-value="512"
           data-wd-key="modal:sources.add.tile_size"
           @update:model-value="setNumber('tileSize', $event)"
         />

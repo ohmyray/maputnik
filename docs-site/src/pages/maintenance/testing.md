@@ -29,9 +29,9 @@ npm run vue:build
 | `@maputnik/core` | 11 | 123 |
 | `@maputnik/cordis` | 2 | 28 |
 | `@maputnik/map` | 8 | 96 |
-| `@maputnik/vue-ui` | 28 | 250 |
+| `@maputnik/vue-ui` | 28 | 254；第三十六轮 `DynamicArrayInput` 按槽位类型与枚举白名单校验有效值（数字须为有限 number、枚举须为命中白名单的字符串、string/color/url 须为字符串），畸形项显示为空行或「无值」下拉，编辑、添加或删除时仅保留合法槽位并写回干净数组；`EnumInput` 新增 `allowEmpty` 使无效枚举显示禁用占位「无值」而不回退首项；`SourceTypeEditor` 瓦片源 `minzoom`/`maxzoom`/`tileSize` 仅在有限数字时原样显示，缺省显示规范默认值（0 / 22 / 512），对象/字符串等畸形值显示为空并仅以占位符提示默认值，编辑后写回数值 |
 | `@maputnik/vue-app` | 10 | 66 |
-| **合计** | **59** | **563** |
+| **合计** | **59** | **567** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
 
@@ -54,7 +54,9 @@ npm run vue:build
 第三十三轮回归（17 项检查）：覆盖畸形根 `metadata`/样式分区/`state` 与布尔值容错——根 `metadata` 字符串或数组加载保留原值并显示「校验通过」，设置弹窗显示中文重建警告（`modal:settings.invalid-metadata`），切换渲染器或写入访问令牌后重建只含新字段的干净 `metadata`（无数字下标垃圾键）且警告消失；`light`/`terrain`/`sky`/`transition`/`projection` 混合字符串与数组畸形加载保留 5 个原值并显示 5 条中文对象错误、地图预览正常，逐项编辑后 5 个分区均重建为只含新属性的干净对象、底部错误清空并恢复校验通过；根 `state` 字符串/数组显示中文对象错误，全局状态弹窗显示中文重建警告（`modal:global-state.invalid-root`）与空态而不展开伪变量，添加变量后重建 `{ key1: { default: "value" } }` 并恢复校验通过；`fill-antialias` 为畸形字符串/数字时校验报告中文布尔错误，复选框保持未勾选「否」而非误显示「是」，点击后写回合法 `true`、显示「是」并恢复校验通过；全程 0 页面/控制台异常。全部 28 组浏览器回归（历史 24 组 + 第三十至三十三轮）共 641/641 项通过（历史 24 组 553/553；第三十轮 31 项、第三十一轮 23 项、第三十二轮 17 项、第三十三轮 17 项）。
 
 第三十四轮回归（16 项检查）：畸形根 `name`/`owner`/`glyphs`/`sprite`、metadata 访问令牌、数据源布尔字段、视频源字符串数组与全局状态条目容错——根 `name` 对象/数字/数组时工具栏回退显示样式 ID，设置弹窗名称/所有者/字形/精灵输入仅显示字符串或原始 JSON 而不出现 `[object Object]`，底部保留 3 条中文类型错误，保存 JSON / 生成 HTML / 工具栏快速下载均回退 `r34.json` / `r34.html` 并提示已保存、无未捕获异常，编辑名称后恢复字符串并清除 name 错误；根 `name` 与 `id` 均畸形时工具栏显示「未命名样式」、HTML 导出回退 `style.html`；畸形 metadata 访问令牌输入为空且不显示 `[object Object]`，写入后重建为字符串；数据源 `cluster`/`lineMetrics`/`generateId` 畸形真值显示未勾选「否」并保留 3 条中文布尔错误，点击后写回 `true`、显示「是」并恢复校验通过；视频源 `urls` 对象元素输入为空而不是 `[object Object]`，编辑为合法 URL 后恢复字符串数组并通过校验；全局状态混合条目仅显示合法变量并显示列出无效 key 的中文重建警告（`modal:global-state.invalid-entries`），编辑或添加变量后移除畸形条目并重建干净 `state`，仅畸形条目时为空态加警告且添加后不产生空对象条目；全程 0 页面异常（视频源编辑仅出现 example.com 外部视频 CORS 网络日志）。全部 29 组浏览器回归（历史 24 组 + 第三十至三十四轮）共 657/657 项通过（历史 24 组 553/553；第三十轮 31 项、第三十一轮 23 项、第三十二轮 17 项、第三十三轮 17 项、第三十四轮 16 项）。
-第三十五轮回归（6 项检查）：畸形数据函数、字符串/字体数组与地形字段容错——畸形 `fill-opacity` 数据函数（`property` 对象、`stops[0][0].zoom` 对象、分类输入值对象、`default` 对象）在面板中显示为空行而不是 `[object Object]`/`NaN`，底部中文校验与地图预览错误保留，逐项编辑后写回干净函数（`property=kind`、`stops=alpha→0.8 / b→0.5`、`default=0.8`）并清除图层错误；`symbol` 图层 `text-field=42` 显示为空而不是 `42`，`text-font=["Arial",42,true]` 显示 `Arial` 加两个空行而不是 `42`/`true`，编辑后写回字符串与 `["Arial","Noto Sans"]` 并清除对应校验错误；样式设置 `terrain.source` 为对象、`exaggeration` 为字符串时两个输入框均为空（`exaggeration` 仅显示占位 `1`）而不出现 `[object Object]`，编辑后写回 `terrain={source:"dem",exaggeration:1.5}` 并清空底部校验错误；全程 0 页面/控制台异常。全部 30 组浏览器回归（历史 24 组 + 第三十至三十五轮）共 663/663 项通过（历史 24 组 553/553；第三十轮 31 项、第三十一轮 23 项、第三十二轮 17 项、第三十三轮 17 项、第三十四轮 16 项、第三十五轮 6 项）。
+第三十五轮回归（6 项检查）：畸形数据函数、字符串/字体数组与地形字段容错——畸形 `fill-opacity` 数据函数（`property` 对象、`stops[0][0].zoom` 对象、分类输入值对象、`default` 对象）在面板中显示为空行而不是 `[object Object]`/`NaN`，底部中文校验与地图预览错误保留，逐项编辑后写回干净函数（`property=kind`、`stops=alpha→0.8 / b→0.5`、`default=0.8`）并清除图层错误；`symbol` 图层 `text-field=42` 显示为空而不是 `42`，`text-font=["Arial",42,true]` 显示 `Arial` 加两个空行而不是 `42`/`true`，编辑后写回字符串与 `["Arial","Noto Sans"]` 并清除对应校验错误；样式设置 `terrain.source` 为对象、`exaggeration` 为字符串时两个输入框均为空（`exaggeration` 仅显示占位 `1`）而不出现 `[object Object]`，编辑后写回 `terrain={source:"dem",exaggeration:1.5}` 并清空底部校验错误；全程 0 页面/控制台异常。全部 31 组浏览器回归（历史 24 组 + 第三十至三十六轮）共 671/671 项通过（历史 24 组 553/553；第三十轮 31 项、第三十一轮 23 项、第三十二轮 17 项、第三十三轮 17 项、第三十四轮 16 项、第三十五轮 6 项、第三十六轮 8 项）。
+
+第三十六轮回归（8 项检查）：畸形动态数组与瓦片源数字字段容错——`line-dasharray: [1,"bad",4,true]` 显示为 `1 / 空 / 4 / 空` 且中文校验错误完整，点击「添加值」过滤 `"bad"`/`true` 写回 `[1,4,0]` 并清除 layer 错误；`text-variable-anchor` 无效项显示「无值」下拉、`text-writing-mode` 仅合法项选中，编辑并添加后写回干净枚举数组 `["left","center"]` / `["vertical","horizontal"]`；瓦片源 `vec`/`rast` 的畸形 `minzoom`/`maxzoom`/`tileSize` 留空并仅占位显示默认值（`rast.maxzoom=12` 保留），畸形 `tiles` 项显示空行，点击添加值过滤非字符串项后写回干净 URL 数组，编辑数字字段后写回 `vec={minzoom:3,maxzoom:6}`、`rast={minzoom:2,maxzoom:12,tileSize:256}`，底部错误清空且Maputnik SVG favicon 链接加载 200，全程 0 页面/控制台异常。全部 31 组浏览器回归（历史 24 组 + 第三十至三十六轮）共 671/671 项通过（历史 24 组 553/553；第三十轮 31 项、第三十一轮 23 项、第三十二轮 17 项、第三十三轮 17 项、第三十四轮 16 项、第三十五轮 6 项、第三十六轮 8 项）。
 
 ## 运行单个测试
 

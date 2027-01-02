@@ -162,7 +162,7 @@ export interface ExpressionPresetContribution {
 | `FieldBlock` | 属性字段包装：标签、文档折叠按钮、操作插槽、错误与主体插槽；可见标签自动通过 `aria-labelledby` 关联主体内未显式命名的原生控件 |
 | `SpecDoc` | 字段说明文档（Markdown 内联、枚举说明、SDK 支持表、Learn more）；支持 `docOverride` 本地化覆盖，SDK 支持表行标签经 `t(row.key)` 中文化 |
 | `JsonLiteralInput` | JSON 字面量编辑 |
-| `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件；第三十三轮起布尔控件仅在值严格为 `true` 时显示已勾选「是」，畸形真值（字符串、数字、对象、数组等）显示未勾选「否」并交由校验错误提示；第三十五轮起 `string` / `resolvedImage` / `formatted` 仅展示字符串值，数字/布尔/对象/数组畸形值显示为空（如 `text-field: 42` 不再显示 `42`）并支持编辑写回字符串；`text-font` 非数组畸形值显示空字体列表而不冒充规范默认字体栈（仅 `undefined` 保留默认栈）；`ArrayInput` 仅保留与槽位类型匹配的值，畸形元素按空槽处理且编辑后提交干净数组 |
+| `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件；第三十三轮起布尔控件仅在值严格为 `true` 时显示已勾选「是」，畸形真值（字符串、数字、对象、数组等）显示未勾选「否」并交由校验错误提示；第三十五轮起 `string` / `resolvedImage` / `formatted` 仅展示字符串值，数字/布尔/对象/数组畸形值显示为空（如 `text-field: 42` 不再显示 `42`）并支持编辑写回字符串；`text-font` 非数组畸形值显示空字体列表而不冒充规范默认字体栈（仅 `undefined` 保留默认栈）；`ArrayInput` 仅保留与槽位类型匹配的值，畸形元素按空槽处理且编辑后提交干净数组；第三十六轮起 `DynamicArrayInput` 按槽位类型与枚举白名单校验有效值（数字须为有限 number、枚举须命中选项、string/color/url 须为字符串），畸形项显示为空行或经 `EnumInput(allow-empty)` 显示「无值」下拉，编辑/添加/删除后过滤畸形项并写回干净数组 |
 | `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`）；支持可选 `defaultValue`，未设置 `modelValue` 时展示规范默认字体栈并允许直接编辑/删除；第三十五轮起仅将字符串项展示为字体，数组中的非字符串元素显示为空行而不是 `42`/`true`，任一次编辑过滤空行并写回纯字符串数组 |
 | `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览、最多渲染 80 项与空态/继续输入提示 |
 | `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType`：`json` / `style` / `layer` / `expression`，接入 `lintByType` 语义诊断与 lint gutter；`ariaLabel` 通过 `EditorView.contentAttributes` 写到 `.cm-content` 并随 prop 更新）；通过 `EditorState.phrases` 注入 `code-editor-phrases.ts` 中文折叠/搜索/诊断/补全短语 |
@@ -180,7 +180,7 @@ export interface ExpressionPresetContribution {
 | `ModalShell` | 弹窗外壳（支持 `footer` 插槽固定底栏；打开时聚焦对话框、Tab 在最顶层弹窗内循环、关闭后归还触发元素焦点） |
 | `ModalSettings` | 样式设置弹窗（第三十三轮起根 `metadata` 为字符串/数组/数字/`null` 等非对象值时显示中文重建警告 `modal:settings.invalid-metadata`，`metadata` 与 `light` / `terrain` / `sky` / `transition` / `projection` computed 对畸形根分组统一回退空对象；第三十四轮起名称、所有者与全部访问令牌输入仅展示字符串值，畸形对象/数组/数字显示为空而不出现 `[object Object]`；编辑访问令牌、渲染器或任意样式分区时重建只含新属性的干净对象，不再展开 `"0"`/`"1"` 下标垃圾键；第三十五轮起 `terrain.source` 仅展示字符串值，对象/数组等畸形值显示为空而不出现 `[object Object]`，编辑后写回字符串并保留其它地形字段） |
 | `ModalSources` | 数据源管理弹窗（数据源较多时提供筛选与计数；源 ID 查重按自有属性判断并明确拒绝 `__proto__`；第二十八轮支持畸形数据源容错：根 `sources` 非对象时显示结构无效警告 `modal:sources.invalid-root` 与空状态说明、新增数据源时重建合法 sources 对象，原始值/`null`/数组 source 条目显示「数据源条目无效（需要对象）」`source-invalid:<id>` 并可直接删除，未知 `type` 仍显示「不支持的数据源类型」，合法条目继续正常编辑） |
-| `SourceTypeEditor` | 源类型与字段编辑；第三十四轮起 GeoJSON `cluster` / `lineMetrics` / `generateId` 仅在严格 `=== true` 时显示已勾选「是」，畸形真值（字符串/数字等）显示未勾选「否」，点击后写回 `true` |
+| `SourceTypeEditor` | 源类型与字段编辑；第三十四轮起 GeoJSON `cluster` / `lineMetrics` / `generateId` 仅在严格 `=== true` 时显示已勾选「是」，畸形真值（字符串/数字等）显示未勾选「否」，点击后写回 `true`；第三十六轮起 `tile_vector` / `tile_raster` 的 `minzoom` / `maxzoom` / `tileSize` 仅在有限数字时原样显示，缺省显示规范默认值（0 / 22 / 512），对象/字符串等畸形值显示为空并仅以占位符提示默认值，编辑后写回数值 |
 | `ModalOpen` | 打开样式弹窗（结构校验拒绝畸形图层/source 条目） |
 | `ModalExport` | 导出样式弹窗；第三十四轮起 `metadata` 非纯对象时回退空对象，访问令牌仅展示字符串值，畸形根 `name` 导出回退样式 ID / `style` 文件名且不抛错，生成 HTML 捕获异常并显示失败状态 |
 | `ModalAddLayer` | 添加图层弹窗 |

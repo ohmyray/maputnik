@@ -405,6 +405,56 @@ describe("SourceTypeEditor", () => {
     expect(vector.text()).toContain("输入一个将源图层名称映射到属性名称的 JSON 对象。");
   });
 
+  it("瓦片源畸形缩放字段留空并显示占位默认值，编辑后写回数值", async () => {
+    const wrapper = mount(SourceTypeEditor, {
+      props: {
+        mode: "tile_vector" as const,
+        source: { type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"], minzoom: { x: 1 }, maxzoom: "5" } as any,
+      },
+    });
+    const minZoom = wrapper.find("[data-wd-key='modal:sources.add.minzoom']");
+    const maxZoom = wrapper.find("[data-wd-key='modal:sources.add.maxzoom']");
+    expect((minZoom.element as HTMLInputElement).value).toBe("");
+    expect(minZoom.attributes("placeholder")).toBe("0");
+    expect((maxZoom.element as HTMLInputElement).value).toBe("");
+    expect(maxZoom.attributes("placeholder")).toBe("22");
+    await minZoom.setValue("3");
+    expect((await applySourceEmit(wrapper)).minzoom).toBe(3);
+    const maxAfter = wrapper.find("[data-wd-key='modal:sources.add.maxzoom']");
+    expect((maxAfter.element as HTMLInputElement).value).toBe("");
+    await maxAfter.setValue("12");
+    expect((await applySourceEmit(wrapper)).maxzoom).toBe(12);
+
+    await wrapper.setProps({
+      mode: "tile_vector" as const,
+      source: { type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"] } as any,
+    });
+    expect((wrapper.find("[data-wd-key='modal:sources.add.minzoom']").element as HTMLInputElement).value).toBe("0");
+    expect((wrapper.find("[data-wd-key='modal:sources.add.maxzoom']").element as HTMLInputElement).value).toBe("22");
+  });
+
+  it("栅格源畸形 tileSize / minzoom 留空并显示占位默认值，编辑后写回数值", async () => {
+    const wrapper = mount(SourceTypeEditor, {
+      props: {
+        mode: "tile_raster" as const,
+        source: { type: "raster", tiles: ["https://x/{z}/{x}/{y}.png"], minzoom: "3", maxzoom: 14, tileSize: { x: 1 } } as any,
+      },
+    });
+    const minZoom = wrapper.find("[data-wd-key='modal:sources.add.minzoom']");
+    const tileSize = wrapper.find("[data-wd-key='modal:sources.add.tile_size']");
+    expect((wrapper.find("[data-wd-key='modal:sources.add.maxzoom']").element as HTMLInputElement).value).toBe("14");
+    expect((minZoom.element as HTMLInputElement).value).toBe("");
+    expect(minZoom.attributes("placeholder")).toBe("0");
+    expect((tileSize.element as HTMLInputElement).value).toBe("");
+    expect(tileSize.attributes("placeholder")).toBe("512");
+    await tileSize.setValue("256");
+    expect((await applySourceEmit(wrapper)).tileSize).toBe(256);
+    const minAfter = wrapper.find("[data-wd-key='modal:sources.add.minzoom']");
+    expect((minAfter.element as HTMLInputElement).value).toBe("");
+    await minAfter.setValue("2");
+    expect((await applySourceEmit(wrapper)).minzoom).toBe(2);
+  });
+
   it("畸形布尔字段显示未勾选「否」，点击后写回 true", async () => {
     const wrapper = mount(SourceTypeEditor, {
       props: {

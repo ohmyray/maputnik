@@ -46,30 +46,52 @@ const enumOptions = computed(() => {
   return Object.keys(specValues).map(key => ({ value: key, label: enumOptionLabel(key) }));
 });
 
-function changeValue(index: number, value: unknown) {
-  const next = values.value.slice();
-  next[index] = value;
-  emit("update:modelValue", next);
+function isValidValue(value: unknown): boolean {
+  if (props.type === "number") return typeof value === "number" && Number.isFinite(value);
+  if (props.type === "enum") {
+    return typeof value === "string"
+      && (enumOptions.value.length === 0 || enumOptions.value.some(option => option.value === value));
+  }
+  return typeof value === "string";
+}
+
+function emitClean(valuesToEmit: unknown[]) {
+  emit("update:modelValue", valuesToEmit.length > 0 ? valuesToEmit : undefined);
+}
+
+/** 编辑某一行时过滤其它畸形项并按槽位类型规范化，避免把对象/NaN/无效枚举继续写回样式。 */
+function replaceValue(index: number, value: unknown) {
+  const next: unknown[] = [];
+  values.value.forEach((item, itemIndex) => {
+    if (itemIndex === index) {
+      if (isValidValue(value)) next.push(value);
+    } else if (isValidValue(item)) {
+      next.push(item);
+    }
+  });
+  emitClean(next);
 }
 
 function onNumberChange(index: number, value: number | undefined) {
-  changeValue(index, value);
+  // 清空输入过程中 NumberInput 会派发 undefined；忽略它，让输入框失焦时恢复原值。
+  if (value === undefined) return;
+  replaceValue(index, value);
 }
 
 function onTextChange(index: number, value: string | undefined) {
-  changeValue(index, value);
+  replaceValue(index, value ?? "");
 }
 
 function onEnumChange(index: number, value: string) {
-  changeValue(index, value);
+  replaceValue(index, value);
 }
 
 function onColorChange(index: number, value: string | undefined) {
-  changeValue(index, value);
+  replaceValue(index, value ?? "");
 }
 
 function addValue() {
-  const next = values.value.slice();
+  const next = values.value.filter(isValidValue);
   if (props.type === "number") next.push(0);
   else if (props.type === "color") next.push("#000000");
   else if (props.type === "enum") next.push(enumOptions.value[0]?.value ?? "");
@@ -78,9 +100,8 @@ function addValue() {
 }
 
 function deleteValue(index: number) {
-  const next = values.value.slice();
-  next.splice(index, 1);
-  emit("update:modelValue", next.length > 0 ? next : undefined);
+  const next = values.value.filter((item, itemIndex) => itemIndex !== index && isValidValue(item));
+  emitClean(next);
 }
 </script>
 
@@ -102,8 +123,9 @@ function deleteValue(index: number) {
         />
         <EnumInput
           v-else-if="type === 'enum'"
-          :model-value="String(value ?? '')"
+          :model-value="typeof value === 'string' ? value : undefined"
           :options="enumOptions"
+          allow-empty
           :aria-label="`${ariaLabel || t('Value')} ${index + 1}`"
           @update:model-value="onEnumChange(index, $event)"
         />
