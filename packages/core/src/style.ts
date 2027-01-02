@@ -15,7 +15,10 @@ function ensureHasId(style: StyleSpecification & { id?: string }): StyleSpecific
 }
 
 function ensureHasNoInteractive(style: StyleSpecificationWithId) {
-  const changedLayers = style.layers.map((layer) => {
+  const changedLayers = (Array.isArray(style.layers) ? style.layers : []).map((layer) => {
+    // 畸形样式（例如手写 JSON 或外部 URL 样式）可能包含 null / 原始值图层条目；
+    // 保留原样交给校验与界面展示，避免直接展开成空对象或崩溃。
+    if (!layer || typeof layer !== "object" || Array.isArray(layer)) return layer;
     const changedLayer: Record<string, any> = { ...layer };
     delete changedLayer.interactive;
     return changedLayer;
@@ -28,10 +31,20 @@ function ensureHasNoInteractive(style: StyleSpecificationWithId) {
 }
 
 function ensureHasNoRefs(style: StyleSpecificationWithId) {
-  return {
-    ...style,
-    layers: derefLayers(style.layers),
-  } as StyleSpecificationWithId;
+  const layers = Array.isArray(style.layers) ? style.layers : [];
+  try {
+    return {
+      ...style,
+      layers: derefLayers(layers),
+    } as StyleSpecificationWithId;
+  } catch {
+    // style-spec 的 derefLayers 假设每个条目都是对象；遇到畸形条目时保留原始列表，
+    // 让校验错误与界面容错逻辑处理，而不是丢失整份样式。
+    return {
+      ...style,
+      layers: layers.slice(),
+    } as unknown as StyleSpecificationWithId;
+  }
 }
 
 /** 规整样式：补 id、去掉 `interactive` 字段、展开 `ref` 图层。 */

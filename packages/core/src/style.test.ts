@@ -29,6 +29,26 @@ describe("style 纯逻辑", () => {
     expect(style.layers[1].id).toBe("ref-layer");
   });
 
+  it("ensureStyleValidity 保留畸形图层条目，不因 null/原始值丢弃整份样式", () => {
+    const style: any = ensureStyleValidity({
+      version: 8,
+      id: "malformed",
+      sources: {},
+      layers: [
+        null,
+        { type: "background" },
+        "oops",
+        { id: "ok", type: "background", interactive: true },
+      ],
+    } as any);
+    expect(style.id).toBe("malformed");
+    expect(style.layers).toHaveLength(4);
+    expect(style.layers[0]).toBeNull();
+    expect(style.layers[1]).toEqual({ type: "background" });
+    expect(style.layers[2]).toBe("oops");
+    expect(style.layers[3]).toEqual({ id: "ok", type: "background" });
+  });
+
   it("createEmptyStyle 返回带 id 的空样式", () => {
     const style = createEmptyStyle();
     expect(style.version).toBe(8);
@@ -243,5 +263,18 @@ describe("样式存储", () => {
 
     fakeStorage.setItem("test-key", "{not json");
     expect((await store.getLatestStyle()).layers).toEqual([]);
+
+    // 含 null 条目等畸形样式不再触发 derefLayers 崩溃而回退空样式
+    fakeStorage.setItem("test-key", JSON.stringify({
+      version: 8,
+      id: "restored-malformed",
+      sources: {},
+      layers: [null, { id: "ok", type: "background" }],
+    }));
+    const malformed = await store.getLatestStyle();
+    expect(malformed.id).toBe("restored-malformed");
+    expect(malformed.layers).toHaveLength(2);
+    expect(malformed.layers[0]).toBeNull();
+    expect((malformed.layers[1] as any).id).toBe("ok");
   });
 });

@@ -27,31 +27,75 @@ const dragTargetIndex = ref<number | null>(null);
 const addModalOpen = ref(false);
 const layerFilter = ref("");
 
-function layerPrefix(name: string): string {
-  return name.replace(" ", "-").replace("_", "-").split("-")[0] || "(unnamed)";
+interface LayerRow {
+  /** 供模板安全访问的图层对象；畸形条目使用空对象占位，避免直接读取 null/原始值。 */
+  layer: StyleLayer;
+  isObject: boolean;
+  index: number;
+  errorCount: number;
+  domId: string;
+  dataKey: string;
+  stateKey: string;
+  idText: string;
+  typeText: string;
+  groupPrefix: string;
 }
 
-function decorateRows(layerList: StyleLayer[]) {
+function isLayerObject(value: unknown): value is StyleLayer {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function layerPrefix(name: string): string {
+  return name.replace(" ", "-").replace("_", "-").split("-")[0] || t("Unnamed");
+}
+
+function rowIdText(value: unknown): string {
+  if (!isLayerObject(value)) return t("Invalid layer");
+  const id = (value as any).id;
+  if (typeof id === "string") return id === "" ? "[empty_string]" : id;
+  if (typeof id === "number" || typeof id === "boolean") return String(id);
+  return t("Unnamed layer");
+}
+
+function rowTypeText(value: unknown): string {
+  if (!isLayerObject(value)) return t("Unknown type");
+  const type = (value as any).type;
+  if (typeof type === "string" && type !== "") return formatLayerType(type);
+  return t("Unknown type");
+}
+
+function decorateRows(layerList: unknown[]): LayerRow[] {
   const seen = new Map<string, number>();
-  return layerList.map((layer, index) => {
-    const occurrence = seen.get(layer.id) ?? 0;
-    seen.set(layer.id, occurrence + 1);
+  return layerList.map((rawLayer, index) => {
+    const layerObject = isLayerObject(rawLayer);
+    const rawId = layerObject ? (rawLayer as any).id : undefined;
+    const hasStringId = typeof rawId === "string";
+    const occurrence = hasStringId ? seen.get(rawId) ?? 0 : 0;
+    if (hasStringId) seen.set(rawId, occurrence + 1);
+    const dataKey = hasStringId && rawId !== "" ? rawId : `unnamed-${index}`;
     return {
-      layer: layer as StyleLayer,
+      layer: layerObject ? (rawLayer as StyleLayer) : ({} as StyleLayer),
+      isObject: layerObject,
       index,
       errorCount: Object.keys(collectLayerErrors(state.errors.value, index)).length,
-      domId: `layers-list-${layer.id}-${occurrence}`,
+      domId: hasStringId && rawId !== "" ? `layers-list-${rawId}-${occurrence}` : `layers-list-unnamed-${index}`,
+      dataKey,
+      stateKey: hasStringId ? `id:${rawId}#${occurrence}` : `slot:${index}`,
+      idText: rowIdText(rawLayer),
+      typeText: rowTypeText(rawLayer),
+      // 缺失/非字符串 id 的畸形行不参与前缀分组，避免单个异常图层被折叠隐藏
+      groupPrefix: hasStringId ? layerPrefix(rawId) : `slot-${index}`,
     };
   });
 }
 
 const rows = computed(() => decorateRows(state.layers.value).reverse());
 
-function buildGroups(layerList: StyleLayer[]): Array<{ key: string; prefix: string; rows: typeof rows.value }> {
+function buildGroups(layerList: unknown[]): Array<{ key: string; prefix: string; rows: LayerRow[] }> {
   const ordered = decorateRows(layerList).reverse();
-  const result: Array<{ key: string; prefix: string; rows: typeof ordered }> = [];
+  const result: Array<{ key: string; prefix: string; rows: LayerRow[] }> = [];
   for (const row of ordered) {
-    const prefix = layerPrefix(row.layer.id);
+    const prefix = row.groupPrefix;
     const last = result[result.length - 1];
     if (last && last.prefix === prefix) {
       last.rows.push(row);
@@ -69,21 +113,25 @@ const groups = computed(() => buildGroups(state.layers.value));
 const layerFilterQuery = computed(() => layerFilter.value.trim().toLowerCase());
 const layerFilterActive = computed(() => layerFilterQuery.value.length > 0);
 
-function matchesLayerFilter(layer: StyleLayer): boolean {
+function matchesLayerFilter(row: LayerRow): boolean {
   if (!layerFilterActive.value) return true;
   const query = layerFilterQuery.value;
-  const fields = [layer.id, layer.type, layer.type ? formatLayerType(layer.type) : "", (layer as any).source, (layer as any)["source-layer"]];
+  if (!row.isObject) {
+    return [row.idText, row.typeText].some(value => value.toLowerCase().includes(query));
+  }
+  const layer = row.layer as any;
+  const fields = [row.idText, layer.id, row.typeText, layer.type, layer.source, layer["source-layer"]];
   return fields.some(value => typeof value === "string" && value.toLowerCase().includes(query));
 }
 
-const filteredRows = computed(() => rows.value.filter(row => matchesLayerFilter(row.layer)));
+const filteredRows = computed(() => rows.value.filter(row => matchesLayerFilter(row)));
 
 /** 筛选时按当前可见行重新按前缀分组，并使用固定的展示 key 避免与原分组折叠状态互相影响。 */
 const visibleGroups = computed(() => {
   if (!layerFilterActive.value) return groups.value;
-  const result: Array<{ key: string; prefix: string; rows: typeof rows.value }> = [];
+  const result: Array<{ key: string; prefix: string; rows: LayerRow[] }> = [];
   for (const row of filteredRows.value) {
-    const prefix = layerPrefix(row.layer.id);
+    const prefix = row.groupPrefix;
     const last = result[result.length - 1];
     if (last && last.prefix === prefix) {
       last.rows.push(row);
@@ -164,11 +212,11 @@ watch(() => state.layers.value, (nextLayers) => {
   const collapsedByLayer = new Map<string, boolean>();
   for (const group of buildGroups(previousLayers)) {
     const collapsedValue = isGroupCollapsed(group.key);
-    for (const row of group.rows) collapsedByLayer.set(row.layer.id, collapsedValue);
+    for (const row of group.rows) collapsedByLayer.set(row.stateKey, collapsedValue);
   }
   const next: Record<string, boolean> = {};
   for (const group of buildGroups(nextLayers)) {
-    next[group.key] = group.rows.every(row => collapsedByLayer.get(row.layer.id) !== false);
+    next[group.key] = group.rows.every(row => collapsedByLayer.get(row.stateKey) !== false);
   }
   collapsed.value = next;
   previousLayers = nextLayers;
@@ -200,9 +248,24 @@ function isGroupListVisible(group: { key: string; rows: Array<{ index: number }>
 }
 
 /** 图层 id 与类型同名（如 background/background）时不再重复显示类型徽标，给图层名留出宽度。 */
-function showTypeBadge(layer: StyleLayer): boolean {
-  const id = (layer.id ?? "").toLowerCase();
-  return id !== (layer.type ?? "").toLowerCase();
+function showTypeBadge(row: LayerRow): boolean {
+  if (!row.isObject) return true;
+  const id = (row.layer as any).id;
+  const type = (row.layer as any).type;
+  const idText = typeof id === "string" ? id.toLowerCase() : "";
+  const typeText = typeof type === "string" ? type.toLowerCase() : "";
+  return !(idText !== "" && idText === typeText);
+}
+
+function toggleRowVisibility(index: number, isObject: boolean) {
+  if (!isObject) return;
+  ctx.style.toggleLayerVisibility(index);
+}
+
+function duplicateRowItem(index: number, isObject: boolean, event: MouseEvent) {
+  event.stopPropagation();
+  if (!isObject) return;
+  ctx.style.duplicateLayer(index);
 }
 
 function toggleGroup(groupKey: string) {
@@ -228,11 +291,6 @@ function selectRow(index: number) {
 
 function groupControls(group: { rows: Array<{ index: number; domId: string }> }): string {
   return group.rows.slice().sort((a, b) => a.index - b.index).map(row => row.domId).join(" ");
-}
-
-function duplicateRow(index: number, event: MouseEvent) {
-  event.stopPropagation();
-  ctx.style.duplicateLayer(index);
 }
 
 function removeRow(index: number, event: MouseEvent) {
@@ -391,7 +449,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
             </button>
           </div>
           <ul v-show="isGroupListVisible(group)" class="mut-layer-list__group-items">
-            <template v-for="row in group.rows" :key="`${row.index}:${row.layer.id}`">
+            <template v-for="row in group.rows" :key="`${row.index}:${row.stateKey}`">
               <li
                 v-if="isRowVisible(group, row.index)"
                 :id="row.domId"
@@ -403,7 +461,7 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   'is-filtered': layerFilterActive,
                 }"
                 :data-selected="row.index === state.selectedLayerIndex.value ? 'true' : undefined"
-                :data-wd-key="`layer-list-item:${row.layer.id}`"
+                :data-wd-key="`layer-list-item:${row.dataKey}`"
                 :data-layer-index="row.index"
                 :draggable="!layerFilterActive"
                 @click="selectRow(row.index)"
@@ -420,10 +478,11 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   class="mut-layer-item__vis"
                   :class="{ 'is-hidden': isHidden(row.layer) }"
                   :title="isHidden(row.layer) ? t('Show') : t('Hide')"
-                  :aria-label="`${isHidden(row.layer) ? t('Show') : t('Hide')} ${row.layer.id}`"
+                  :aria-label="`${isHidden(row.layer) ? t('Show') : t('Hide')} ${row.idText}`"
                   :aria-pressed="isHidden(row.layer)"
-                  :data-wd-key="`layer-list-item:${row.layer.id}:toggle-visibility`"
-                  @click="ctx.style.toggleLayerVisibility(row.index)"
+                  :disabled="!row.isObject"
+                  :data-wd-key="`layer-list-item:${row.dataKey}:toggle-visibility`"
+                  @click="toggleRowVisibility(row.index, row.isObject)"
                 >
                   <Icon :name="isHidden(row.layer) ? 'eye-off' : 'eye'" :size="15" />
                 </button>
@@ -431,14 +490,14 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 <button
                   type="button"
                   class="mut-layer-item__main"
-                  :title="row.layer.id"
+                  :title="row.idText"
                   :aria-current="row.index === state.selectedLayerIndex.value"
-                  :data-wd-key="`layer-list-item:${row.layer.id}:name`"
+                  :data-wd-key="`layer-list-item:${row.dataKey}:name`"
                   @click.stop="ctx.style.selectLayer(row.index)"
                 >
-                  <span class="mut-layer-item__id"><HighlightText :text="row.layer.id || '[empty_string]'" :query="layerFilterQuery" /></span>
+                  <span class="mut-layer-item__id"><HighlightText :text="row.idText" :query="layerFilterQuery" /></span>
                   <span class="mut-layer-item__meta">
-                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type" :title="formatLayerType(row.layer.type)"><HighlightText :text="formatLayerType(row.layer.type)" :query="layerFilterQuery" /></span>
+                    <span v-if="showTypeBadge(row)" class="mut-layer-item__type" :title="row.typeText"><HighlightText :text="row.typeText" :query="layerFilterQuery" /></span>
                     <span
                       v-if="row.errorCount > 0"
                       class="mut-layer-item__errors"
@@ -452,9 +511,10 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   type="button"
                   class="mut-layer-item__action"
                   :title="t('Duplicate layer')"
-                  :aria-label="`${t('Duplicate layer')} ${row.layer.id}`"
-                  :data-wd-key="`layer-list-item:${row.layer.id}:copy`"
-                  @click="duplicateRow(row.index, $event)"
+                  :aria-label="`${t('Duplicate layer')} ${row.idText}`"
+                  :disabled="!row.isObject"
+                  :data-wd-key="`layer-list-item:${row.dataKey}:copy`"
+                  @click="duplicateRowItem(row.index, row.isObject, $event)"
                 >
                   <Icon name="copy" :size="14" />
                 </button>
@@ -462,8 +522,8 @@ watch(() => state.selectedLayerIndex.value, async () => {
                   type="button"
                   class="mut-layer-item__action mut-layer-item__action--danger"
                   :title="t('Delete layer')"
-                  :aria-label="`${t('Delete layer')} ${row.layer.id}`"
-                  :data-wd-key="`layer-list-item:${row.layer.id}:delete`"
+                  :aria-label="`${t('Delete layer')} ${row.idText}`"
+                  :data-wd-key="`layer-list-item:${row.dataKey}:delete`"
                   @click="removeRow(row.index, $event)"
                 >
                   <Icon name="trash" :size="14" />

@@ -244,6 +244,9 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
   if (text === "Please use runtime APIs to add canvas sources, rather than including them in stylesheets.") {
     return translate("Please use runtime APIs to add canvas sources, rather than including them in stylesheets.");
   }
+  if (text === "constants have been deprecated as of v8") {
+    return translate("constants have been deprecated as of v8");
+  }
 
   // 过滤器
   if (text === "filter array must have at least 1 element") {

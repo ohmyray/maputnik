@@ -25,8 +25,10 @@ export function sortNumerically(num1: string | number, num2: string | number): n
   return 0;
 }
 
-export function formatLayerId(id: string | undefined): string {
-  return id === "" ? "[empty_string]" : `'${id}'`;
+export function formatLayerId(id: unknown): string {
+  if (typeof id === "string") return id === "" ? "[empty_string]" : `'${id}'`;
+  if (typeof id === "number" || typeof id === "boolean") return `'${String(id)}'`;
+  return "";
 }
 
 /** 轻量深比较，用于样式/过滤器等 JSON 结构。 */

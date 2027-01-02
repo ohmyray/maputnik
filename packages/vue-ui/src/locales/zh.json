@@ -819,5 +819,12 @@
   "Invalid rgba value {value}: 'a' must be between 0 and 1.": "无效的 rgba 值 {value}：透明度通道必须在 0 到 1 之间",
   "Array index out of bounds: {index} < 0.": "数组索引越界：{index} < 0",
   "Array index out of bounds: {index} > {max}.": "数组索引越界：{index} > {max}",
-  "Expected arguments for \"{op}\" to be (string, string) or (number, number), but found ({a}, {b}) instead.": "\"{op}\" 的参数需要为（字符串，字符串）或（数字，数字），实际为（{a}，{b}）"
+  "Expected arguments for \"{op}\" to be (string, string) or (number, number), but found ({a}, {b}) instead.": "\"{op}\" 的参数需要为（字符串，字符串）或（数字，数字），实际为（{a}，{b}）",
+  "constants have been deprecated as of v8": "constants 字段自 v8 起已弃用",
+  "Unnamed layer": "未命名图层",
+  "Unnamed": "未命名",
+  "Unknown type": "未知类型",
+  "Invalid layer": "无效图层",
+  "Invalid layer entry": "无效的图层条目",
+  "This layer entry is not a JSON object, so it cannot be edited here. Delete it or fix it in the code editor.": "该图层条目不是 JSON 对象，无法在此编辑。请删除它，或在代码编辑器中修复。"
 }

@@ -139,6 +139,46 @@ describe("validate 纯逻辑", () => {
     expect(mapped).toEqual([{ message: "something else" }]);
   });
 
+  it("畸形图层根级错误映射到图层与必填字段，校验不崩溃", () => {
+    const style = makeStyle([
+      null,
+      { type: "background" },
+      { id: "no-type" },
+      { id: "ok", type: "background" },
+    ]);
+    const { errors } = validateStyle(style);
+    expect(errors.some(e => e.parsed?.type === "layer"
+      && e.parsed.data.index === 0
+      && e.parsed.data.key === ""
+      && /object expected, null found/.test(e.parsed.data.message))).toBe(true);
+    expect(errors.some(e => e.parsed?.type === "layer"
+      && e.parsed.data.index === 1
+      && e.parsed.data.key === "id")).toBe(true);
+    expect(errors.some(e => e.parsed?.type === "layer"
+      && e.parsed.data.index === 2
+      && e.parsed.data.key === "type")).toBe(true);
+    expect(errors.some(e => e.parsed?.type === "layer"
+      && e.parsed.data.index === 2
+      && e.parsed.data.key === "source")).toBe(true);
+    expect(collectLayerErrors(errors, 0)[""].message).toContain("object expected, null found");
+  });
+
+  it("buildDirtyStyle 剔除结构性无效图层，同时保留并清理合法图层", () => {
+    const style = makeStyle([
+      null,
+      { type: "background" },
+      { id: "bad-type", type: 123 },
+      { id: "good", type: "background", paint: { "background-color": 123 } },
+    ]);
+    const { validationErrors } = validateStyle(style);
+    const dirty = buildDirtyStyle(style, validationErrors)!;
+    expect(dirty).toBeTruthy();
+    expect(dirty.layers.map(layer => layer.id)).toEqual(["good"]);
+    expect((dirty.layers[0] as any).paint).not.toHaveProperty("background-color");
+    // 原样式不变
+    expect(style.layers).toHaveLength(4);
+  });
+
   it("unsetPath 支持嵌套数组路径", () => {
     const obj: any = { layers: [{ filter: ["all", ["==", "a", 1]] }] };
     unsetPath(obj, "layers[0].filter");

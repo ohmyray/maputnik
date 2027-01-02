@@ -97,12 +97,19 @@ export function buildInspectStyle(
   ];
 
   for (const layer of original.layers ?? []) {
+    if (!layer || typeof layer !== "object" || typeof (layer as any).id !== "string") continue;
     const color = featureColor(layer.id);
     const converted = baseInspectLayer(layer, layer.id, color);
     if (converted) layers.push(converted);
   }
 
-  if (highlightedLayer && highlightedLayer.type !== "background" && highlightedLayer.type !== "raster") {
+  if (
+    highlightedLayer
+    && typeof highlightedLayer === "object"
+    && typeof (highlightedLayer as any).id === "string"
+    && highlightedLayer.type !== "background"
+    && highlightedLayer.type !== "raster"
+  ) {
     const highlight = baseInspectLayer(
       highlightedLayer,
       `${highlightedLayer.id}${INSPECT_HIGHLIGHT_SUFFIX}`,

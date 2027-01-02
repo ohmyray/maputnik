@@ -87,7 +87,7 @@ function add() {
     error.value = t("Layer ID cannot be empty");
     return;
   }
-  if (ctx.style.layers.some((layer: any) => layer.id === layerId)) {
+  if (ctx.style.layers.some((layer: any) => layer && typeof layer === "object" && layer.id === layerId)) {
     error.value = t("Layer ID already exists");
     return;
   }

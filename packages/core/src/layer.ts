@@ -92,15 +92,25 @@ export function changeProperty(
   }
 }
 
-export function layerPrefix(name: string): string {
+function isLayerObject(layer: unknown): layer is StyleLayer {
+  return layer !== null && typeof layer === "object" && !Array.isArray(layer);
+}
+
+function layerIdOf(layer: unknown): unknown {
+  return isLayerObject(layer) ? (layer as any).id : undefined;
+}
+
+export function layerPrefix(name: unknown): string {
+  if (typeof name !== "string") return "";
   return name.replace(" ", "-").replace("_", "-").split("-")[0];
 }
 
 export function findClosestCommonPrefix(layers: StyleLayer[], idx: number): number {
-  const currentLayerPrefix = layerPrefix(layers[idx].id);
+  if (idx < 0 || idx >= layers.length) return idx;
+  const currentLayerPrefix = layerPrefix(layerIdOf(layers[idx]));
   let closestIdx = idx;
   for (let i = idx; i > 0; i--) {
-    const previousLayerPrefix = layerPrefix(layers[i - 1].id);
+    const previousLayerPrefix = layerPrefix(layerIdOf(layers[i - 1]));
     if (previousLayerPrefix === currentLayerPrefix) {
       closestIdx = i - 1;
     } else {
@@ -136,21 +146,29 @@ export function removeLayer(layers: StyleLayer[], index: number): StyleLayer[] {
 export function duplicateLayer(layers: StyleLayer[], index: number): StyleLayer[] {
   const next = layers.slice();
   if (index < 0 || index >= next.length) return next;
-  const cloned = cloneJson(next[index]) as StyleLayer;
+  const sourceLayer = next[index];
+  if (!isLayerObject(sourceLayer)) return next;
+  const cloned = cloneJson(sourceLayer) as StyleLayer;
   // 副本 id 默认追加 `-copy`；若已存在（例如重复复制同一原始图层）则继续生成 `-copy-2`、`-copy-3`…，
-  // 避免产生重复图层 id 导致样式校验失败。
-  cloned.id = nextLayerId(next, `${cloned.id}-copy`);
+  // 避免产生重复图层 id 导致样式校验失败；缺失/非字符串 id 的畸形图层使用安全默认前缀修复。
+  const originalId = (cloned as any).id;
+  const baseId = typeof originalId === "string" && originalId.length > 0
+    ? `${originalId}-copy`
+    : "new-layer";
+  cloned.id = nextLayerId(next, baseId);
   next.splice(index, 0, cloned);
   return next;
 }
 
 export function toggleLayerVisibility(layer: StyleLayer): StyleLayer {
+  if (!isLayerObject(layer)) return layer;
   const changedLayout: Record<string, any> = "layout" in layer ? { ...(layer as any).layout } : {};
   changedLayout.visibility = changedLayout.visibility === "none" ? "visible" : "none";
   return { ...layer, layout: changedLayout } as StyleLayer;
 }
 
 export function renameLayer(layer: StyleLayer, newId: string): StyleLayer {
+  if (!isLayerObject(layer)) return { id: newId } as StyleLayer;
   return { ...layer, id: newId };
 }
 
@@ -183,7 +201,7 @@ export function getSourcesForLayerType(
 
 /** 生成唯一图层 id：`new-layer` / `new-layer-2` / ... */
 export function nextLayerId(layers: StyleLayer[], base = "new-layer"): string {
-  const ids = new Set(layers.map(l => l.id));
+  const ids = new Set(layers.map(layer => layerIdOf(layer)));
   if (!ids.has(base)) return base;
   let n = 2;
   while (ids.has(`${base}-${n}`)) n += 1;

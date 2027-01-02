@@ -2222,6 +2222,20 @@
   padding: 48px 24px;
 }
 
+.mut-layer-editor__invalid-hint {
+  max-width: 240px;
+  color: var(--mut-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.mut-layer-item__action:disabled,
+.mut-layer-item__vis:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .mut-layer-item__id {
   font-size: 12px;
   letter-spacing: -0.01em;
@@ -3293,4 +3307,12 @@
 /* 调试弹窗 OSM 链接后的说明句：全角句点后不需要空格，半角句点保留 0.25em 间距 */
 .mut-debug-osm__hint {
   margin-inline-start: 0.25em;
+}
+
+/* 畸形图层条目不可操作时保持禁用视觉（覆盖紧凑段的悬停显隐规则） */
+.mut-layer-item:hover .mut-layer-item__action:disabled,
+.mut-layer-item:focus-within .mut-layer-item__action:disabled {
+  opacity: 0.35;
+  background: transparent;
+  color: var(--mut-text-muted);
 }

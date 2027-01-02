@@ -15,6 +15,7 @@ import {
   toggleLayerVisibility,
 } from "./layer";
 import type { SourceWithLayers, StyleLayer } from "./types";
+import { formatLayerId } from "./helpers";
 
 const fillLayer = (overrides: Record<string, any> = {}): StyleLayer => ({
   id: "water-fill",
@@ -97,6 +98,27 @@ describe("layer 纯逻辑", () => {
     const next = duplicateLayer(layers, 1);
     expect(next.map(l => l.id)).toEqual(["a-copy", "a-copy-3", "a", "a-copy-2"]);
     expect(next[1]).toMatchObject({ type: "fill", source: "openmaptiles", "source-layer": "water" });
+  });
+
+  it("畸形图层条目不会导致复制/显隐/重命名/前缀计算崩溃", () => {
+    const malformed = [null, { type: "background" }, { id: "good", type: "background" }] as any as StyleLayer[];
+    expect(duplicateLayer(malformed, 0)).toHaveLength(3);
+    expect((duplicateLayer(malformed, 0) as any)[0]).toBeNull();
+    expect(toggleLayerVisibility(null as any)).toBeNull();
+    expect(renameLayer(null as any, "fixed")).toEqual({ id: "fixed" });
+    expect(layerPrefix(undefined)).toBe("");
+    expect(findClosestCommonPrefix(malformed, 2)).toBe(2);
+    expect(nextLayerId(malformed)).toBe("new-layer");
+    const copied = duplicateLayer([{ type: "background" } as any], 0);
+    expect(copied.map(layer => (layer as any).id)).toEqual(["new-layer", undefined]);
+  });
+
+  it("formatLayerId 安全格式化非字符串与缺失 id", () => {
+    expect(formatLayerId("water")).toBe("'water'");
+    expect(formatLayerId("")).toBe("[empty_string]");
+    expect(formatLayerId(42)).toBe("'42'");
+    expect(formatLayerId(undefined)).toBe("");
+    expect(formatLayerId(null)).toBe("");
   });
 
   it("layerPrefix / findClosestCommonPrefix", () => {

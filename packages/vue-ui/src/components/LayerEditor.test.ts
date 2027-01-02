@@ -93,6 +93,79 @@ describe("LayerEditor", () => {
     expect(wrapper.find("[data-wd-key='layer-editor.json-error']").exists()).toBe(false);
   });
 
+  it("缺失 id 的图层显示未命名回退与内联必填错误，补齐 ID 后恢复", async () => {
+    const ctx = createTestContext(ensureStyleValidity({
+      version: 8,
+      id: "missing-id-editor",
+      sources: {},
+      layers: [
+        { type: "background" },
+        { id: "ok", type: "background" },
+      ],
+    } as any));
+    const wrapper = mountEditor(ctx, 0);
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：未命名图层");
+    const idField = wrapper.find("[data-wd-key='layer-editor.layer-id']");
+    expect(idField.text()).toContain('缺少必填属性 "id"');
+    const input = wrapper.find("[data-wd-key='layer-editor.layer-id.input']");
+    expect((input.element as HTMLInputElement).value).toBe("");
+    (input.element as HTMLInputElement).value = "fixed-bg";
+    await input.trigger("change");
+    await nextTick();
+    expect((ctx.style.layers[0] as any).id).toBe("fixed-bg");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：'fixed-bg'");
+  });
+
+  it("缺失或未知 type 的图层显示未知类型占位项，选择类型后可修复", async () => {
+    const ctx = createTestContext(ensureStyleValidity({
+      version: 8,
+      id: "missing-type-editor",
+      sources: { places: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      layers: [
+        { id: "no-type" },
+        { id: "unknown-type", type: "bogus", source: "places" },
+      ],
+    } as any));
+    const wrapper = mountEditor(ctx, 0);
+    const select = wrapper.find("[data-wd-key='layer-editor.layer-type.select']");
+    expect((select.element as HTMLSelectElement).value).toBe("");
+    expect(select.findAll("option").find(option => option.attributes("value") === "")?.text()).toBe("未知类型");
+    expect(select.findAll("option").find(option => option.attributes("value") === "")?.attributes("disabled")).toBeDefined();
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-type']").text()).toContain('必须提供 "type" 或 "ref"');
+    expect(wrapper.find("[data-wd-key='layer-editor.layer-source']").text()).toContain('缺少必填属性 "source"');
+
+    await select.setValue("background");
+    await nextTick();
+    expect((ctx.style.layers[0] as any).type).toBe("background");
+    expect((select.element as HTMLSelectElement).value).toBe("background");
+
+    ctx.style.selectLayer(1);
+    await nextTick();
+    expect((select.element as HTMLSelectElement).value).toBe("");
+    expect(select.findAll("option").find(option => option.attributes("value") === "")?.text()).toBe("未知类型");
+  });
+
+  it("非对象图层条目显示无效条目提示并可删除", async () => {
+    const ctx = createTestContext(ensureStyleValidity({
+      version: 8,
+      id: "invalid-entry-editor",
+      sources: {},
+      layers: [null, { id: "ok", type: "background" }],
+    } as any));
+    const wrapper = mountEditor(ctx, 0);
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：#0");
+    const invalid = wrapper.find("[data-wd-key='layer-editor.invalid-entry']");
+    expect(invalid.exists()).toBe(true);
+    expect(invalid.text()).toContain("无效的图层条目");
+    expect(invalid.text()).toContain("该图层条目不是 JSON 对象");
+    expect(wrapper.find(".mut-group").exists()).toBe(false);
+    await wrapper.find("[data-wd-key='layer-editor.invalid-delete']").trigger("click");
+    await nextTick();
+    expect(ctx.style.layers).toHaveLength(1);
+    expect(wrapper.find("[data-wd-key='layer-editor.invalid-entry']").exists()).toBe(false);
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：'ok'");
+  });
+
   it("symbol 图层展示并切换常规布局分组中的 visibility", async () => {
     const ctx = createTestContext(ensureStyleValidity({
       version: 8,

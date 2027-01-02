@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import LayerList from "./LayerList.vue";
 import { createTestContext, mountWithCordis } from "../test-utils";
-import { createEmptyStyle } from "@maputnik/core";
+import { createEmptyStyle, ensureStyleValidity } from "@maputnik/core";
 
 describe("LayerList", () => {
   it("按渲染顺序反向展示图层（最上层在前），带图层数量徽标", () => {
@@ -89,6 +89,49 @@ describe("LayerList", () => {
     expect(badge.attributes("title")).toMatch(/^\d+ 个校验错误$/);
     expect(badge.attributes("aria-label")).toBe(badge.attributes("title"));
     expect(wrapper.find("[data-layer-index='0'] .mut-layer-item__errors").exists()).toBe(false);
+  });
+
+  it("畸形图层条目（null/缺 id/缺 type/非字符串 id）可安全展示、筛选并删除", async () => {
+    const ctx = createTestContext(ensureStyleValidity({
+      version: 8,
+      id: "malformed-list",
+      sources: {},
+      layers: [
+        null,
+        { type: "background" },
+        { id: 42, type: "background" },
+        { id: "good", type: "background" },
+      ],
+    } as any));
+    const wrapper = mountWithCordis(LayerList, ctx);
+    // 缺失/非字符串 id 行不参与前缀分组，直接可见
+    expect(wrapper.find(".mut-layer-group__toggle").exists()).toBe(false);
+    expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual([
+      "good",
+      "42",
+      "未命名图层",
+      "无效图层",
+    ]);
+    expect(wrapper.find("[data-wd-key='layer-list-item:good']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='layer-list-item:unnamed-2']").exists()).toBe(true);
+    expect(wrapper.find("[data-wd-key='layer-list-item:unnamed-0']").exists()).toBe(true);
+    expect(wrapper.find("[data-layer-index='0']").text()).toContain("未知类型");
+    const invalidRow = wrapper.find("[data-layer-index='0']");
+    expect(invalidRow.find(".mut-layer-item__vis").attributes("disabled")).toBeDefined();
+    expect(invalidRow.find("[data-wd-key='layer-list-item:unnamed-0:copy']").attributes("disabled")).toBeDefined();
+    expect(invalidRow.find(".mut-layer-item__errors").exists()).toBe(true);
+    const missingIdRow = wrapper.find("[data-layer-index='1']");
+    expect(missingIdRow.find(".mut-layer-item__errors").exists()).toBe(true);
+
+    // 筛选支持中文回退标签
+    const filter = wrapper.find("[data-wd-key='layer-list-filter']");
+    await filter.setValue("无效图层");
+    expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["无效图层"]);
+    await filter.setValue("");
+
+    await invalidRow.find("[data-wd-key='layer-list-item:unnamed-0:delete']").trigger("click");
+    expect(ctx.style.layers).toHaveLength(3);
+    expect(ctx.style.layers.every(layer => layer && typeof layer === "object")).toBe(true);
   });
 
   it("空样式时显示空状态提示", () => {

@@ -18,15 +18,17 @@ export function mapValidationErrors(
   errors: ValidationErrorLike[],
 ): MappedError[] {
   const layerErrors: ValidationErrorLike[] = [];
-  if (style && style.layers) {
-    const foundLayers = new Map<string, boolean>();
+  if (style && Array.isArray(style.layers)) {
+    const foundLayers = new Map<unknown, boolean>();
     style.layers.forEach((layer, index) => {
-      if (layer.id === "" && foundLayers.has(layer.id)) {
+      if (!layer || typeof layer !== "object" || Array.isArray(layer)) return;
+      const id = (layer as any).id;
+      if (id === "" && foundLayers.has(id)) {
         layerErrors.push({
           message: `layers[${index}]: duplicate layer id [empty_string], previously used`,
         });
       }
-      foundLayers.set(layer.id, true);
+      foundLayers.set(id, true);
     });
   }
 
@@ -62,6 +64,28 @@ export function mapValidationErrors(
             index: parseInt(index, 10),
             key: "source",
             message: sourceMessage,
+          },
+        },
+      };
+    }
+
+    // 特例：图层根级结构错误（畸形/缺字段图层）：
+    // 映射为 layer 级错误便于底部错误栏定位并切换图层，常见必填字段映射到具体 key 供字段内联展示。
+    const layerRootMatch = message.match(/^layers\[(\d+)\]: ([\s\S]*)$/);
+    if (layerRootMatch) {
+      const [, index, rootMessage] = layerRootMatch;
+      let key = "";
+      if (/^missing required property "id"/.test(rootMessage)) key = "id";
+      else if (/^either "type" or "ref" is required/.test(rootMessage)) key = "type";
+      else if (/^missing required property "source"/.test(rootMessage)) key = "source";
+      return {
+        message,
+        parsed: {
+          type: "layer" as const,
+          data: {
+            index: parseInt(index, 10),
+            key,
+            message: rootMessage,
           },
         },
       };
@@ -200,12 +224,32 @@ export function buildDirtyStyle(
   }
 
   const dirtyStyle = cloneJson(style);
+  const invalidLayers = new Set<number>();
 
   for (const error of validationErrors) {
     const { message } = error;
     if (!message) continue;
     try {
       const objPath = message.split(":")[0];
+      // 结构性错误无法靠移除属性修复，预览时直接跳过该图层（原样式与错误列表保持不变）。
+      const rootLayerMatch = objPath.match(/^layers\[(\d+)\]$/);
+      if (rootLayerMatch) {
+        const body = message.slice(objPath.length + 1).trim();
+        if (
+          /^object expected,/.test(body)
+          || /^missing required property "id"/.test(body)
+          || /^either "type" or "ref" is required/.test(body)
+        ) {
+          invalidLayers.add(parseInt(rootLayerMatch[1], 10));
+          continue;
+        }
+        console.warn(`Unable to resolve error path: ${message}`);
+        continue;
+      }
+      const typePathMatch = objPath.match(/^layers\[(\d+)\]\.type$/);
+      if (typePathMatch) {
+        invalidLayers.add(parseInt(typePathMatch[1], 10));
+      }
       // 错误可能嵌套得很深，例如 'layers[0].filter[1][1][0]'，只取到图层属性这一级
       const match = objPath.match(/^\S+?\[\d+\]\.[^[]+/);
       if (match) {
@@ -216,6 +260,10 @@ export function buildDirtyStyle(
     } catch (err) {
       console.warn(`${message} ${err}`);
     }
+  }
+
+  if (invalidLayers.size > 0 && Array.isArray(dirtyStyle.layers)) {
+    dirtyStyle.layers = dirtyStyle.layers.filter((_, index) => !invalidLayers.has(index));
   }
 
   return dirtyStyle;

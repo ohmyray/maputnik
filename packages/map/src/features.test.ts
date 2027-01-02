@@ -101,6 +101,25 @@ describe("buildInspectStyle / 要素分组", () => {
     expect(style.layers[3].type).toBe("circle");
   });
 
+  it("检查器样式跳过 null 与缺 id/type 的畸形图层，不崩溃", () => {
+    const style: any = {
+      version: 8,
+      sources: {
+        places: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      },
+      layers: [
+        null,
+        { type: "background" },
+        { id: 42, type: "fill", source: "places" },
+        { id: "water", type: "fill", source: "places", paint: { "fill-color": "#00f" } },
+      ],
+    };
+    const inspect = buildInspectStyle(style);
+    expect(inspect.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID, "water"]);
+    const withMissingHighlight = buildInspectStyle(style, { type: "fill", source: "places" } as any);
+    expect(withMissingHighlight.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID, "water"]);
+  });
+
   it("选中图层生成高亮层，normalizeInspectLayerId 还原原图层 id", () => {
     const style = buildInspectStyle(makeStyle(), makeStyle().layers[1]);
     const highlight = style.layers.at(-1) as any;

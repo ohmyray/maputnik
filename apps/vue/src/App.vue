@@ -154,8 +154,10 @@ watch(renderer, (value, previous) => {
 /** 对应 React AppMessagePanel：图层错误显示为 `Layer 'id': message` + 切换到图层按钮。 */
 function layerIdLabel(error: MappedError): string {
   if (error.parsed?.type !== "layer") return "";
-  const layer = state.layers.value[error.parsed.data.index];
-  return layer ? formatLayerId(layer.id) : `#${error.parsed.data.index}`;
+  const { index } = error.parsed.data;
+  const layer = state.layers.value[index];
+  if (!layer || typeof layer !== "object" || Array.isArray(layer)) return `#${index}`;
+  return formatLayerId((layer as any).id) || t("Unnamed layer");
 }
 
 function focusError(error: MappedError) {

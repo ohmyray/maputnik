@@ -33,6 +33,8 @@ describe("formatStyleErrorMessage 样式校验错误中文化", () => {
       .toBe('layers[0]: 图层 "dot" 需要矢量数据源（vector）');
     expect(formatStyleErrorMessage('glyphs: "glyphs" url must include a "{range}" token'))
       .toBe('glyphs: "glyphs" URL 必须包含 "{range}" 占位符');
+    expect(formatStyleErrorMessage("constants have been deprecated as of v8"))
+      .toBe("constants 字段自 v8 起已弃用");
   });
 
   it("翻译过滤器、表达式与函数错误", () => {

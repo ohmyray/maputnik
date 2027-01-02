@@ -36,11 +36,31 @@ import { formatLayerType } from "../labels";
 const ctx = useCordis();
 const state = useStyleState(ctx);
 
-const layer = computed<StyleLayer | undefined>(() => state.selectedLayer.value);
+function isLayerObject(value: unknown): value is StyleLayer {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+const rawLayer = computed<unknown>(() => state.selectedLayer.value);
 const index = computed(() => state.selectedLayerIndex.value);
+const hasSelection = computed(() => index.value >= 0 && index.value < state.layers.value.length);
+const layer = computed<StyleLayer | undefined>(() => isLayerObject(rawLayer.value) ? rawLayer.value : undefined);
 const layerErrors = computed(() => collectLayerErrors(state.errors.value, index.value));
 
 const layerTypes = getLayerTypes();
+const layerTitle = computed(() => {
+  if (!layer.value) return `#${index.value}`;
+  return formatLayerId((layer.value as any).id) || t("Unnamed layer");
+});
+const layerIdValue = computed(() => {
+  const id = (layer.value as any)?.id;
+  if (typeof id === "string") return id;
+  if (id === undefined || id === null) return "";
+  return String(id);
+});
+const layerTypeValue = computed(() => {
+  const type = (layer.value as any)?.type;
+  return typeof type === "string" && layerTypes.includes(type) ? type : "";
+});
 const minZoomSpec = styleSpec.layer?.minzoom ?? {};
 const maxZoomSpec = styleSpec.layer?.maxzoom ?? {};
 const sourceIds = computed(() => Object.keys(state.sources.value));
@@ -48,7 +68,7 @@ const layerHidden = computed(() => (layer.value as any)?.layout?.visibility === 
 
 const sourceLayerIds = computed<string[]>(() => {
   const src = (layer.value as any)?.source;
-  if (!src) return [];
+  if (typeof src !== "string" || !src) return [];
   return state.sources.value[src]?.layers ?? [];
 });
 
@@ -229,7 +249,9 @@ function onIdChange(event: Event) {
 }
 
 function onTypeChange(event: Event) {
-  ctx.style.changeLayerType(index.value, (event.target as HTMLSelectElement).value);
+  const value = (event.target as HTMLSelectElement).value;
+  if (!value) return;
+  ctx.style.changeLayerType(index.value, value);
 }
 
 function onSourceChange(value: string | undefined) {
@@ -273,16 +295,30 @@ function onLayerJsonChange(value: unknown) {
 </script>
 
 <template>
-  <section class="mut-layer-editor" :class="{ 'is-empty': !layer }" role="main" :aria-label="t('Layer editor')" data-wd-key="layer-editor">
-    <div v-if="!layer" class="mut-empty mut-empty--stacked">
+  <section class="mut-layer-editor" :class="{ 'is-empty': !hasSelection }" role="main" :aria-label="t('Layer editor')" data-wd-key="layer-editor">
+    <div v-if="!hasSelection" class="mut-empty mut-empty--stacked">
       <span class="mut-empty__icon" aria-hidden="true"><Icon name="layers" :size="20" /></span>
       <span>{{ t("No layer selected") }}</span>
     </div>
 
+    <template v-else-if="!layer">
+      <header class="mut-layer-editor__header" data-wd-key="layer-editor.header">
+        <div class="mut-layer-editor__header-row">
+          <h2 class="mut-layer-editor__title">{{ t("Layer") }}：{{ layerTitle }}</h2>
+        </div>
+      </header>
+      <div class="mut-empty mut-empty--stacked mut-layer-editor__invalid" role="alert" data-wd-key="layer-editor.invalid-entry">
+        <span class="mut-empty__icon" aria-hidden="true"><Icon name="alert-triangle" :size="20" /></span>
+        <span>{{ t("Invalid layer entry") }}</span>
+        <span class="mut-layer-editor__invalid-hint">{{ t("This layer entry is not a JSON object, so it cannot be edited here. Delete it or fix it in the code editor.") }}</span>
+        <button type="button" class="mut-btn mut-btn--ghost" data-wd-key="layer-editor.invalid-delete" @click="remove">{{ t("Delete layer") }}</button>
+      </div>
+    </template>
+
     <template v-else>
       <header class="mut-layer-editor__header" data-wd-key="layer-editor.header">
         <div class="mut-layer-editor__header-row">
-          <h2 class="mut-layer-editor__title">{{ t("Layer") }}：{{ formatLayerId(layer.id) }}</h2>
+          <h2 class="mut-layer-editor__title">{{ t("Layer") }}：{{ layerTitle }}</h2>
           <LayerEditorMenu :items="menuItems" />
         </div>
         <div class="mut-list-filter mut-layer-editor__filter">
@@ -349,7 +385,7 @@ function onLayerJsonChange(value: unknown) {
               <input
                 class="mut-input mut-input--mono"
                 type="text"
-                :value="layer.id"
+                :value="layerIdValue"
                 :aria-label="t('ID')"
                 data-wd-key="layer-editor.layer-id.input"
                 @change="onIdChange"
@@ -359,11 +395,12 @@ function onLayerJsonChange(value: unknown) {
             <FieldBlock v-if="baseFieldVisible('type')" :label="t('Type')" :field-spec="styleSpec.layer?.type ?? {}" :error="layerErrors['type']?.message" :highlight-query="propertyFilterQuery" data-wd-key="layer-editor.layer-type">
               <select
                 class="mut-select"
-                :value="layer.type"
+                :value="layerTypeValue"
                 :aria-label="t('Type')"
                 data-wd-key="layer-editor.layer-type.select"
                 @change="onTypeChange"
               >
+                <option v-if="layerTypeValue === ''" value="" disabled>{{ t("Unknown type") }}</option>
                 <option v-for="type in layerTypes" :key="type" :value="type">{{ formatLayerType(type) }}</option>
               </select>
             </FieldBlock>
