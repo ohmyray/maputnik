@@ -75,7 +75,7 @@ describe("LayerList", () => {
     const buildings = wrapper.find("[data-layer-index='1'] .mut-layer-item__type");
     expect(buildings.exists()).toBe(true);
     expect(buildings.text()).toBe("填充");
-    expect(buildings.attributes("title")).toBe("fill");
+    expect(buildings.attributes("title")).toBe("填充");
   });
 
   it("图层存在校验错误时显示错误数量徽标", async () => {
@@ -86,6 +86,8 @@ describe("LayerList", () => {
     const badge = badRow.find(".mut-layer-item__errors");
     expect(badge.exists()).toBe(true);
     expect(badge.text()).toMatch(/^! \d+$/);
+    expect(badge.attributes("title")).toMatch(/^\d+ 个校验错误$/);
+    expect(badge.attributes("aria-label")).toBe(badge.attributes("title"));
     expect(wrapper.find("[data-layer-index='0'] .mut-layer-item__errors").exists()).toBe(false);
   });
 
@@ -278,11 +280,11 @@ describe("LayerList", () => {
     await filter.trigger("keydown", { key: "Enter" });
     expect(wrapper.find("[data-layer-index='1']").classes()).toContain("is-selected");
 
-    // 按原始 type 筛选命中，徽标展示中文类型名并保留原始 title；中文类型名同样可筛选并高亮
+    // 按原始 type 筛选命中，徽标与 title 均展示中文类型名；中文类型名同样可筛选并高亮
     await filter.setValue("circle");
     expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["water-b"]);
     expect(wrapper.find(".mut-layer-item__type").text()).toBe("圆");
-    expect(wrapper.find(".mut-layer-item__type").attributes("title")).toBe("circle");
+    expect(wrapper.find(".mut-layer-item__type").attributes("title")).toBe("圆");
     expect(wrapper.find(".mut-layer-item__type mark").exists()).toBe(false);
     await filter.setValue("圆");
     expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["water-b"]);

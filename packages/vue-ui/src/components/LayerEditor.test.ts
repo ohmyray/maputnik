@@ -42,7 +42,7 @@ describe("LayerEditor", () => {
 
   it("展示标题、Layer options 菜单触发按钮与按图层类型生成的折叠分组", () => {
     const wrapper = mountEditor();
-    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings'");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：'buildings'");
     const menuButton = wrapper.find("[data-wd-key='skip-target-layer-editor']");
     expect(menuButton.element.tagName).toBe("BUTTON");
     expect(menuButton.attributes()).toMatchObject({
@@ -147,13 +147,13 @@ describe("LayerEditor", () => {
     // 重命名选中图层同样保持折叠状态
     ctx.style.renameLayer(2, "buildings-renamed");
     await nextTick();
-    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings-renamed'");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：'buildings-renamed'");
     expect(firstToggle().attributes("aria-expanded")).toBe("false");
 
     // 显式切换到另一个图层时重建编辑器，所有分组恢复展开
     ctx.style.selectLayer(0);
     await nextTick();
-    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'background'");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：'background'");
     expect(firstToggle().attributes("aria-expanded")).toBe("true");
   });
 
@@ -302,7 +302,7 @@ describe("LayerEditor", () => {
     await clickItem("menu-duplicate-layer");
     expect(ctx.style.layers.map(layer => layer.id)).toEqual(["background", "buildings-copy", "buildings", "pois"]);
     expect(ctx.style.selectedLayerIndex).toBe(1);
-    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层: 'buildings-copy'");
+    expect(wrapper.find(".mut-layer-editor__title").text()).toBe("图层：'buildings-copy'");
 
     await openMenu();
     expect(wrapper.find("[data-wd-key='menu-hide-layer']").text()).toBe("隐藏");

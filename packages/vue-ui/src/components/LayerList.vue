@@ -438,11 +438,12 @@ watch(() => state.selectedLayerIndex.value, async () => {
                 >
                   <span class="mut-layer-item__id"><HighlightText :text="row.layer.id || '[empty_string]'" :query="layerFilterQuery" /></span>
                   <span class="mut-layer-item__meta">
-                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type" :title="row.layer.type"><HighlightText :text="formatLayerType(row.layer.type)" :query="layerFilterQuery" /></span>
+                    <span v-if="showTypeBadge(row.layer)" class="mut-layer-item__type" :title="formatLayerType(row.layer.type)"><HighlightText :text="formatLayerType(row.layer.type)" :query="layerFilterQuery" /></span>
                     <span
                       v-if="row.errorCount > 0"
                       class="mut-layer-item__errors"
-                      :title="`${row.errorCount}`"
+                      :title="t('{count} validation errors', { count: row.errorCount })"
+                      :aria-label="t('{count} validation errors', { count: row.errorCount })"
                     >! {{ row.errorCount }}</span>
                   </span>
                 </button>

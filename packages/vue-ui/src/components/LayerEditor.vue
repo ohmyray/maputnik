@@ -282,7 +282,7 @@ function onLayerJsonChange(value: unknown) {
     <template v-else>
       <header class="mut-layer-editor__header" data-wd-key="layer-editor.header">
         <div class="mut-layer-editor__header-row">
-          <h2 class="mut-layer-editor__title">{{ t("Layer") }}: {{ formatLayerId(layer.id) }}</h2>
+          <h2 class="mut-layer-editor__title">{{ t("Layer") }}：{{ formatLayerId(layer.id) }}</h2>
           <LayerEditorMenu :items="menuItems" />
         </div>
         <div class="mut-list-filter mut-layer-editor__filter">
