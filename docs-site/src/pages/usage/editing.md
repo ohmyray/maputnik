@@ -141,6 +141,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 第二十八轮补充畸形 `sources` 容错：当样式根 `sources` 为 `null`、数组、字符串或缺失时，编辑器保留原样式与校验错误，数据源弹窗显示「当前样式的数据源结构无效（需要对象）」警告（`modal:sources.invalid-root`）与空状态，新增数据源会重建合法对象；当 source 条目为原始值/`null`/数组时，对应卡片显示「数据源条目无效（需要对象）」提示（`source-invalid:<id>`）与删除按钮，未知 `type` 仍显示「不支持的数据源类型」，合法数据源与其他有效图层继续渲染，删除全部无效条目或补齐修复后校验恢复通过。
 
+第二十九轮补充根级 `layers` 容错与空白样式持久化：当样式根 `layers` 为 `null`、对象、字符串、数字或缺失时，编辑器保留用户样式与原始畸形值（不再回退演示样式），图层列表为空并显示「当前样式的图层结构无效（需要数组）」警告（`layer-list.invalid-root`），底部错误栏显示中文校验错误（如 `layers: 需要数组，实际为空值` / `缺少必填属性 "layers"`），地图预览以背景占位继续显示且检查器模式不崩溃；点击快速添加图层会重建合法 `layers` 数组并清空警告与错误，也可在代码编辑器中修复。合法空白样式（`layers: []`）、通过工具栏「新建空白样式」创建或删除最后一个图层得到的空白样式，刷新后都会保持空白与空状态，不再被演示样式覆盖。
+
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 
 地图要素/检查器属性弹窗的标题显示要素来源：`source`，矢量瓦片图层显示 `source: source-layer`；GeoJSON 等没有 `source-layer` 的图层只显示 `source`，不会残留孤立冒号。

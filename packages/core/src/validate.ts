@@ -225,6 +225,7 @@ export function buildDirtyStyle(
 
   const dirtyStyle = cloneJson(style);
   const invalidLayers = new Set<number>();
+  let invalidLayersRoot = false;
   const invalidSources = new Set<string>();
   let invalidSourcesRoot = false;
   const sourceKeys = isPlainObject(dirtyStyle.sources)
@@ -236,6 +237,11 @@ export function buildDirtyStyle(
     if (!message) continue;
     if (/^missing required property "sources"$/.test(message)) {
       invalidSourcesRoot = true;
+      continue;
+    }
+    // 根级 layers 结构错误（null / 对象 / 原始值 / 缺失）无法逐层修复，预览时改用空数组兜底。
+    if (/^missing required property "layers"$/.test(message) || /^layers:\s/.test(message)) {
+      invalidLayersRoot = true;
       continue;
     }
     try {
@@ -294,7 +300,9 @@ export function buildDirtyStyle(
     for (const sourceId of invalidSources) delete sources[sourceId];
   }
 
-  if (Array.isArray(dirtyStyle.layers)) {
+  if (invalidLayersRoot || !Array.isArray(dirtyStyle.layers)) {
+    dirtyStyle.layers = [];
+  } else {
     const validSourceIds = new Set(
       isPlainObject(dirtyStyle.sources) ? Object.keys(dirtyStyle.sources) : [],
     );

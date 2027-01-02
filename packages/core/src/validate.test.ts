@@ -267,4 +267,43 @@ describe("validate 纯逻辑", () => {
     expect(Object.keys(dirty.sources)).toEqual(["good"]);
     expect(dirty.layers.map(layer => layer.id)).toEqual(["bg", "good-fill"]);
   });
+
+  it("validateStyle 报告根级 layers 为 null/对象/原始值/缺失，并保留原始值", () => {
+    for (const [label, layers, pattern] of [
+      ["null", null, /^layers: array expected, null found$/],
+      ["object", { id: "bg" }, /^layers: array expected, object found$/],
+      ["string", "bad", /^layers: array expected, string found$/],
+      ["number", 123, /^layers: array expected, number found$/],
+      ["missing", undefined, /^missing required property "layers"$/],
+    ] as Array<[string, unknown, RegExp]>) {
+      const raw: any = { version: 8, id: "bad-layers", sources: {} };
+      if (layers !== undefined) raw.layers = layers;
+      const style = ensureStyleValidity(raw);
+      const { errors, validationErrors } = validateStyle(style);
+      expect(validationErrors.some(error => pattern.test(error.message)), label).toBe(true);
+      expect(errors.some(error => pattern.test(error.message)), label).toBe(true);
+      expect(errors.every(error => error.parsed === undefined), label).toBe(true);
+      if (layers === undefined) {
+        expect(Object.prototype.hasOwnProperty.call(style, "layers")).toBe(false);
+      } else {
+        expect((style as any).layers).toEqual(layers);
+      }
+    }
+  });
+
+  it("buildDirtyStyle 对根级 layers 畸形回退空数组并保留 sources", () => {
+    const goodSource = { type: "geojson", data: { type: "FeatureCollection", features: [] } };
+    for (const layers of [null, { id: "bg" }, "bad", 123, undefined]) {
+      const raw: any = { version: 8, id: "bad-layers", sources: { good: goodSource } };
+      if (layers !== undefined) raw.layers = layers;
+      const style = ensureStyleValidity(raw);
+      const { validationErrors } = validateStyle(style);
+      const dirty = buildDirtyStyle(style, validationErrors)!;
+      expect(dirty).toBeTruthy();
+      expect(dirty.layers).toEqual([]);
+      expect(dirty.sources).toEqual({ good: goodSource });
+      // 原样式保持不变
+      if (layers !== undefined) expect((style as any).layers).toEqual(layers);
+    }
+  });
 });

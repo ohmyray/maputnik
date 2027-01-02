@@ -98,7 +98,8 @@ export function buildInspectStyle(
     } as LayerSpecification,
   ];
 
-  for (const layer of original.layers ?? []) {
+  const originalLayers = Array.isArray((original as any).layers) ? (original as any).layers : [];
+  for (const layer of originalLayers) {
     if (!layer || typeof layer !== "object" || typeof (layer as any).id !== "string") continue;
     const sourceId = (layer as any).source;
     if (typeof sourceId !== "string" || !Object.prototype.hasOwnProperty.call(sources, sourceId)) continue;

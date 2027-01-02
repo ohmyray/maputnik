@@ -19,6 +19,7 @@ import {
   getGlobalStateVariables as getGlobalStateVariablesFromStyle,
   getLayerPropertyNames,
   getSourcesForLayerType,
+  getStyleLayers,
   isPlainObject,
   moveLayer as moveLayerInList,
   nextLayerId,
@@ -87,7 +88,7 @@ export class StyleService extends Service<StyleServiceConfig> {
     this.style = applyFetchAccessTokens(initial);
     this.revisions = new RevisionStore();
     this.revisions.addRevision(this.style);
-    this.selectedLayerIndex = this.style.layers.length > 0 ? 0 : -1;
+    this.selectedLayerIndex = this.layers.length > 0 ? 0 : -1;
     this.revalidate();
     config.store?.save(this.style);
   }
@@ -95,11 +96,11 @@ export class StyleService extends Service<StyleServiceConfig> {
   /* ------------------------------ 状态读取 ------------------------------ */
 
   get layers(): StyleLayer[] {
-    return this.style.layers;
+    return getStyleLayers(this.style);
   }
 
   get selectedLayer(): StyleLayer | undefined {
-    return this.style.layers[this.selectedLayerIndex];
+    return this.layers[this.selectedLayerIndex];
   }
 
   get canUndo(): boolean {
@@ -142,7 +143,7 @@ export class StyleService extends Service<StyleServiceConfig> {
 
   /** 当前选中图层可用于过滤器补全的属性名。 */
   getFilterProperties(index: number = this.selectedLayerIndex): string[] {
-    const layer = this.style.layers[index] as any;
+    const layer = this.layers[index] as any;
     if (!layer) return [];
     return getLayerPropertyNames(this.sourceCatalog, layer.source, layer["source-layer"]);
   }
@@ -182,17 +183,18 @@ export class StyleService extends Service<StyleServiceConfig> {
   ): StyleSpecificationWithId {
     const prevSelected = this.selectedLayerIndex;
     const style = applyFetchAccessTokens(next);
+    const layerCount = getStyleLayers(style).length;
 
     // 保持选中索引合法（允许调用方在提交样式的同时指定新的选中图层）
     let desired = opts.selectedLayerIndex === undefined
       ? this.selectedLayerIndex
       : opts.selectedLayerIndex;
-    if (style.layers.length === 0) {
+    if (layerCount === 0) {
       desired = -1;
     } else if (desired < 0) {
       desired = 0;
-    } else if (desired >= style.layers.length) {
-      desired = style.layers.length - 1;
+    } else if (desired >= layerCount) {
+      desired = layerCount - 1;
     }
     this.selectedLayerIndex = desired;
 
@@ -227,7 +229,7 @@ export class StyleService extends Service<StyleServiceConfig> {
     return this.applyStyle(normalized, {
       addRevision: false,
       save: opts.save,
-      selectedLayerIndex: normalized.layers.length > 0 ? 0 : -1,
+      selectedLayerIndex: getStyleLayers(normalized).length > 0 ? 0 : -1,
     });
   }
 
@@ -272,7 +274,7 @@ export class StyleService extends Service<StyleServiceConfig> {
 
   selectLayer(index: number | null): void {
     const next = index === null ? -1 : index;
-    if (next !== -1 && (next < 0 || next >= this.style.layers.length)) {
+    if (next !== -1 && (next < 0 || next >= this.layers.length)) {
       return;
     }
     if (next === this.selectedLayerIndex) return;
@@ -282,7 +284,7 @@ export class StyleService extends Service<StyleServiceConfig> {
   }
 
   selectLayerById(id: string): boolean {
-    const idx = this.style.layers.findIndex(layer => layer.id === id);
+    const idx = this.layers.findIndex(layer => layer && (layer as any).id === id);
     if (idx < 0) return false;
     this.selectLayer(idx);
     return true;
@@ -299,7 +301,7 @@ export class StyleService extends Service<StyleServiceConfig> {
 
   /** 追加一个新图层并选中它，返回新图层索引。 */
   addLayer(type: string, opts: { id?: string; source?: string; sourceLayer?: string } = {}): number {
-    const id = opts.id ?? nextLayerId(this.style.layers, `new-${type}`);
+    const id = opts.id ?? nextLayerId(this.layers, `new-${type}`);
     let source = opts.source;
     let sourceLayer = opts.sourceLayer;
 
@@ -313,14 +315,14 @@ export class StyleService extends Service<StyleServiceConfig> {
     }
 
     const layer = createLayer({ id, type, source, sourceLayer });
-    const layers = [...this.style.layers, layer];
+    const layers = [...this.layers, layer];
     this.setLayers(layers, { selectedLayerIndex: layers.length - 1 });
     return layers.length - 1;
   }
 
   removeLayer(index: number = this.selectedLayerIndex): void {
-    if (index < 0 || index >= this.style.layers.length) return;
-    const layers = removeLayerFromList(this.style.layers, index);
+    if (index < 0 || index >= this.layers.length) return;
+    const layers = removeLayerFromList(this.layers, index);
 
     let nextSelected = this.selectedLayerIndex;
     if (layers.length === 0) {
@@ -335,14 +337,14 @@ export class StyleService extends Service<StyleServiceConfig> {
 
   /** 复制图层（副本 id 追加 `-copy`，插入到原图层之前）并选中副本。 */
   duplicateLayer(index: number = this.selectedLayerIndex): number {
-    if (index < 0 || index >= this.style.layers.length) return -1;
-    const layers = duplicateLayer(this.style.layers, index);
+    if (index < 0 || index >= this.layers.length) return -1;
+    const layers = duplicateLayer(this.layers, index);
     this.setLayers(layers, { selectedLayerIndex: index });
     return index;
   }
 
   moveLayer(move: { oldIndex: number; newIndex: number }): void {
-    const count = this.style.layers.length;
+    const count = this.layers.length;
     if (count === 0) return;
     const oldIndex = Math.min(Math.max(move.oldIndex, 0), count - 1);
     const newIndex = Math.min(Math.max(move.newIndex, 0), count - 1);
@@ -356,43 +358,43 @@ export class StyleService extends Service<StyleServiceConfig> {
     } else if (oldIndex > selected && newIndex <= selected) {
       selected += 1;
     }
-    this.setLayers(moveLayerInList(this.style.layers, { oldIndex, newIndex }), {
+    this.setLayers(moveLayerInList(this.layers, { oldIndex, newIndex }), {
       selectedLayerIndex: selected,
     });
   }
 
   toggleLayerVisibility(index: number = this.selectedLayerIndex): void {
-    const layer = this.style.layers[index];
+    const layer = this.layers[index];
     if (!layer) return;
-    const layers = this.style.layers.slice();
+    const layers = this.layers.slice();
     layers[index] = toggleVisibility(layer);
     this.setLayers(layers);
   }
 
   renameLayer(index: number, newId: string): void {
-    const layer = this.style.layers[index];
+    const layer = this.layers[index];
     if (!layer) return;
-    const layers = this.style.layers.slice();
+    const layers = this.layers.slice();
     layers[index] = renameLayerInList(layer, newId);
     this.setLayers(layers);
   }
 
   changeLayer(index: number, layer: StyleLayer): void {
-    if (index < 0 || index >= this.style.layers.length) return;
-    const layers = this.style.layers.slice();
+    if (index < 0 || index >= this.layers.length) return;
+    const layers = this.layers.slice();
     layers[index] = layer;
     this.setLayers(layers);
   }
 
   changeLayerType(index: number, type: string): void {
-    const layer = this.style.layers[index];
+    const layer = this.layers[index];
     if (!layer) return;
     this.changeLayer(index, changeType(layer, type));
   }
 
   /** 修改图层属性：`group` 为 `paint` / `layout` / `metadata`，或 null 表示顶层字段。 */
   changeLayerProperty(index: number, group: string | null, property: string, value: any): void {
-    const layer = this.style.layers[index];
+    const layer = this.layers[index];
     if (!layer) return;
     this.changeLayer(index, changeProperty(layer, group as any, property, value));
   }

@@ -831,5 +831,6 @@
   "Source '{{id}}' field '{{field}}': {{detail}}": "数据源 '{{id}}' 的字段 '{{field}}'：{{detail}}",
   "Source '{{id}}': {{detail}}": "数据源 '{{id}}'：{{detail}}",
   "Sources: {{detail}}": "数据源：{{detail}}",
-  "Style sources structure is invalid (expected an object). Adding a source rebuilds the list; you can also fix it in the code editor.": "当前样式的数据源结构无效（需要对象）。添加数据源将重建列表，也可在代码编辑器中修复。"
+  "Style sources structure is invalid (expected an object). Adding a source rebuilds the list; you can also fix it in the code editor.": "当前样式的数据源结构无效（需要对象）。添加数据源将重建列表，也可在代码编辑器中修复。",
+  "Style layers structure is invalid (expected an array). Adding a layer rebuilds the list; you can also fix it in the code editor.": "当前样式的图层结构无效（需要数组）。添加图层将重建列表，也可在代码编辑器中修复。"
 }

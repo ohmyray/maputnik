@@ -2,7 +2,7 @@ import { derefLayers } from "@maplibre/maplibre-gl-style-spec";
 import type { SourceSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { tokens } from "./tokens";
 import { isPlainObject } from "./helpers";
-import type { StyleSpecificationWithId } from "./types";
+import type { StyleLayer, StyleSpecificationWithId } from "./types";
 
 function generateId(): string {
   return Math.random().toString(36).substring(2, 9);
@@ -16,7 +16,10 @@ function ensureHasId(style: StyleSpecification & { id?: string }): StyleSpecific
 }
 
 function ensureHasNoInteractive(style: StyleSpecificationWithId) {
-  const changedLayers = (Array.isArray(style.layers) ? style.layers : []).map((layer) => {
+  // 根级 layers 不是数组时保留原始畸形值，交给 style-spec 校验与界面空列表兜底，
+  // 不在这里静默改写为 []，否则会掩盖用户样式中的真实结构错误。
+  if (!Array.isArray(style.layers)) return style;
+  const changedLayers = style.layers.map((layer) => {
     // 畸形样式（例如手写 JSON 或外部 URL 样式）可能包含 null / 原始值图层条目；
     // 保留原样交给校验与界面展示，避免直接展开成空对象或崩溃。
     if (!layer || typeof layer !== "object" || Array.isArray(layer)) return layer;
@@ -32,7 +35,8 @@ function ensureHasNoInteractive(style: StyleSpecificationWithId) {
 }
 
 function ensureHasNoRefs(style: StyleSpecificationWithId) {
-  const layers = Array.isArray(style.layers) ? style.layers : [];
+  if (!Array.isArray(style.layers)) return style;
+  const layers = style.layers;
   try {
     return {
       ...style,
@@ -46,6 +50,11 @@ function ensureHasNoRefs(style: StyleSpecificationWithId) {
       layers: layers.slice(),
     } as unknown as StyleSpecificationWithId;
   }
+}
+
+/** 获取样式中的图层列表；根级 `layers` 缺失或不是数组时返回空列表，避免界面/渲染器崩溃。 */
+export function getStyleLayers(style: { layers?: unknown } | null | undefined): StyleLayer[] {
+  return style && Array.isArray(style.layers) ? style.layers as StyleLayer[] : [];
 }
 
 /** 规整样式：补 id、去掉 `interactive` 字段、展开 `ref` 图层。 */

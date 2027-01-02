@@ -3,6 +3,7 @@ import {
   applyFetchAccessTokens,
   createEmptyStyle,
   ensureStyleValidity,
+  getStyleLayers,
   getAccessToken,
   replaceAccessTokens,
   setDefaultValues,
@@ -47,6 +48,24 @@ describe("style 纯逻辑", () => {
     expect(style.layers[1]).toEqual({ type: "background" });
     expect(style.layers[2]).toBe("oops");
     expect(style.layers[3]).toEqual({ id: "ok", type: "background" });
+  });
+
+  it("ensureStyleValidity 保留根级非数组 layers，不静默改写成空数组", () => {
+    for (const layers of [null, { a: 1 }, "oops", 123, undefined]) {
+      const raw: any = { version: 8, id: "bad-layers-root", sources: {} };
+      if (layers !== undefined) raw.layers = layers;
+      const style: any = ensureStyleValidity(raw);
+      if (layers === undefined) {
+        expect(Object.prototype.hasOwnProperty.call(style, "layers")).toBe(false);
+      } else {
+        expect(style.layers).toEqual(layers);
+      }
+    }
+    expect(getStyleLayers({ layers: null })).toEqual([]);
+    expect(getStyleLayers({ layers: "bad" })).toEqual([]);
+    expect(getStyleLayers(undefined)).toEqual([]);
+    const validLayer = { id: "bg", type: "background" } as any;
+    expect(getStyleLayers({ layers: [validLayer] })).toEqual([validLayer]);
   });
 
   it("createEmptyStyle 返回带 id 的空样式", () => {
@@ -337,6 +356,7 @@ describe("样式存储", () => {
     } as Storage;
 
     const store = new LocalStorageStyleStore(fakeStorage, "test-key");
+    expect(await store.getStoredStyle()).toBeNull();
     const empty = await store.getLatestStyle();
     expect(empty.layers).toEqual([]);
 
@@ -345,7 +365,14 @@ describe("样式存储", () => {
     expect(restored.name).toBe("persisted");
     expect(restored.id).toBeTruthy();
 
+    // 空白样式（layers: []）属于有效持久化内容，不得被当作“无样式”回退
+    store.save(createEmptyStyle());
+    const storedBlank = await store.getStoredStyle();
+    expect(storedBlank).not.toBeNull();
+    expect(storedBlank!.layers).toEqual([]);
+
     fakeStorage.setItem("test-key", "{not json");
+    expect(await store.getStoredStyle()).toBeNull();
     expect((await store.getLatestStyle()).layers).toEqual([]);
 
     // 含 null 条目等畸形样式不再触发 derefLayers 崩溃而回退空样式
@@ -360,5 +387,20 @@ describe("样式存储", () => {
     expect(malformed.layers).toHaveLength(2);
     expect(malformed.layers[0]).toBeNull();
     expect((malformed.layers[1] as any).id).toBe("ok");
+
+    // 根级 layers 为 null / 对象 / 原始值 / 缺失时保留畸形值交给校验，不回退演示样式
+    for (const layers of [null, { bad: 1 }, "oops", 123, undefined]) {
+      const raw: any = { version: 8, id: "bad-layers", sources: {} };
+      if (layers !== undefined) raw.layers = layers;
+      fakeStorage.setItem("test-key", JSON.stringify(raw));
+      const restoredBad = await store.getStoredStyle();
+      expect(restoredBad).not.toBeNull();
+      expect(restoredBad!.id).toBe("bad-layers");
+      if (layers === undefined) {
+        expect(Object.prototype.hasOwnProperty.call(restoredBad, "layers")).toBe(false);
+      } else {
+        expect((restoredBad as any).layers).toEqual(layers);
+      }
+    }
   });
 });

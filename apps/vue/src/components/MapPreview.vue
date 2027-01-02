@@ -180,7 +180,7 @@ watch(query, value => {
 /* ------------------------------ 弹窗分组 ------------------------------ */
 
 function layerColor(layerId: string): string {
-  const layer = state.style.value.layers.find((item: any) => item.id === layerId) as any;
+  const layer = state.layers.value.find((item: any) => item && item.id === layerId) as any;
   const paint = layer?.paint ?? {};
   const color = paint["text-color"] ?? paint["fill-color"] ?? paint["line-color"]
     ?? paint["fill-extrusion-color"] ?? paint["circle-color"] ?? paint["background-color"];

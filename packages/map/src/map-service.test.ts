@@ -4,7 +4,7 @@ import type { MapOptions, MapGeoJSONFeature } from "maplibre-gl";
 import { SpecService, StyleService } from "@maputnik/cordis";
 import type { StyleSpecificationWithId } from "@maputnik/core";
 import { createEmptyStyle, ensureStyleValidity } from "@maputnik/core";
-import { MapService, PREVIEW_BACKGROUND_LAYER_ID, layerWatcherPlugin } from "./index";
+import { INSPECT_BACKGROUND_LAYER_ID, MapService, PREVIEW_BACKGROUND_LAYER_ID, layerWatcherPlugin } from "./index";
 import type { MapServiceConfig, MapViewState } from "./index";
 
 function makeStyle(layers: any[] = [], extra: Record<string, any> = {}): StyleSpecificationWithId {
@@ -304,6 +304,28 @@ describe("MapService（ctx.map）", () => {
     const applied = map.styleCalls.at(-1) as any;
     expect(applied.layers[1].paint).not.toHaveProperty("fill-color");
     expect((ctx.style.style.layers[1] as any).paint["fill-color"]).toBe(123);
+  });
+
+  it("根级 layers 畸形时仍可挂载预览并补背景层，检查器模式也不崩溃", async () => {
+    const badStyle = ensureStyleValidity({
+      version: 8,
+      id: "bad-layers",
+      sources: { places: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      layers: null,
+    } as any);
+    const { ctx, maps, receivedOptions } = makeCtx({ initialStyle: badStyle });
+    await ctx.map.attach(container());
+
+    expect((receivedOptions[0].style as any).layers.map((layer: any) => layer.id)).toEqual([
+      PREVIEW_BACKGROUND_LAYER_ID,
+    ]);
+    expect((ctx.style.style as any).layers).toBeNull();
+    expect(ctx.style.layers).toEqual([]);
+
+    expect(() => ctx.map.setInspectMode(true)).not.toThrow();
+    expect(ctx.map.getActiveStyle().layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID]);
+    expect((ctx.style.style as any).layers).toBeNull();
+    expect(maps).toHaveLength(1);
   });
 
   it("state/font-faces 自有 constructor 键时跳过 MapLibre 内部样式校验，普通状态变更恢复校验", async () => {

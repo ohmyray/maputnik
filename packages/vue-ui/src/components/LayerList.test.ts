@@ -141,6 +141,29 @@ describe("LayerList", () => {
     expect(wrapper.find(".mut-empty").text()).toContain("还没有图层");
     expect(wrapper.find(".mut-empty [data-icon='layers']").exists()).toBe(true);
     expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("0");
+    expect(wrapper.find("[data-wd-key='layer-list.invalid-root']").exists()).toBe(false);
+  });
+
+  it("根级 layers 畸形时显示无效结构警告与空列表，添加图层后重建列表", async () => {
+    const ctx = createTestContext(ensureStyleValidity({
+      version: 8,
+      id: "bad-layers",
+      sources: {},
+      layers: null,
+    } as any));
+    const wrapper = mountWithCordis(LayerList, ctx);
+    const warning = wrapper.find("[data-wd-key='layer-list.invalid-root']");
+    expect(warning.exists()).toBe(true);
+    expect(warning.attributes("role")).toBe("alert");
+    expect(warning.text()).toContain("当前样式的图层结构无效（需要数组）");
+    expect(wrapper.find(".mut-empty").text()).toContain("还没有图层");
+    expect(wrapper.find(".mut-panel-header .mut-badge").text()).toBe("0");
+
+    await wrapper.find("[data-wd-key='layer-add']").trigger("click");
+    expect(ctx.style.style.layers).toHaveLength(1);
+    expect(ctx.style.style.layers[0]).toMatchObject({ id: "new-fill", type: "fill" });
+    expect(wrapper.find("[data-wd-key='layer-list.invalid-root']").exists()).toBe(false);
+    expect(wrapper.findAll(".mut-layer-item__id").map(node => node.text())).toEqual(["new-fill"]);
   });
 
   it("图层行与操作按钮带 React 对齐的 data-wd-key，复制与删除生效", async () => {

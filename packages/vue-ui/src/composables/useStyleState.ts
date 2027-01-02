@@ -1,6 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from "vue";
 import type { ComputedRef, Ref, ShallowRef } from "vue";
 import type { Context } from "cordis";
+import { getStyleLayers } from "@maputnik/core";
 import type {
   MappedError,
   SourceWithLayers,
@@ -81,7 +82,7 @@ export function useStyleState(ctx: Context): StyleState {
     sources,
     canUndo,
     canRedo,
-    layers: computed(() => style.value.layers),
-    selectedLayer: computed(() => style.value.layers[selectedLayerIndex.value]),
+    layers: computed(() => getStyleLayers(style.value)),
+    selectedLayer: computed(() => getStyleLayers(style.value)[selectedLayerIndex.value]),
   };
 }

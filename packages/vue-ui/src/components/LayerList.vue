@@ -90,6 +90,7 @@ function decorateRows(layerList: unknown[]): LayerRow[] {
 }
 
 const rows = computed(() => decorateRows(state.layers.value).reverse());
+const layersRootInvalid = computed(() => !Array.isArray(state.style.value.layers));
 
 function buildGroups(layerList: unknown[]): Array<{ key: string; prefix: string; rows: LayerRow[] }> {
   const ordered = decorateRows(layerList).reverse();
@@ -395,6 +396,13 @@ watch(() => state.selectedLayerIndex.value, async () => {
         <Icon name="plus" :size="15" />
       </button>
     </div>
+
+    <p
+      v-if="layersRootInvalid"
+      class="mut-modal-error mut-layer-list__root-error"
+      role="alert"
+      data-wd-key="layer-list.invalid-root"
+    >{{ t("Style layers structure is invalid (expected an array). Adding a layer rebuilds the list; you can also fix it in the code editor.") }}</p>
 
     <div v-if="rows.length" class="mut-list-filter mut-layer-list__filter">
       <span class="mut-list-filter__icon" aria-hidden="true"><Icon name="search" :size="14" /></span>

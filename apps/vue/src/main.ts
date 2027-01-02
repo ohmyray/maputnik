@@ -39,8 +39,8 @@ async function bootstrap() {
     initialStyle = await loadStyleUrl(styleUrl);
   } else {
     try {
-      const latest = await store.getLatestStyle();
-      if (latest.layers.length > 0) {
+      const latest = await store.getStoredStyle();
+      if (latest) {
         initialStyle = latest;
       }
     } catch {

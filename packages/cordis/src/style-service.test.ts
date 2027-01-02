@@ -278,6 +278,56 @@ describe("StyleService（Cordis 服务）", () => {
   });
 });
 
+describe("畸形根 layers 容错", () => {
+  it("根级 layers 为 null/对象/原始值时保留原样式、不崩溃，并在新增图层后恢复", () => {
+    for (const layers of [null, { id: "bad" }, "oops", 123]) {
+      const ctx = makeCtx({
+        initialStyle: ensureStyleValidity({
+          version: 8,
+          id: "bad-layers",
+          sources: {},
+          layers,
+        } as any),
+      });
+      expect((ctx.style.style as any).layers).toEqual(layers);
+      expect(ctx.style.layers).toEqual([]);
+      expect(ctx.style.selectedLayer).toBeUndefined();
+      expect(ctx.style.selectedLayerIndex).toBe(-1);
+      expect(ctx.style.errors.some(error => error.message.startsWith("layers:"))).toBe(true);
+      expect(ctx.style.dirtyStyle!.layers).toEqual([]);
+
+      // 选择/删除/复制/移动等图层命令对畸形根结构均为安全空操作
+      expect(() => ctx.style.selectLayer(0)).not.toThrow();
+      expect(() => ctx.style.removeLayer(0)).not.toThrow();
+      expect(ctx.style.duplicateLayer(0)).toBe(-1);
+      expect(() => ctx.style.moveLayer({ oldIndex: 0, newIndex: 1 })).not.toThrow();
+      expect(ctx.style.selectedLayerIndex).toBe(-1);
+
+      ctx.style.addLayer("background", { id: "recovered-bg" });
+      expect(ctx.style.style.layers).toHaveLength(1);
+      expect(ctx.style.style.layers[0]).toMatchObject({ id: "recovered-bg", type: "background" });
+      expect(ctx.style.selectedLayerIndex).toBe(0);
+      expect(ctx.style.errors).toEqual([]);
+      expect(ctx.style.dirtyStyle).toBeUndefined();
+
+      // 撤销回畸形根 layers 时仍可安全读取
+      expect(ctx.style.undo()).toBe(true);
+      expect((ctx.style.style as any).layers).toEqual(layers);
+      expect(ctx.style.layers).toEqual([]);
+      expect(ctx.style.selectedLayerIndex).toBe(-1);
+    }
+  });
+
+  it("selectLayerById 跳过缺失 id 的畸形图层条目", () => {
+    const ctx = makeCtx({
+      initialStyle: makeStyle([null, { id: "bg", type: "background" }]),
+    });
+    expect(ctx.style.selectLayerById("bg")).toBe(true);
+    expect(ctx.style.selectedLayerIndex).toBe(1);
+    expect(ctx.style.selectLayerById("missing")).toBe(false);
+  });
+});
+
 describe("SpecService（Cordis 服务）", () => {
   it("查询属性规范并通过 setFonts / setSprites 更新动态枚举", () => {
     const ctx = makeCtx();

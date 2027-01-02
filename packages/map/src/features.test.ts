@@ -401,4 +401,24 @@ describe("buildPreviewStyle 畸形 sources 容错", () => {
       expect(onlyInvalid.layers.map(layer => layer.id)).toEqual([PREVIEW_BACKGROUND_LAYER_ID]);
     }
   });
+
+  it("根级 layers 为 null/对象/字符串时预览补背景层，检查器样式不抛错", () => {
+    for (const layers of [null, { id: "bg" }, "bad", 123, undefined]) {
+      const raw: any = {
+        version: 8,
+        id: "preview-bad-layers",
+        sources: { good: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      };
+      if (layers !== undefined) raw.layers = layers;
+      const style = ensureStyleValidity(raw);
+      const preview = buildPreviewStyle(style);
+      expect(preview.layers.map(layer => layer.id)).toEqual([PREVIEW_BACKGROUND_LAYER_ID]);
+      expect(Object.keys(preview.sources)).toEqual(["good"]);
+
+      const inspect = buildInspectStyle(style);
+      expect(inspect.layers.map(layer => layer.id)).toEqual([INSPECT_BACKGROUND_LAYER_ID]);
+      expect(Object.keys(inspect.sources)).toEqual(["good"]);
+      if (layers !== undefined) expect((style as any).layers).toEqual(layers);
+    }
+  });
 });

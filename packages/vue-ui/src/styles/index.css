@@ -2856,6 +2856,13 @@
   min-height: 26px;
 }
 
+.mut-layer-list__root-error {
+  margin: 0 8px 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .mut-layer-list__filter {
   margin: 5px 8px 1px;
 }
