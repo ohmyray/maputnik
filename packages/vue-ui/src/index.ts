@@ -24,6 +24,7 @@ export type {
 // i18n
 export { getLanguage, locale, setLanguage, supportedLanguages, t, zh } from "./i18n";
 export type { SupportedLanguage } from "./i18n";
+export { mapControlLocale } from "./map-control-locale";
 
 // 浏览器下载辅助
 export { downloadText } from "./download";

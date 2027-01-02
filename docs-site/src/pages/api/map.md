@@ -52,6 +52,7 @@ export interface MapServiceConfig {
   createOpenLayersBackend?: (callbacks: OpenLayersCallbacks) => OpenLayersBackendLike;
   mapOptions?: Partial<MapOptions>;
   mapboxMapOptions?: Partial<MapboxMapOptions>;
+  controlLocale?: () => Record<string, string>;
   mapboxAccessToken?: string;
   previewBackgroundColor?: string;
   center?: MapLngLat;
@@ -89,6 +90,8 @@ ctx.plugin(MapService, {
   },
 });
 ```
+
+`controlLocale` 在每次挂载地图时求值：MapLibre 合并进 `locale` 选项、Mapbox v3 / 1.13 合并进 `mapOptions.locale`、OpenLayers 传给后端用于默认控件与 `.maputnik-ol-zoom` / `.maputnik-ol-debug` 浮层；显式 `mapOptions.locale` / `mapboxMapOptions.locale` 中的同名键优先。Mapbox GL JS 1.13 画布硬编码的 `aria-label="Map"` 会按 `Map.Title` 自动改写为本地化标题。
 
 ### 只读 getter
 
@@ -166,12 +169,13 @@ addControl(control: IControl, position?: ControlPosition): this;
 removeControl(control: IControl): this;
 addZoomControl(position?: ControlPosition, label?: string): this;
 removeZoomControl(): this;
-addNavigationControl(position?: ControlPosition, options?: NavigationControlOptions): this;
+addNavigationControl(position?: ControlPosition, options?: NavigationControlOptions, zoomLabel?: string): this;
 removeNavigationControl(): this;
 ```
 
-- 默认位置 `"top-right"`，缩放标签默认 `"Zoom:"`；`addNavigationControl` 会同时替换并添加配套的缩放文本控件。
-- OpenLayers 下添加/移除缩放与导航控件为安全 no-op（由 OL 自带默认控件处理）。
+- 默认位置 `"top-right"`，缩放标签默认 `"Zoom:"`；`addNavigationControl` 的第三个参数 `zoomLabel` 会同时设置配套缩放文本控件的标签，并替换已有导航控件。
+- `ZoomControl` 对中文全角冒号标签会去掉 flex 间距，中文显示为「缩放：13.00」；默认英文标签仍为 `Zoom: 13.00`。
+- OpenLayers 下不挂载 MapLibre 式缩放/导航按钮，`addZoomControl` / `addNavigationControl` 只同步 `.maputnik-ol-zoom` 覆盖层的缩放标签；OpenLayers 自带的缩放、旋转与版权按钮通过 `controlLocale` 写入中文 `title`/`aria-label`。
 
 ### 搜索
 
@@ -306,7 +310,7 @@ export class ZoomControl {
 export class OpenLayersBackend;
 ```
 
-`layerWatcherPlugin` 监听 `map/vectorlayers`，调用 `ctx.style.setMapSourceCatalog(analysis)`，把运行时探测到的 vector layers / 字段合并进 `sourceCatalog`。`ZoomControl` 在 `onAdd` 时生成 `${engine}-ctrl-zoom` 容器（`data-wd-key` 分别为 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom`），监听地图 `render` 更新缩放读数，`onRemove` 时解绑事件并移除节点。
+`layerWatcherPlugin` 监听 `map/vectorlayers`，调用 `ctx.style.setMapSourceCatalog(analysis)`，把运行时探测到的 vector layers / 字段合并进 `sourceCatalog`。`ZoomControl` 在 `onAdd` 时生成 `${engine}-ctrl-zoom` 容器（`data-wd-key` 分别为 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom`），监听地图 `render` 更新缩放读数，`onRemove` 时解绑事件并移除节点；`setLabel()` 会把中文全角冒号标签的容器 `gap` 置为 `0px` 以紧贴数值，切回英文标签时恢复样式表间距。
 
 ## 使用示例
 

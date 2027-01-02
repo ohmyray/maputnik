@@ -33,6 +33,7 @@ export interface MapServiceConfig {
   createOpenLayersBackend?: (callbacks: OpenLayersCallbacks) => OpenLayersBackendLike;
   mapOptions?: Partial<MapOptions>;              // MapLibre 初始化选项覆盖
   mapboxMapOptions?: Partial<MapboxMapOptions>;  // Mapbox 初始化选项覆盖
+  controlLocale?: () => Record<string, string>;  // 地图控件/覆盖层本地化文案工厂
   mapboxAccessToken?: string;                    // Mapbox v3 令牌回退
   previewBackgroundColor?: string;               // 空样式背景层颜色
   center?: MapLngLat;                            // 样式未定义 center 时的默认值
@@ -166,12 +167,13 @@ addControl(control, position?): this
 removeControl(control): this
 addZoomControl(position = "top-right", label = "Zoom:"): this
 removeZoomControl(): this
-addNavigationControl(position = "top-right", options?): this
+addNavigationControl(position = "top-right", options?, zoomLabel = "Zoom:"): this
 removeNavigationControl(): this
 ```
 
-- MapLibre / Mapbox 下内置 `ZoomControl`，分别带 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom` 键名，实时显示 `Zoom: xx.xx`。
-- OpenLayers 下 `addZoomControl` / `addNavigationControl` 为 no-op，由 OpenLayers 默认控件提供缩放与导航。
+- MapLibre / Mapbox 下内置 `ZoomControl`，分别带 `maplibre:ctrl-zoom` / `mapboxgl:ctrl-zoom` 键名，实时显示 `Zoom: xx.xx`（中文为「缩放：xx.xx」）。
+- `controlLocale` 会合并进 MapLibre / Mapbox 的 `locale`，并驱动 OpenLayers 默认控件的 `title`/`aria-label`、`.maputnik-ol-zoom` 与 `.maputnik-ol-debug` 标签；显式 `mapOptions.locale` / `mapboxMapOptions.locale` 优先。Mapbox GL JS 1.13 画布硬编码的 `aria-label="Map"` 会按 `Map.Title` 改写。
+- OpenLayers 下 `addZoomControl` / `addNavigationControl` 不挂载额外按钮，只同步 `.maputnik-ol-zoom` 覆盖层的缩放标签；缩放、旋转、版权按钮由 OpenLayers 默认控件提供并完成本地化。
 
 ### 搜索
 

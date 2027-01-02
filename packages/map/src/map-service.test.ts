@@ -260,6 +260,26 @@ describe("MapService（ctx.map）", () => {
     expect(views.at(-1)?.zoom).toBe(14.5);
   });
 
+  it("controlLocale 传给 MapLibre locale 选项并与显式 mapOptions.locale 合并", async () => {
+    const controlLocale = () => ({ "NavigationControl.ZoomIn": "放大", "Zoom:": "缩放：" });
+    const ml = makeCtx({ config: { controlLocale } });
+    await ml.ctx.map.attach(container());
+    expect(ml.receivedOptions[0].locale).toEqual({ "NavigationControl.ZoomIn": "放大", "Zoom:": "缩放：" });
+
+    const withExplicit = makeCtx({
+      config: {
+        controlLocale,
+        mapOptions: { locale: { "NavigationControl.ZoomIn": "自定义放大", "Extra.Key": "额外" } },
+      },
+    });
+    await withExplicit.ctx.map.attach(container());
+    expect(withExplicit.receivedOptions[0].locale).toEqual({
+      "NavigationControl.ZoomIn": "自定义放大",
+      "Zoom:": "缩放：",
+      "Extra.Key": "额外",
+    });
+  });
+
   it("空样式补预览背景层且不污染 StyleService；样式变化自动 setStyle 并使用 dirtyStyle", async () => {
     const { ctx, maps, receivedOptions } = makeCtx({ initialStyle: makeStyle([]) });
     await ctx.map.attach(container());

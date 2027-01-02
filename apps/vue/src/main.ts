@@ -15,7 +15,7 @@ import {
   getStyleUrlFromAddressbarAndRemoveItIfNeeded,
   loadStyleUrl,
 } from "@maputnik/core";
-import { UiService, layerEditorPlugin, layerListPlugin, vueCordisPlugin } from "@maputnik/vue-ui";
+import { UiService, layerEditorPlugin, layerListPlugin, mapControlLocale, vueCordisPlugin } from "@maputnik/vue-ui";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "mapbox-gl/dist/mapbox-gl.css";
 import "ol/ol.css";
@@ -57,6 +57,7 @@ async function bootstrap() {
   ctx.plugin(MapService, {
     mapboxAccessToken: import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || undefined,
     rendererVersion: import.meta.env.VITE_RENDERER_VERSION || undefined,
+    controlLocale: () => mapControlLocale(),
     mapboxGlEngines: {
       [MAPBOXGL_1_13_ENGINE_ID]: {
         scriptUrl: import.meta.env.VITE_MAPBOXGL_113_URL || undefined,

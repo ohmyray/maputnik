@@ -119,6 +119,11 @@ export interface MapServiceConfig {
   mapOptions?: Partial<MapOptions>;
   /** 传给 Mapbox GL Map 的额外初始化选项 */
   mapboxMapOptions?: Partial<MapboxMapOptions>;
+  /**
+   * 地图内置控件、交互提示与 OpenLayers 覆盖层的本地化文案工厂（如 MapLibre/Mapbox `locale` 选项）；
+   * 返回值与显式传入的 `mapOptions.locale` / `mapboxMapOptions.locale` 合并，后者优先。
+   */
+  controlLocale?: () => Record<string, string>;
   /** Mapbox GL 访问令牌回退值；样式 metadata `maputnik:mapbox_access_token` 优先 */
   mapboxAccessToken?: string;
   /** 空样式预览时的背景层颜色 */
@@ -844,6 +849,7 @@ export class MapService extends Service<MapServiceConfig> {
           center,
           zoom,
           debugToolbox: Boolean(this.debugOptions.debugToolbox),
+          locale: this.config.controlLocale?.(),
         });
       } catch (error) {
         if (token === this.attachToken) {
@@ -883,10 +889,14 @@ export class MapService extends Service<MapServiceConfig> {
       const scriptEngine = this.resolveMapboxScriptEngine(targetEngine.id);
       const mappedStyle = this.remapStyleForPreview(style);
       const rewritten = adaptStyleForMapbox(mappedStyle, targetEngine.id);
-      const mapOptions = {
+      const controlLocale = this.config.controlLocale?.();
+      const mapOptions: Record<string, any> = {
         ...(scriptEngine?.mapOptions ?? {}),
         ...(this.config.mapboxMapOptions ?? {}),
       };
+      if (controlLocale) {
+        mapOptions.locale = { ...controlLocale, ...(mapOptions.locale ?? {}) };
+      }
       const options = {
         ...mapOptions,
         container,
@@ -916,6 +926,12 @@ export class MapService extends Service<MapServiceConfig> {
           installMapbox113PmtilesSource(runtime.Style);
         }
         map = new runtime.Map(options) as unknown as GlMap;
+        // Mapbox GL JS 1.13 把画布的 aria-label 硬编码为英文 "Map"，locale 选项覆盖不到，这里按本地化标题修正
+        const localizedMapTitle = (options as any).locale?.["Map.Title"];
+        const mapCanvas = typeof (map as any).getCanvas === "function" ? (map as any).getCanvas() : undefined;
+        if (typeof localizedMapTitle === "string" && mapCanvas?.setAttribute) {
+          mapCanvas.setAttribute("aria-label", localizedMapTitle);
+        }
         this.mapboxRuntime = runtime;
         this.mapboxToken = nextMapboxToken;
       } catch (error) {
@@ -932,8 +948,10 @@ export class MapService extends Service<MapServiceConfig> {
       const mappedStyle = this.remapStyleForPreview(style);
       const rewritten = rewritePmtilesSources(mappedStyle, "native");
       const mapOptions = this.config.mapOptions ?? {};
+      const controlLocale = this.config.controlLocale?.();
       const options: MapOptions = {
         ...mapOptions,
+        ...(controlLocale ? { locale: { ...controlLocale, ...(mapOptions.locale ?? {}) } } : {}),
         container,
         style: rewritten.style as unknown as MapOptions["style"],
         center: center as unknown as LngLatLike,
@@ -1135,15 +1153,15 @@ export class MapService extends Service<MapServiceConfig> {
   }
 
   /** 添加导航控件（缩放文本 + 指北针 + 缩放按钮，默认右上角）；未挂载时安全 no-op。 */
-  addNavigationControl(position: ControlPosition = "top-right", options?: NavigationControlOptions): this {
+  addNavigationControl(position: ControlPosition = "top-right", options?: NavigationControlOptions, zoomLabel = "Zoom:"): this {
     if (this.ol) {
-      this.ol.addNavigationControl?.(position, options);
+      this.ol.addNavigationControl?.(position, options, zoomLabel);
       return this;
     }
     const map = this.map as any;
     if (!map || typeof map.addControl !== "function") return this;
     if (this.navControl) map.removeControl(this.navControl);
-    this.addZoomControl(position);
+    this.addZoomControl(position, zoomLabel);
     let control: unknown;
     if (this.activeRenderer === "mapboxgl") {
       if (!this.mapboxRuntime) return this;

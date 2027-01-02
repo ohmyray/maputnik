@@ -1,6 +1,7 @@
 import type { StyleSpecificationWithId } from "@maputnik/core";
 import { pmtilesResponseForUrl, rewritePmtilesSources } from "./pmtiles";
 import { handleOpenLayersKeyboardShortcut } from "./openlayers-keyboard";
+import { formatMapLabelValue } from "./zoom-control";
 import type {
   MapBounds,
   MapFeatureInfo,
@@ -33,7 +34,7 @@ export interface OpenLayersBackendLike {
   attach(
     container: HTMLElement,
     style: StyleSpecificationWithId,
-    options: { center: MapLngLat; zoom: number; debugToolbox?: boolean },
+    options: { center: MapLngLat; zoom: number; debugToolbox?: boolean; locale?: Record<string, string> },
   ): Promise<void> | void;
   detach(): void;
   setStyle(style: StyleSpecificationWithId): void;
@@ -53,7 +54,7 @@ export interface OpenLayersBackendLike {
   resize(): void;
   addZoomControl?(position: string, label?: string): void;
   removeZoomControl?(): void;
-  addNavigationControl?(position: string, options?: Record<string, any>): void;
+  addNavigationControl?(position: string, options?: Record<string, any>, zoomLabel?: string): void;
   removeNavigationControl?(): void;
   queryFeatures(geometry?: MapQueryGeometry, options?: { layers?: string[] }): MapFeatureInfo[];
   project(lngLat: any): MapPoint | null;
@@ -200,6 +201,8 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
   private applying = false;
   private applyAgain = false;
   private debugToolbox = false;
+  private locale: Record<string, string> = {};
+  private zoomLabel = "Zoom:";
   private zoomElement: HTMLElement | undefined;
   private debugElement: HTMLElement | undefined;
   private cursorElement: HTMLElement | undefined;
@@ -226,7 +229,7 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
   async attach(
     container: HTMLElement,
     style: StyleSpecificationWithId,
-    options: { center: MapLngLat; zoom: number; debugToolbox?: boolean },
+    options: { center: MapLngLat; zoom: number; debugToolbox?: boolean; locale?: Record<string, string> },
   ): Promise<void> {
     this.detach();
     const modules = await loadOlModules();
@@ -234,6 +237,8 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     this.geoJson = new modules.GeoJSON();
     this.container = container;
     this.debugToolbox = Boolean(options.debugToolbox);
+    this.locale = options.locale ?? {};
+    this.zoomLabel = this.locale["Zoom:"] ?? "Zoom:";
     this.layersById = indexStyleLayers(style);
 
     const view = new modules.OlView({
@@ -248,6 +253,7 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     });
     this.view = view;
     this.map = map;
+    this.applyControlLocalization();
 
     this.createOverlayElements(container);
     this.bindMapEvents(map);
@@ -524,16 +530,20 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
 
   /* ------------------------------ 控件（默认 OL 控件 + 文本覆盖层） ------------------------------ */
 
-  addZoomControl(_position: string, _label = "Zoom:"): void {
+  addZoomControl(_position: string, label = "Zoom:"): void {
     // React OpenLayers 版使用 OL 默认控件与 .maputnik-ol-zoom 文本，不挂载 MapLibre 控件
+    this.zoomLabel = label;
+    this.refreshZoomOverlay();
   }
 
   removeZoomControl(): void {
     // 无 MapLibre 缩放控件可移除
   }
 
-  addNavigationControl(_position: string, _options?: Record<string, any>): void {
-    // OL 默认自带 Zoom/Rotate/Attribution 控件
+  addNavigationControl(_position: string, _options?: Record<string, any>, zoomLabel = "Zoom:"): void {
+    // OL 默认自带 Zoom/Rotate/Attribution 控件，这里只同步缩放文本覆盖层的本地化标签
+    this.zoomLabel = zoomLabel;
+    this.refreshZoomOverlay();
   }
 
   removeNavigationControl(): void {
@@ -714,17 +724,17 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     debugElement.className = "maputnik-ol-debug";
     const cursorRow = doc.createElement("div");
     const cursorLabel = doc.createElement("label");
-    cursorLabel.textContent = "cursor: ";
+    cursorLabel.textContent = this.locale["Cursor:"] ?? "cursor: ";
     const cursorValue = doc.createElement("span");
     cursorRow.append(cursorLabel, cursorValue);
     const centerRow = doc.createElement("div");
     const centerLabel = doc.createElement("label");
-    centerLabel.textContent = "center: ";
+    centerLabel.textContent = this.locale["Center:"] ?? "center: ";
     const centerValue = doc.createElement("span");
     centerRow.append(centerLabel, centerValue);
     const rotationRow = doc.createElement("div");
     const rotationLabel = doc.createElement("label");
-    rotationLabel.textContent = "rotation: ";
+    rotationLabel.textContent = this.locale["Rotation:"] ?? "rotation: ";
     const rotationValue = doc.createElement("span");
     rotationRow.append(rotationLabel, rotationValue);
     debugElement.append(cursorRow, centerRow, rotationRow);
@@ -735,9 +745,32 @@ export class OpenLayersBackend implements OpenLayersBackendLike {
     if (this.debugToolbox) container.appendChild(debugElement);
   }
 
+  /** 本地化 OpenLayers 默认控件（缩放、旋转、版权按钮）的 title 与 aria-label。 */
+  private applyControlLocalization(): void {
+    const root = (this.map?.getViewport?.() ?? this.container) as HTMLElement | undefined;
+    if (!root) return;
+    const apply = (selector: string, key: string, fallback: string) => {
+      const label = this.locale[key] ?? fallback;
+      root.querySelectorAll?.(selector).forEach(el => {
+        el.setAttribute("title", label);
+        el.setAttribute("aria-label", label);
+      });
+    };
+    apply(".ol-zoom-in", "NavigationControl.ZoomIn", "Zoom in");
+    apply(".ol-zoom-out", "NavigationControl.ZoomOut", "Zoom out");
+    apply(".ol-rotate-reset", "Reset rotation", "Reset rotation");
+    apply(".ol-attribution button", "AttributionControl.ToggleAttribution", "Toggle attribution");
+  }
+
+  private refreshZoomOverlay(): void {
+    if (!this.zoomElement || !this.view) return;
+    const zoom = Number(this.view.getZoom?.() ?? 0);
+    this.zoomElement.textContent = formatMapLabelValue(this.zoomLabel, zoom.toFixed(2));
+  }
+
   private updateOverlay(snapshot: OpenLayersViewSnapshot): void {
     if (this.zoomElement) {
-      this.zoomElement.textContent = `Zoom: ${snapshot.zoom.toFixed(2)}`;
+      this.zoomElement.textContent = formatMapLabelValue(this.zoomLabel, snapshot.zoom.toFixed(2));
     }
     this.updateDebugToolbox();
   }

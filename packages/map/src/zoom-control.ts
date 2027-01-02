@@ -8,6 +8,11 @@ type ZoomControlMap = {
   getZoom(): number;
 };
 
+/** 拼接“标签 + 数值”控件文本：中文全角冒号后不留空格，英文默认标签保留 `Zoom: 13.00` 格式。 */
+export function formatMapLabelValue(label: string, value: string): string {
+  return label.endsWith("：") ? `${label}${value}` : `${label} ${value}`;
+}
+
 /**
  * 自定义缩放控件（对应 React 版 src/libs/zoomcontrol.ts）：
  * 显示 “Zoom: xx.xx” 文本并随地图渲染实时更新。
@@ -48,8 +53,10 @@ export class ZoomControl implements IControl {
   setLabel(label: string): void {
     this.label = label;
     if (!this.container) return;
+    // 中文全角冒号自带字面间距，清掉 flex gap，避免渲染成“缩放： 13.00”
+    this.container.style.gap = label.endsWith("：") ? "0px" : "";
     this.container.textContent = "";
-    this.container.appendChild(document.createTextNode(`${label} `));
+    this.container.appendChild(document.createTextNode(this.label.endsWith("：") ? this.label : `${this.label} `));
     this.textEl = document.createElement("span");
     this.container.appendChild(this.textEl);
     this.updateZoomLevel();

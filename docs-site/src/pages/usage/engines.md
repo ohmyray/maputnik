@@ -48,7 +48,7 @@ maputnik:renderer 内联版本后缀
 
 ### MapLibre GL JS（默认）
 
-- 默认 `hash: true`、`localIdeographFontFamily: false`，`transformRequest` 会把站内 `/` 相对路径补全为同源绝对地址；可通过 `MapService` 的 `mapOptions` 覆盖。
+- 默认 `hash: true`、`localIdeographFontFamily: false`，`transformRequest` 会把站内 `/` 相对路径补全为同源绝对地址；可通过 `MapService` 的 `mapOptions` 覆盖。`MapServiceConfig.controlLocale` 会与 `mapOptions.locale` 合并且后者优先，使画布 `aria-label`、缩放/指北针按钮与版权按钮的 `title`/`aria-label` 中文化。
 - 使用 `pmtiles` 协议加载 PMTiles：通过 `addProtocol("pmtiles")` 注册协议处理器，原始 `.pmtiles` URL 会自动归一化为 `pmtiles://`。
 - 缩放控件键名为 `maplibre:ctrl-zoom`。
 - debug 选项：瓦片边界、碰撞框、overdraw、maxZoom。
@@ -61,6 +61,7 @@ maputnik:renderer 内联版本后缀
 - 加载样式前会把 style-spec 的 `projection.type` 转成 Mapbox v3 规范的 `projection.name`（不支持的类型直接省略），不修改原始样式。
 - PMTiles：保留原始 `.pmtiles` URL，由 Mapbox 内置 PMTiles tile provider（从 Mapbox CDN 加载 `mapbox-gl-pmtiles-provider`）读取归档。
 - `mapbox://` 资源由 Mapbox GL JS 使用访问令牌直接加载。
+- `controlLocale` 合并进 `mapOptions.locale`，画布标题、缩放/指北针按钮、版权按钮与 Logo 链接的无障碍名称均中文化。
 
 ### Mapbox GL JS 1.13 本地 fork
 
@@ -68,6 +69,7 @@ maputnik:renderer 内联版本后缀
 - 默认脚本地址：`engines/mapbox-gl-1.13/mapbox-gl.js`；默认样式：`engines/mapbox-gl-1.13/mapbox-gl.css`。
 - 激活期间动态挂载带 `data-maputnik-engine="mapboxgl-1.13"` 的 `<link>`，切换版本或 `detach` 时移除。
 - 加载后会省略样式根级 `projection`（v1.13 不支持）。
+- 支持 `locale` 选项；`MapService` 会把 fork 硬编码的画布 `aria-label="Map"` 改写为 `Map.Title` 的本地化文案（中文「地图」），缩放/指北针/版权按钮与 Logo 链接同样中文化。
 - 可通过 `MapServiceConfig.mapboxGlEngines["mapboxgl-1.13"]` 覆盖 `scriptUrl`、`cssUrl`、`loader` 与 `mapOptions`；应用分别暴露 `VITE_MAPBOXGL_113_URL`、`VITE_MAPBOXGL_113_CSS_URL`。
 - PMTiles：创建地图前用 `Style.getSourceType/setSourceType` 包装内置 `vector` 源，主线程经 `pmtiles` 库读取 TileJSON 与瓦片字节，同时以 `params.data` 与 Blob URL 回退适配 fork 的 worker 预加载能力。
 - 缩放控件键名为 `mapboxgl:ctrl-zoom`。
@@ -83,8 +85,8 @@ maputnik:renderer 内联版本后缀
 
 - 通过 `ol-mapbox-style` 的 `apply` 重建图层；按 React 版节流 200ms 并串行应用样式，避免竞态。
 - 使用 `transformRequest` 为 `Source` / `Tiles` 返回合成 `Response`，使 PMTiles 也能在 OpenLayers 后端加载。
-- 相机方法中 `setPitch` 为 no-op（OpenLayers 视图不支持 pitch，保持 0）；`addZoomControl` / `addNavigationControl` 为安全 no-op，由 OpenLayers 自带默认控件。
-- 使用与 React 版一致的 `.maputnik-ol-zoom` 缩放文本浮层与 `.maputnik-ol-debug` 调试浮层（`debugToolbox`: cursor / center / rotation）。
+- 相机方法中 `setPitch` 为 no-op（OpenLayers 视图不支持 pitch，保持 0）；不挂载 MapLibre 式缩放/导航按钮，`addZoomControl` / `addNavigationControl` 只同步 `.maputnik-ol-zoom` 覆盖层的缩放标签；缩放、旋转与版权按钮由 OpenLayers 默认控件提供，`controlLocale` 会把它们的 `title`/`aria-label` 改写为「放大」「缩小」「重置旋转」「切换版权信息」。
+- 使用与 React 版一致的 `.maputnik-ol-zoom` 缩放文本浮层（中文「缩放：13.00」）与 `.maputnik-ol-debug` 调试浮层（`debugToolbox` 标签中文化为「光标：」「中心：」「旋转：」）。
 - 键盘导航由 `openlayers-keyboard.ts` 统一接管：地图容器设置 `tabindex="0"` 并可被 `m` 聚焦，`+`/`-`（含 `Shift` 双步长）缩放、方向键 100px 平移、`Shift+左右方向键` 旋转 ±15°；OpenLayers 默认键盘交互以 `defaults({ keyboard: false })` 关闭避免双触发；二维视图不支持 `Shift+上下` 俯仰，快捷键帮助弹窗同步隐藏俯仰项并显示说明。
 - 检查器模式在 OpenLayers 下禁用，并自动回到普通地图视图。
 

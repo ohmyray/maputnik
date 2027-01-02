@@ -359,8 +359,8 @@ onMounted(() => {
       resetPopup();
     }),
     ctx.on("map/ready", () => {
-      // MapLibre 重新挂载/渲染器切换后补齐导航控件；OpenLayers 后端为 no-op
-      ctx.map.addNavigationControl("top-right");
+      // MapLibre 重新挂载/渲染器切换后补齐导航控件；OpenLayers 后端只同步缩放文本标签
+      ctx.map.addNavigationControl("top-right", undefined, t("Zoom:"));
     }),
   ];
   if (previewEl.value && typeof ResizeObserver !== "undefined") {
@@ -371,7 +371,7 @@ onMounted(() => {
   }
   if (container.value) {
     void ctx.map.attach(container.value).then(() => {
-      ctx.map.addNavigationControl("top-right");
+      ctx.map.addNavigationControl("top-right", undefined, t("Zoom:"));
     });
   }
 });

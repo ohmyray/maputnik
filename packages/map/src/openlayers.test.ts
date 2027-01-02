@@ -31,7 +31,7 @@ class FakeOlBackend implements OpenLayersBackendLike {
   attached: { container: HTMLElement; style: any; options: any } | null = null;
   detached = 0;
   styles: any[] = [];
-  cameraCalls: Array<[string, any?, any?]> = [];
+  cameraCalls: Array<[string, any?, any?, any?]> = [];
   debugToolbox: boolean[] = [];
   queryResult: any[] = [];
   queryCalls: Array<[any, any?]> = [];
@@ -69,7 +69,7 @@ class FakeOlBackend implements OpenLayersBackendLike {
   resize() { this.cameraCalls.push(["resize"]); }
   addZoomControl(position: string, label?: string) { this.cameraCalls.push(["addZoomControl", position, label]); }
   removeZoomControl() { this.cameraCalls.push(["removeZoomControl"]); }
-  addNavigationControl(position: string, options?: any) { this.cameraCalls.push(["addNavigationControl", position, options]); }
+  addNavigationControl(position: string, options?: any, zoomLabel?: string) { this.cameraCalls.push(["addNavigationControl", position, options, zoomLabel]); }
   removeNavigationControl() { this.cameraCalls.push(["removeNavigationControl"]); }
   queryFeatures(geometry?: any, options?: any) {
     this.queryCalls.push([geometry, options]);
@@ -264,6 +264,15 @@ describe("MapService OpenLayers 后端", () => {
     ctx.map.detach();
     expect(secondOl.detached).toBe(1);
     expect(ctx.map.attached).toBe(false);
+  });
+
+  it("controlLocale 传给 OpenLayers 后端，导航控件同步缩放文本标签", async () => {
+    const labels = { "NavigationControl.ZoomIn": "放大", "Zoom:": "缩放：" };
+    const { ctx, backends } = setup(makeStyle("ol"), { controlLocale: () => labels });
+    await ctx.map.attach(document.createElement("div"));
+    expect(backends[0].attached?.options.locale).toEqual(labels);
+    ctx.map.addNavigationControl("top-right", undefined, "缩放：");
+    expect(backends[0].cameraCalls.at(-1)).toEqual(["addNavigationControl", "top-right", undefined, "缩放："]);
   });
 
   it("OpenLayers 后端工厂抛错时进入错误状态并清理容器", async () => {

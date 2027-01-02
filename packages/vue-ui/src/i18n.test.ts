@@ -7,6 +7,7 @@ import {
   t,
   zh,
 } from "./i18n";
+import { mapControlLocale } from "./map-control-locale";
 
 describe("Vue i18n", () => {
   it("内置与 React 版一致的简体中文语言列表和完整词典键", () => {
@@ -33,5 +34,24 @@ describe("Vue i18n", () => {
     expect(locale.value).toBe("zh");
     expect(setLanguage("zh")).toBe(true);
     expect(getLanguage()).toBe("zh");
+  });
+
+  it("地图控件与调试覆盖层文案表全部本地化且保留引擎键", () => {
+    const map = mapControlLocale();
+    expect(Object.keys(map)).toHaveLength(33);
+    expect(map["NavigationControl.ZoomIn"]).toBe("放大");
+    expect(map["NavigationControl.ZoomOut"]).toBe("缩小");
+    expect(map["NavigationControl.ResetBearing"]).toBe("拖动旋转地图，点击重置正北");
+    expect(map["AttributionControl.ToggleAttribution"]).toBe("切换版权信息");
+    expect(map["Map.Title"]).toBe("地图");
+    expect(map["LogoControl.Title"]).toBe("地图标志");
+    expect(map["Zoom:"]).toBe("缩放：");
+    expect(map["Cursor:"]).toBe("光标：");
+    expect(map["Center:"]).toBe("中心：");
+    expect(map["Rotation:"]).toBe("旋转：");
+    expect(map["Reset rotation"]).toBe("重置旋转");
+    for (const [key, value] of Object.entries(map)) {
+      expect(value, key).not.toBe(key);
+    }
   });
 });

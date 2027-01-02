@@ -55,6 +55,7 @@ class FakeMapboxMap {
   styleError: Error | null = null;
   queryError: Error | null = null;
   features: any[] = [];
+  readonly canvasAttrs: Record<string, string> = {};
   zoom: number;
   center: { lng: number; lat: number };
   bearing = 0;
@@ -89,6 +90,14 @@ class FakeMapboxMap {
 
   remove(): void {
     this.removed++;
+  }
+
+  getCanvas() {
+    return {
+      setAttribute: (name: string, value: string) => {
+        this.canvasAttrs[name] = value;
+      },
+    };
   }
 
   setStyle(style: any): void {
@@ -462,6 +471,45 @@ describe("MapService Mapbox GL 后端", () => {
     expect(noToken.maps).toHaveLength(0);
     expect(noToken.loader).not.toHaveBeenCalled();
     expect(noToken.ctx.map.error).toBe(MAPBOX_ACCESS_TOKEN_REQUIRED_ERROR);
+  });
+
+  it("controlLocale 合并进 Mapbox v3 与 1.13 的 locale 选项且显式配置优先", async () => {
+    const controlLocale = () => ({
+      "NavigationControl.ZoomIn": "放大",
+      "NavigationControl.ZoomOut": "缩小",
+      "Map.Title": "地图",
+      "Zoom:": "缩放：",
+    });
+    const v3 = setup({
+      config: {
+        controlLocale,
+        mapboxMapOptions: { locale: { "NavigationControl.ZoomIn": "自定义", "Map.Title": "自定义地图" } },
+      },
+    });
+    await v3.ctx.map.attach(document.createElement("div"));
+    expect(v3.maps[0].options.locale).toEqual({
+      "NavigationControl.ZoomIn": "自定义",
+      "NavigationControl.ZoomOut": "缩小",
+      "Map.Title": "自定义地图",
+      "Zoom:": "缩放：",
+    });
+    expect(v3.maps[0].canvasAttrs["aria-label"]).toBe("自定义地图");
+
+    const legacy = setup({
+      initialStyle: makeStyle({
+        "maputnik:renderer": "mapboxgl",
+        "maputnik:renderer_version": "1.13",
+      }),
+      config: { controlLocale },
+    });
+    await legacy.ctx.map.attach(document.createElement("div"));
+    expect(legacy.maps[0].options.locale).toEqual({
+      "NavigationControl.ZoomIn": "放大",
+      "NavigationControl.ZoomOut": "缩小",
+      "Map.Title": "地图",
+      "Zoom:": "缩放：",
+    });
+    expect(legacy.maps[0].canvasAttrs["aria-label"]).toBe("地图");
   });
 
   it("导航/缩放控件、调试选项、事件与查询均经过 ctx.map", async () => {
