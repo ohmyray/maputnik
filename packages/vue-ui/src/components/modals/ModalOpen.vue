@@ -5,6 +5,7 @@ import ModalShell from "./ModalShell.vue";
 import UrlInput from "../UrlInput.vue";
 import Icon from "../Icon.vue";
 import { t } from "../../i18n";
+import { formatJsonSyntaxError } from "../../style-error";
 
 /**
  * 打开样式弹窗（对应 React 版 ModalOpen.tsx）：
@@ -76,7 +77,13 @@ async function openFileText(text: string, label: string, handle?: FileSystemFile
   loading.value = true;
   loadingLabel.value = label;
   try {
-    const parsed = parseStyle(JSON.parse(text));
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch (err) {
+      throw new Error(formatJsonSyntaxError(err instanceof Error ? err.message : String(err)));
+    }
+    const parsed = parseStyle(json);
     if (id !== requestId) return;
     url.value = "";
     finish(parsed, handle);
@@ -99,9 +106,19 @@ async function loadFromUrl(target?: string) {
   loading.value = true;
   loadingLabel.value = raw;
   try {
-    const response = await fetch(raw, { mode: "cors", credentials: "same-origin" });
-    if (!response.ok) throw new Error(t("Failed to load style"));
-    const json = await response.json();
+    let response: Response;
+    try {
+      response = await fetch(raw, { mode: "cors", credentials: "same-origin" });
+    } catch {
+      throw new Error(t("Network request failed"));
+    }
+    if (!response.ok) throw new Error(`${t("Failed to load style")}（HTTP ${response.status}）`);
+    let json: unknown;
+    try {
+      json = await response.json();
+    } catch (err) {
+      throw new Error(formatJsonSyntaxError(err instanceof Error ? err.message : String(err)));
+    }
     if (id !== requestId) return;
     url.value = raw;
     finish(parseStyle(json));

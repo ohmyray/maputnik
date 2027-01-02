@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { formatStyleErrorMessage } from "../style-error";
 import {
   addFilterItem,
   checkIfSimpleFilter,
@@ -157,7 +158,7 @@ function onDeleteExpression() {
           />
         </FilterBlock>
         <div v-if="errors[`filter[${idx + 1}]`]" class="mut-inline-error">
-          {{ errors[`filter[${idx + 1}]`].message }}
+          {{ formatStyleErrorMessage(errors[`filter[${idx + 1}]`].message) }}
         </div>
       </div>
 

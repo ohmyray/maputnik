@@ -32,6 +32,10 @@ describe("formatMapErrorText", () => {
 
   it("未知错误与空值保持原样", () => {
     expect(formatMapErrorText("style boom", t)).toBe("style boom");
+    expect(formatMapErrorText('layers[1]: source "missing-source" not found', t))
+      .toBe('layers[1]: 找不到数据源 "missing-source"');
+    expect(formatMapErrorText('layers[1].paint.fill-color: color expected, "notacolor" found', t))
+      .toBe('layers[1].paint.fill-color: 无效的颜色值 "notacolor"');
     expect(formatMapErrorText("AJAXError: unexpected", t)).toBe("AJAXError: unexpected");
     expect(formatMapErrorText("", t)).toBe("");
     expect(formatMapErrorText(null, t)).toBe("");

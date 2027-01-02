@@ -10,6 +10,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { formatJsonForEditor, lintByType } from "@maputnik/core";
 import type { FieldSpec, LintType, TextDiagnostic } from "@maputnik/core";
 import { codeEditorPhrases } from "../code-editor-phrases";
+import { formatJsonSyntaxError, formatStyleErrorMessage } from "../style-error";
 
 /**
  * JSON / 表达式代码编辑器（CodeMirror 6 封装，对应 React 版 InputJson.tsx）。
@@ -58,7 +59,7 @@ function toDiagnostics(list: TextDiagnostic[]): Diagnostic[] {
     from: item.from,
     to: Math.max(item.to, item.from),
     severity: item.severity,
-    message: item.message,
+    message: formatStyleErrorMessage(item.message),
   }));
 }
 
@@ -66,7 +67,9 @@ function runLinter(target: EditorView): Diagnostic[] {
   const text = target.state.doc.toString();
   if (props.optional && text.trim() === "") return [];
   const jsonErrors = jsonParseLinter()(target);
-  if (jsonErrors.length > 0) return jsonErrors;
+  if (jsonErrors.length > 0) {
+    return jsonErrors.map(error => ({ ...error, message: formatJsonSyntaxError(error.message) }));
+  }
   return toDiagnostics(lintByType(text, props.lintType, props.fieldSpec));
 }
 

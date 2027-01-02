@@ -11,6 +11,7 @@ import {
   ModalShortcuts,
   ModalSources,
   t,
+  formatStyleErrorMessage,
   useCordis,
   useStyleState,
 } from "@maputnik/vue-ui";
@@ -367,10 +368,10 @@ onBeforeUnmount(() => {
           v-for="(error, idx) in errors"
           :key="`error-${idx}`"
           class="mut-app__message maputnik-message-panel-error"
-          :title="error.message"
+          :title="formatStyleErrorMessage(error.message)"
         >
           <template v-if="error.parsed?.type === 'layer'">
-            {{ t("Layer") }} <span>{{ layerIdLabel(error) }}</span>: {{ error.parsed.data.message ?? error.message }}
+            {{ t("Layer") }} <span>{{ layerIdLabel(error) }}</span>：{{ formatStyleErrorMessage(error.parsed.data.message ?? error.message) }}
             <template v-if="state.selectedLayerIndex.value !== error.parsed.data.index">
               &nbsp;&mdash;&nbsp;
               <button
@@ -380,7 +381,7 @@ onBeforeUnmount(() => {
               >{{ t("switch to layer") }}</button>
             </template>
           </template>
-          <template v-else>{{ error.message }}</template>
+          <template v-else>{{ formatStyleErrorMessage(error.message) }}</template>
         </p>
       </template>
       <template v-if="infos.length > 0">

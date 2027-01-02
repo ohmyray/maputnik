@@ -148,7 +148,7 @@ Vue 版编辑器沿用 Maputnik 的经典三栏布局，交互、无障碍属性
 
 ## 语言与无障碍
 
-- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（641 个 key，覆盖 10 种图层全部 99 个字段标签），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
+- 界面文案通过 `@maputnik/vue-ui` 的 `t()` 读取，当前内置简体中文词典（752 个 key，覆盖 10 种图层全部 99 个字段标签），语言选择器位于工具栏 `nav:language` / `maputnik-lang-select`。
 - 工具栏右侧 `toolbar-theme-toggle` 可在浅色与深色主题间切换，偏好保存在 `localStorage` 的 `maputnik:vue:theme`；首次访问跟随系统 `prefers-color-scheme`，深色主题同步覆盖弹窗、CodeMirror 代码编辑器与地图控件。
 - 工具栏提供键盘跳转链接：`root:skip:layer-list`、`root:skip:layer-editor`、`root:skip:map-view`，分别跳到图层列表、图层编辑器与地图预览。
 - 主要交互控件都有 `aria-label`、`aria-expanded`、`aria-current` 等属性；`FieldBlock` 会把可见字段标签自动通过 `aria-labelledby` 关联到主体内未显式命名的输入框/下拉框/文本域，因此设置、数据源、添加图层、调试、导出、全局状态与图层编辑器中的原生控件都具备可访问名称。

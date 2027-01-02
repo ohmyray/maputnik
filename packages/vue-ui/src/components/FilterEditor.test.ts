@@ -60,11 +60,16 @@ describe("FilterEditor", () => {
     ]);
   });
 
-  it("展示 `filter[idx+1]` 对应的子过滤器错误", () => {
+  it("展示 `filter[idx+1]` 对应的子过滤器错误，并中文化 style-spec 错误", () => {
     const wrapper = mountFilter({
       errors: { "filter[1]": { message: "expected string for kind" } },
     });
     expect(wrapper.find(".mut-inline-error").text()).toBe("expected string for kind");
+
+    const localized = mountFilter({
+      errors: { "filter[1]": { message: "string expected, number found" } },
+    });
+    expect(localized.find(".mut-inline-error").text()).toBe("需要字符串，实际为数字");
   });
 
   it("点击 ƒ(x) 把简单过滤器升级为表达式，并切换到表达式编辑器", async () => {

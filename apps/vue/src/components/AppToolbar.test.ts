@@ -352,6 +352,8 @@ describe("AppToolbar", () => {
     expect(ctx.style.layers).toHaveLength(6);
     const toast = wrapper.find("[data-wd-key='toolbar-toast']");
     expect(toast.text()).toContain("导入失败");
+    expect(toast.text()).toContain("JSON 格式");
+    expect(toast.text()).not.toContain("Unexpected");
     expect(toast.classes()).toContain("is-error");
   });
 });

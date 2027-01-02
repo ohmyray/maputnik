@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Icon, downloadText, mapSettingsTitleKey, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
+import { Icon, downloadText, formatJsonSyntaxError, mapSettingsTitleKey, setLanguage, t, useCordis, useStyleState } from "@maputnik/vue-ui";
 import { exportBaseName, rendererFromMetadata, serializeExportStyle } from "@maputnik/core";
 import pkg from "../../../../package.json";
 import logoUrl from "../assets/maputnik-logo.svg";
@@ -108,7 +108,12 @@ async function onFileChange(event: Event) {
   if (!file) return;
   try {
     const text = await file.text();
-    const parsed = JSON.parse(text);
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      throw new Error(formatJsonSyntaxError(err instanceof Error ? err.message : String(err)));
+    }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error(t("Style must be a JSON object"));
     }

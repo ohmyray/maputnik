@@ -52,6 +52,19 @@ describe("FieldBlock", () => {
     expect(wrapper.find(".mut-field__error").text()).toBe("Expected number");
   });
 
+  it("将 style-spec 校验错误本地化展示，未知消息保持原样", () => {
+    const translated = mount(FieldBlock, {
+      props: { label: "颜色", error: 'color expected, "not-a-color" found' },
+    });
+    expect(translated.classes()).toContain("mut-field--error");
+    expect(translated.find(".mut-field__error").text()).toBe('无效的颜色值 "not-a-color"');
+
+    const fallback = mount(FieldBlock, {
+      props: { label: "未知", error: "some new upstream message" },
+    });
+    expect(fallback.find(".mut-field__error").text()).toBe("some new upstream message");
+  });
+
   it("wide 为 true 时附加 wide 修饰类", () => {
     const wrapper = mount(FieldBlock, { props: { label: "X", wide: true } });
     expect(wrapper.classes()).toContain("mut-field--wide");

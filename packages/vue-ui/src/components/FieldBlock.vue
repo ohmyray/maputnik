@@ -4,6 +4,7 @@ import type { FieldSpec } from "@maputnik/core";
 import SpecDoc from "./SpecDoc.vue";
 import HighlightText from "./HighlightText.vue";
 import { t } from "../i18n";
+import { formatStyleErrorMessage } from "../style-error";
 
 const props = withDefaults(defineProps<{
   label?: string;
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<{
 });
 
 const showDoc = ref(false);
+const displayError = computed(() => props.error ? formatStyleErrorMessage(props.error) : "");
 const docButtonLabel = computed(() => {
   const base = showDoc.value ? t("Close property documentation") : t("Open property documentation");
   return props.label ? `${base}：${props.label}` : base;
@@ -92,7 +94,7 @@ watch(() => props.label, () => bindFieldLabels());
     <div class="mut-field__body">
       <slot />
     </div>
-    <div v-if="error" class="mut-field__error" role="alert">{{ error }}</div>
+    <div v-if="displayError" class="mut-field__error" role="alert">{{ displayError }}</div>
     <div v-if="showDoc && fieldSpec?.doc" class="mut-field__doc">
       <SpecDoc :field-spec="fieldSpec" />
     </div>

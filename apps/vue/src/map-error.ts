@@ -1,3 +1,5 @@
+import { formatStyleErrorMessage } from "@maputnik/vue-ui";
+
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 const AJAX_ERROR = /^AJAXError:\s*(.*?)\s*\((\d+)\):\s*(.+)$/i;
@@ -5,7 +7,8 @@ const FAILED_FETCH = /^Failed to fetch(?:\s+(.+))?$/i;
 
 /**
  * 把 MapLibre / Mapbox GL JS 的常见网络与瓦片加载错误折算为可读中文提示，
- * 同时保留 HTTP 状态码与请求 URL；无法识别的错误原样返回，避免丢失真实诊断信息。
+ * 同时保留 HTTP 状态码与请求 URL；样式校验类错误复用 vue-ui 的本地化规则；
+ * 无法识别的错误原样返回，避免丢失真实诊断信息。
  *
  * 覆盖的原始形态：
  * - `AJAXError: Failed to fetch (0): <url>`（MapLibre 网络失败，状态码 0）
@@ -47,5 +50,5 @@ export function formatMapErrorText(
       : translate("Network request failed");
   }
 
-  return raw;
+  return formatStyleErrorMessage(raw, translate);
 }

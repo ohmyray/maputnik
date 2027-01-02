@@ -627,6 +627,38 @@ describe("ModalOpen", () => {
       expect(wrapper.emitted("open")).toBeUndefined();
     }
   });
+
+  it("本地 JSON 语法错误、网络失败、HTTP 错误与远程 JSON 解析错误均给出中文提示", async () => {
+    const wrapper = mount(ModalOpen);
+    const input = wrapper.find("[data-wd-key='modal:open.file.input']");
+    const badFile = new File(["{not valid"], "bad.json", { type: "application/json" });
+    Object.defineProperty(input.element, "files", { value: [badFile], configurable: true });
+    await input.trigger("change");
+    await flushPromises();
+    const fileError = wrapper.find("[data-wd-key='modal:open.error']").text();
+    expect(fileError).toContain("JSON 格式");
+    expect(fileError).not.toContain("Unexpected");
+    expect(fileError).not.toContain("Unexpected end");
+
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    const urlInput = wrapper.find("[data-wd-key='modal:open.url.input']");
+    await urlInput.setValue("https://example.com/unreachable.json");
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("网络请求失败"));
+    expect(wrapper.find("[data-wd-key='modal:open.error']").text()).not.toContain("Failed to fetch");
+
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) } as unknown as Response)));
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("加载样式失败（HTTP 404）"));
+
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => { throw new SyntaxError("Unexpected end of JSON input"); },
+    } as unknown as Response)));
+    await wrapper.find("[data-wd-key='modal:open.url.button']").trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("[data-wd-key='modal:open.error']").text()).toContain("JSON 格式无效：内容意外结束"));
+  });
 });
 
 describe("ModalExport", () => {

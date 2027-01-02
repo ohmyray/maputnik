@@ -80,8 +80,11 @@ describe("App 外壳", () => {
     expect(status.text()).toContain("图层 'water'");
     const items = wrapper.findAll(".maputnik-message-panel-error");
     expect(items.length).toBeGreaterThan(0);
-    expect(items[0].text()).toContain("water");
+    expect(items[0].text()).toContain("图层 'water'：");
+    expect(items[0].text()).toContain('无效的颜色值 "not-a-color"');
     expect(items[0].text()).toContain("切换到图层");
+    expect(items[0].attributes("title")).toContain("无效的颜色值");
+    expect(status.text()).not.toContain("color expected");
 
     expect(ctx.style.selectedLayerIndex).toBe(0);
     await items[0].find(".maputnik-message-panel__switch-button").trigger("click");
@@ -122,7 +125,8 @@ describe("App 外壳", () => {
     const wrapper = mountApp(ctx);
     ctx.style.changeLayerProperty(1, "paint", "fill-color", "not-a-color");
     await wrapper.vm.$nextTick();
-    expect(wrapper.find(".maputnik-message-panel-error").text()).toContain("图层 'water'");
+    expect(wrapper.find(".maputnik-message-panel-error").text()).toContain("图层 'water'：");
+    expect(wrapper.find(".maputnik-message-panel-error").text()).toContain('无效的颜色值 "not-a-color"');
     expect(wrapper.find(".maputnik-message-panel-error").text()).toContain("切换到图层");
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
