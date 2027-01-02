@@ -131,6 +131,7 @@ function onBlur() {
       :field-spec="fieldSpec"
       :model-value="modelValue as any"
       :highlight-query="highlightQuery ?? ''"
+      :error="errorMessage"
       @update:model-value="onChange"
       @convert-to-data="makeData"
       @convert-to-expression="makeExpr"
@@ -144,6 +145,7 @@ function onBlur() {
       :model-value="modelValue as any"
       :highlight-query="highlightQuery ?? ''"
       :property-options="propertyOptions ?? []"
+      :error="errorMessage"
       @update:model-value="onChange"
       @convert-to-expression="makeExpr"
     />

@@ -21,6 +21,7 @@ import Icon from "./Icon.vue";
 import HighlightText from "./HighlightText.vue";
 import { enumOptionLabel } from "../labels";
 import { t } from "../i18n";
+import { formatStyleErrorMessage } from "../style-error";
 import AutocompleteInput from "./AutocompleteInput.vue";
 
 /**
@@ -34,6 +35,8 @@ const props = defineProps<{
   fieldSpec: FieldSpec;
   modelValue: DataFunctionValue;
   highlightQuery?: string;
+  /** 当前字段的校验错误（保留嵌套子路径），面板内直接展示 */
+  error?: string;
   /** 当前图层 source 的属性名候选，用于 property 输入自动补全 */
   propertyOptions?: string[];
 }>();
@@ -45,6 +48,7 @@ const emit = defineEmits<{
 
 const baseSpec = styleSpec["function"].base as FieldSpec;
 const label = computed(() => t(labelFromFieldName(props.fieldName)));
+const displayError = computed(() => (props.error ? formatStyleErrorMessage(props.error) : ""));
 const currentType = computed(() => props.modelValue?.type ?? getFieldFunctionType(props.fieldSpec));
 const functionTypes = computed(() => getDataFunctionTypes(props.fieldSpec));
 const stops = computed(() => props.modelValue?.stops);
@@ -154,6 +158,7 @@ function onAddStop() {
 <template>
   <fieldset class="mut-function">
     <legend><HighlightText :text="label" :query="highlightQuery ?? ''" /><code v-if="highlightQuery" class="mut-function__key">{{ fieldName }}</code></legend>
+    <div v-if="displayError" class="mut-field__error mut-function__error" role="alert">{{ displayError }}</div>
 
     <div class="mut-function__row" data-wd-key="function-type">
       <label class="mut-function__label">{{ t("Function") }}</label>

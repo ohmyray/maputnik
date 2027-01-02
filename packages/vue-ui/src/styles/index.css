@@ -484,6 +484,7 @@
   font-size: 11px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .mut-field__doc {
@@ -839,6 +840,7 @@
   color: var(--mut-danger);
   font-size: 11px;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .mut-filter-add {

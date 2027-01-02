@@ -17,6 +17,7 @@ import NumberInput from "./NumberInput.vue";
 import HighlightText from "./HighlightText.vue";
 import { enumOptionLabel } from "../labels";
 import { t } from "../i18n";
+import { formatStyleErrorMessage } from "../style-error";
 
 /**
  * zoom 函数面板（对应 React 版 ZoomProperty.tsx）：
@@ -28,6 +29,8 @@ const props = defineProps<{
   fieldSpec: FieldSpec;
   modelValue: ZoomFunctionValue;
   highlightQuery?: string;
+  /** 当前字段的校验错误（保留嵌套子路径），面板内直接展示 */
+  error?: string;
 }>();
 
 const emit = defineEmits<{
@@ -39,6 +42,7 @@ const emit = defineEmits<{
 const baseSpec = styleSpec["function"].base as FieldSpec;
 const functionTypes = computed(() => getZoomFunctionTypes(props.fieldSpec));
 const label = computed(() => t(labelFromFieldName(props.fieldName)));
+const displayError = computed(() => (props.error ? formatStyleErrorMessage(props.error) : ""));
 const stops = computed(() => props.modelValue?.stops ?? []);
 
 // 与 React 版 ZoomProperty 的 stop refs 一致：每行持有稳定 key，停靠点按 zoom
@@ -101,6 +105,7 @@ function onAddStop() {
 <template>
   <fieldset class="mut-function">
     <legend><HighlightText :text="label" :query="highlightQuery ?? ''" /><code v-if="highlightQuery" class="mut-function__key">{{ fieldName }}</code></legend>
+    <div v-if="displayError" class="mut-field__error mut-function__error" role="alert">{{ displayError }}</div>
 
     <div class="mut-function__row" data-wd-key="function-type">
       <label class="mut-function__label">{{ t("Function") }}</label>

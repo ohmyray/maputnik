@@ -85,6 +85,55 @@ describe("validate 纯逻辑", () => {
     expect(messages.some(m => m === "font-faces.constructor: string or array expected, object found")).toBe(true);
   });
 
+  it("嵌套校验错误路径归一化到字段 key 并保留子路径", () => {
+    const mapped = mapValidationErrors(undefined, [
+      { message: "layers[1].layout.text-size.stops[0][0]: number expected, string found" },
+      { message: 'layers[0].paint.fill-opacity[3][1]: Unknown variable "y".' },
+      { message: 'layers[0].filter[1][0]: Unknown expression "bogus".' },
+    ]);
+    expect(mapped[0].parsed).toEqual({
+      type: "layer",
+      data: {
+        index: 1,
+        key: "layout.text-size",
+        message: "stops[0][0]: number expected, string found",
+      },
+    });
+    expect(mapped[1].parsed).toEqual({
+      type: "layer",
+      data: {
+        index: 0,
+        key: "paint.fill-opacity",
+        message: '[3][1]: Unknown variable "y".',
+      },
+    });
+    expect(mapped[2].parsed).toEqual({
+      type: "layer",
+      data: {
+        index: 0,
+        key: "filter[1]",
+        message: '[0]: Unknown expression "bogus".',
+      },
+    });
+    expect(mapped[0].message).toBe("layers[1].layout.text-size.stops[0][0]: number expected, string found");
+  });
+
+  it("同一字段的多个嵌套错误按子路径合并，重复消息只保留一次", () => {
+    const mapped = mapValidationErrors(undefined, [
+      { message: "layers[0].layout.text-size.stops[0][0]: number expected, string found" },
+      { message: "layers[0].layout.text-size.stops[1][0]: number expected, string found\nIf you intended to use a categorical function, specify `\"type\": \"categorical\"`." },
+      { message: "layers[0].layout.text-size.stops[1][0]: number expected, string found\nIf you intended to use a categorical function, specify `\"type\": \"categorical\"`." },
+      { message: 'layers[0].filter[1][0]: Unknown expression "bogus".' },
+      { message: 'layers[0].filter[1][1]: Unknown expression "other".' },
+      { message: 'layers[0].filter[1][1]: Unknown expression "other".' },
+    ]);
+    const errors = collectLayerErrors(mapped, 0);
+    expect(errors["layout.text-size"].message).toBe(
+      "stops[0][0]: number expected, string found\nstops[1][0]: number expected, string found\nIf you intended to use a categorical function, specify `\"type\": \"categorical\"`.",
+    );
+    expect(errors["filter[1]"].message).toBe('[0]: Unknown expression "bogus".\n[1]: Unknown expression "other".');
+  });
+
   it("mapValidationErrors 保留未解析的原始消息", () => {
     const mapped = mapValidationErrors(undefined, [{ message: "something else" }]);
     expect(mapped).toEqual([{ message: "something else" }]);

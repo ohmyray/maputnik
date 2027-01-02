@@ -73,6 +73,21 @@ describe("formatStyleErrorMessage 样式校验错误中文化", () => {
       .not.toMatch(/array<string>|number|string/);
   });
 
+  it("逐行翻译合并后的字段多条错误并保留子路径", () => {
+    expect(formatStyleErrorMessage(
+      "stops[0][0].value: number expected, string found\nIf you intended to use a categorical function, specify `\"type\": \"categorical\"`.\nstops[1][1]: number expected, string found",
+    )).toBe(
+      "stops[0][0].value: 需要数字，实际为字符串\n如需使用分类函数，请指定 `\"type\": \"categorical\"`。\nstops[1][1]: 需要数字，实际为字符串",
+    );
+  });
+
+  it("翻译 rgba 通道越界错误", () => {
+    expect(formatStyleErrorMessage("Invalid rgba value [300, 0, 0, 1]: 'r', 'g', and 'b' must be between 0 and 255."))
+      .toBe("无效的 rgba 值 [300, 0, 0, 1]：红、绿、蓝通道必须在 0 到 255 之间");
+    expect(formatStyleErrorMessage("Invalid rgba value [0, 0, 0, 2]: 'a' must be between 0 and 1."))
+      .toBe("无效的 rgba 值 [0, 0, 0, 2]：透明度通道必须在 0 到 1 之间");
+  });
+
   it("翻译表达式解析、插值与替换函数的补充错误", () => {
     expect(formatStyleErrorMessage('redFactor: In "sources.r": "redFactor" is only valid when "encoding" is set to "custom". Default encoding found'))
       .toBe('redFactor: 在 "sources.r" 中，仅当 "encoding" 设置为 "custom" 时才能使用 "redFactor"。当前编码：默认');

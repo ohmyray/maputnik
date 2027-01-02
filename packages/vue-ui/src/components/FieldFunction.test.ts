@@ -145,6 +145,24 @@ describe("FieldFunction", () => {
     expect(expression[0]).toBe("interpolate");
   });
 
+  it("zoom / 数据函数面板内联展示保留子路径的字段校验错误", () => {
+    const errors = { "paint.fill-color": { message: "stops[0][0]: number expected, string found" } };
+    const zoomWrapper = mountField({ stops: [[6, "#ff0000"], [10, "#0000ff"]] }, { errors });
+    expect(zoomWrapper.find(".mut-function__error").text()).toBe("stops[0][0]: 需要数字，实际为字符串");
+
+    const dataValue = {
+      type: "exponential",
+      property: "kind",
+      default: "#ff0000",
+      stops: [
+        [{ zoom: 0, value: 0 }, "#ff0000"],
+        [{ zoom: 10, value: 1 }, "#0000ff"],
+      ],
+    };
+    const dataWrapper = mountField(dataValue, { errors });
+    expect(dataWrapper.find(".mut-function__error").text()).toBe("stops[0][0]: 需要数字，实际为字符串");
+  });
+
   it("表达式值渲染 ExpressionProperty：撤销（get → identity）与删除（回退默认值）", async () => {
     const wrapper = mountField(["get", "kind"]);
     expect(wrapper.find(".json-editor-stub").exists()).toBe(true);

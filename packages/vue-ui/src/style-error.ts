@@ -107,6 +107,9 @@ const CATEGORICAL_HINT = '\nIf you intended to use a categorical function, speci
 function formatStyleErrorDetail(text: string, translate: Translate): string {
   let m: RegExpMatchArray | null;
 
+  if (text === CATEGORICAL_HINT || text === CATEGORICAL_HINT.slice(1)) {
+    return translate('If you intended to use a categorical function, specify `"type": "categorical"`.');
+  }
   if (text.endsWith(CATEGORICAL_HINT)) {
     const head = text.slice(0, -CATEGORICAL_HINT.length);
     return `${formatStyleErrorDetail(head, translate)}\n${translate('If you intended to use a categorical function, specify `"type": "categorical"`.')}`;
@@ -368,6 +371,12 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
   if ((m = text.match(/^Invalid rgba value (.+): expected an array containing either three or four numeric values\.$/))) {
     return translate("Invalid rgba value {value}: expected an array containing either three or four numeric values.", { value: m[1] });
   }
+  if ((m = text.match(/^Invalid rgba value (.+): 'r', 'g', and 'b' must be between 0 and 255\.$/))) {
+    return translate("Invalid rgba value {value}: 'r', 'g', and 'b' must be between 0 and 255.", { value: m[1] });
+  }
+  if ((m = text.match(/^Invalid rgba value (.+): 'a' must be between 0 and 1\.$/))) {
+    return translate("Invalid rgba value {value}: 'a' must be between 0 and 1.", { value: m[1] });
+  }
   if ((m = text.match(/^Array index out of bounds: (-?\d+) < 0\.$/))) {
     return translate("Array index out of bounds: {index} < 0.", { index: m[1] });
   }
@@ -514,6 +523,13 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
  */
 export function formatStyleErrorMessage(message: string, translate: Translate = t): string {
   if (!message) return message;
+  if (message.includes("\n")) {
+    // 字段内联错误会把同一字段的多条错误用换行合并，逐行翻译并保留各自子路径。
+    return message
+      .split("\n")
+      .map(line => (line.trim() ? formatStyleErrorMessage(line, translate) : line))
+      .join("\n");
+  }
   const pathMatch = message.match(/^((?:[A-Za-z_$][A-Za-z0-9_$-]*|\[\d+\])(?:(?:\.[A-Za-z0-9_$-]+)|(?:\[\d+\]))*):\s+([\s\S]+)$/);
   if (pathMatch) {
     const [, path, detail] = pathMatch;

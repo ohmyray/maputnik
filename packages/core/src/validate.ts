@@ -67,10 +67,27 @@ export function mapValidationErrors(
       };
     }
 
-    const layerMatch = message.match(/layers\[(\d+)\]\.(?:(\S+)\.)?(\S+): (.*)/);
+    // 校验错误路径可能嵌套到 stops / 表达式参数 / 嵌套过滤器：
+    // -(layout|paint).<prop>.stops[0][0] / <prop>[3][1] 归一为字段 key，剩余路径保留在消息里；
+    // - filter[1][0] 归一为具体过滤器行的 key `filter[1]`，剩余路径保留在消息里。
+    const layerMatch = message.match(/^layers\[(\d+)\]\.([^:]+): ([\s\S]*)$/);
     if (layerMatch) {
-      const [, index, group, property, propMessage] = layerMatch;
-      const key = (group && property) ? [group, property].join(".") : property;
+      const [, index, rawPath, rawMessage] = layerMatch;
+      let key = rawPath;
+      let propMessage = rawMessage;
+      const fieldMatch = rawPath.match(/^(paint|layout)\.([A-Za-z0-9_-]+)(.*)$/);
+      const filterMatch = rawPath.match(/^filter(\[\d+\])(.*)$/);
+      if (fieldMatch) {
+        const [, group, property, rest] = fieldMatch;
+        key = `${group}.${property}`;
+        const suffix = rest.replace(/^\./, "");
+        if (suffix) propMessage = `${suffix}: ${rawMessage}`;
+      } else if (filterMatch) {
+        const [, filterIndex, rest] = filterMatch;
+        key = `filter${filterIndex}`;
+        const suffix = rest.replace(/^\./, "");
+        if (suffix) propMessage = `${suffix}: ${rawMessage}`;
+      }
       return {
         message,
         parsed: {
@@ -213,9 +230,20 @@ export function collectLayerErrors(errors: MappedError[], layerIndex: number): M
       error.parsed.type === "layer" &&
       error.parsed.data.index === layerIndex
     ) {
-      errorData[error.parsed.data.key] = {
-        message: error.parsed.data.message,
-      };
+      const { key, message } = error.parsed.data;
+      const existing = errorData[key];
+      if (!existing) {
+        errorData[key] = { message };
+      } else {
+        // 同一字段可能有多个停止点/子路径错误，全部保留供字段内联展示；
+        // 错误消息自身可能包含换行（如分类函数提示），按完整消息边界去重。
+        const merged = existing.message;
+        const duplicate = merged === message
+          || merged.startsWith(`${message}\n`)
+          || merged.endsWith(`\n${message}`)
+          || merged.includes(`\n${message}\n`);
+        if (!duplicate) existing.message += `\n${message}`;
+      }
     }
   }
   return errorData;
