@@ -2,29 +2,94 @@ import { t } from "./i18n";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-/** 把 style-spec 的类型名（number/string/array...）转成中文；未知类型保持原样。 */
+/** 按顶层分隔符拆分类型文本，避免切开 `array<string, 2>` 这类泛型类型。 */
+function splitTopLevel(text: string, separator: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "<" || ch === "(") depth++;
+    else if (ch === ">" || ch === ")") depth = Math.max(0, depth - 1);
+    else if (ch === separator && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map(part => part.trim());
+}
+
+/** 把 style-spec 的类型名（number/string/array<string, 2>...）转成中文；未知类型保持原样。 */
 function translateType(token: string, translate: Translate): string {
   const normalized = token.trim().replace(/^["']|["']$/g, "");
   if (!normalized) return token.trim();
+  const arrayMatch = normalized.match(/^array<([\s\S]+)>$/);
+  if (arrayMatch) {
+    const parts = splitTopLevel(arrayMatch[1], ",");
+    const inner = translateType(parts[0], translate);
+    if (parts.length > 1 && /^\d+$/.test(parts[1])) {
+      return translate("style-error.type.arrayOfLength", { type: inner, length: parts[1] });
+    }
+    return translate("style-error.type.arrayOf", { type: inner });
+  }
   const key = `style-error.type.${normalized}`;
   const translated = translate(key);
   return translated === key ? token.trim() : translated;
 }
 
-/** 翻译可能由 `or` / 逗号连接的类型短语，如 `string or array`。 */
+/** 翻译可能由 `or` / 逗号连接的类型短语，如 `string or array`、`array<string>, number`。 */
 function translateTypePhrase(phrase: string, translate: Translate): string {
   const trimmed = phrase.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) return "";
   const wholeKey = `style-error.type.${trimmed}`;
   const whole = translate(wholeKey);
   if (whole !== wholeKey) return whole;
-  return trimmed
-    .split(/(\s+or\s+|,\s*)/)
-    .map((part) => {
-      if (/^\s+or\s+$/.test(part)) return "或";
-      if (/^,\s*$/.test(part)) return "、";
-      return translateType(part, translate);
-    })
+
+  const tokens: string[] = [];
+  let buffer = "";
+  let depth = 0;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === "<" || ch === "(") depth++;
+    else if (ch === ">" || ch === ")") depth = Math.max(0, depth - 1);
+    if (depth === 0 && ch === ",") {
+      if (buffer.trim()) tokens.push(buffer.trim());
+      buffer = "";
+      tokens.push("、");
+      while (i + 1 < trimmed.length && /\s/.test(trimmed[i + 1])) i++;
+      continue;
+    }
+    if (depth === 0 && /\s/.test(ch)) {
+      const rest = trimmed.slice(i);
+      const orMatch = rest.match(/^\s+or\s+/);
+      if (orMatch) {
+        if (buffer.trim()) tokens.push(buffer.trim());
+        buffer = "";
+        tokens.push("或");
+        i += orMatch[0].length - 1;
+        continue;
+      }
+    }
+    buffer += ch;
+  }
+  if (buffer.trim()) tokens.push(buffer.trim());
+  return tokens
+    .map(token => (token === "、" || token === "或" ? token : translateType(token, translate)))
     .join("");
+}
+
+/** 翻译 `get` 这类复合表达式的重载签名列表，如 `(string) | (string, object)`。 */
+function translateSignatureList(text: string, translate: Translate): string {
+  const signatures = splitTopLevel(text, "|");
+  return signatures.map((signature) => {
+    const wrapped = signature.match(/^\(([\s\S]*)\)$/);
+    if (!wrapped) return translateTypePhrase(signature, translate);
+    const args = wrapped[1].trim();
+    if (!args) return "（）";
+    const translatedArgs = splitTopLevel(args, ",").map(arg => translateTypePhrase(arg, translate));
+    return `（${translatedArgs.join("，")}）`;
+  }).join(" | ");
 }
 
 function translateExpectedPhrase(phrase: string, translate: Translate): string {
@@ -37,8 +102,15 @@ function translateExpectedPhrase(phrase: string, translate: Translate): string {
   return translateTypePhrase(trimmed, translate);
 }
 
+const CATEGORICAL_HINT = '\nIf you intended to use a categorical function, specify `"type": "categorical"`.';
+
 function formatStyleErrorDetail(text: string, translate: Translate): string {
   let m: RegExpMatchArray | null;
+
+  if (text.endsWith(CATEGORICAL_HINT)) {
+    const head = text.slice(0, -CATEGORICAL_HINT.length);
+    return `${formatStyleErrorDetail(head, translate)}\n${translate('If you intended to use a categorical function, specify `"type": "categorical"`.')}`;
+  }
 
   // 基础类型 / 长度 / 范围 / 枚举
   if ((m = text.match(/^color expected, (".*") found$/))) {
@@ -124,6 +196,16 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
   if ((m = text.match(/^layer "(.+)" specifies a line-gradient, which requires a GeoJSON source with `lineMetrics` enabled\.$/))) {
     return translate("layer \"{layer}\" specifies a line-gradient, which requires a GeoJSON source with `lineMetrics` enabled.", { layer: m[1] });
   }
+  if ((m = text.match(/^layer "(.+)" redundantly specifies "resampling" and "raster-resampling" paint properties, but only one is allowed\. It is advised to use "resampling"\.$/))) {
+    return translate('layer "{layer}" redundantly specifies "resampling" and "raster-resampling" paint properties, but only one is allowed. It is advised to use "resampling".', { layer: m[1] });
+  }
+  if ((m = text.match(/^In "([^"]+)": "([^"]+)" is only valid when "encoding" is set to "custom"\. (.+) encoding found$/))) {
+    return translate('In "{scope}": "{property}" is only valid when "encoding" is set to "custom". {encoding} encoding found', {
+      scope: m[1],
+      property: m[2],
+      encoding: m[3] === "Default" ? translate("style-error.encodingDefault") : m[3],
+    });
+  }
 
   // glyphs / sprite / 其他样式级校验
   if ((m = text.match(/^"glyphs" url must include a "(.+)" token$/))) {
@@ -184,6 +266,121 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
   }
 
   // 表达式与函数
+  if (text === 'Expected an array with at least one element. If you wanted a literal array, use ["literal", []].') {
+    return translate('Expected an array with at least one element. If you wanted a literal array, use ["literal", []].');
+  }
+  if (text === 'Bare objects invalid. Use ["literal", {...}] instead.') {
+    return translate('Bare objects invalid. Use ["literal", {...}] instead.');
+  }
+  if (text === "'undefined' value invalid. Use null instead.") {
+    return translate("'undefined' value invalid. Use null instead.");
+  }
+  if ((m = text.match(/^invalid value of type "([^"]+)"$/))) {
+    return translate('invalid value of type "{type}"', { type: translateType(m[1], translate) });
+  }
+  if ((m = text.match(/^'(literal|semiliteral|distance|within)' expression requires exactly one argument, but found (\d+) instead\.$/))) {
+    return translate('"{name}" expression requires exactly one argument, but found {actual} instead.', { name: m[1], actual: m[2] });
+  }
+  if ((m = text.match(/^'(distance|within)' expression requires valid geojson object that contains polygon geometry type\.$/))) {
+    return translate('"{name}" expression requires valid geojson object that contains polygon geometry type.', { name: m[1] });
+  }
+  if (text === "'var' expression requires exactly one string literal argument.") {
+    return translate("'var' expression requires exactly one string literal argument.");
+  }
+  if ((m = text.match(/^Unknown variable "([^"]+)"\. Make sure "([^"]+)" has been bound in an enclosing "let" expression before using it\.$/))) {
+    return translate('Unknown variable "{name}". Make sure "{name}" has been bound in an enclosing "let" expression before using it.', { name: m[1] });
+  }
+  if (text === "Variable names must contain only alphanumeric characters or '_'.") {
+    return translate("Variable names must contain only alphanumeric characters or '_'.");
+  }
+  if (text === "Branch labels must be numbers or strings.") {
+    return translate("Branch labels must be numbers or strings.");
+  }
+  if (text === "Branch labels must be unique.") {
+    return translate("Branch labels must be unique.");
+  }
+  if (text === "Numeric branch labels must be integer values.") {
+    return translate("Numeric branch labels must be integer values.");
+  }
+  if (text === "Global state property must be defined.") {
+    return translate("Global state property must be defined.");
+  }
+  if (text === "Collator options argument must be an object.") {
+    return translate("Collator options argument must be an object.");
+  }
+  if (text === "NumberFormat options argument must be an object.") {
+    return translate("NumberFormat options argument must be an object.");
+  }
+  if (text === "NumberFormat options `currency` and `unit` are mutually exclusive") {
+    return translate("NumberFormat options `currency` and `unit` are mutually exclusive");
+  }
+  if (text === "Cannot use collator to compare non-string types.") {
+    return translate("Cannot use collator to compare non-string types.");
+  }
+  if ((m = text.match(/^Unknown interpolation type (.+)$/))) {
+    return translate("Unknown interpolation type {type}", { type: m[1] });
+  }
+  if (text === "Exponential interpolation requires a numeric base.") {
+    return translate("Exponential interpolation requires a numeric base.");
+  }
+  if (text === "Cubic bezier interpolation requires four numeric arguments with values between 0 and 1.") {
+    return translate("Cubic bezier interpolation requires four numeric arguments with values between 0 and 1.");
+  }
+  if ((m = text.match(/^Input\/output pairs for "(interpolate|step)" expressions must be defined using literal numeric values \(not computed expressions\) for the input values\.$/))) {
+    return translate('Input/output pairs for "{op}" expressions must be defined using literal numeric values (not computed expressions) for the input values.', { op: m[1] });
+  }
+  if ((m = text.match(/^Input\/output pairs for "(interpolate|step)" expressions must be arranged with input values in strictly ascending order\.$/))) {
+    return translate('Input/output pairs for "{op}" expressions must be arranged with input values in strictly ascending order.', { op: m[1] });
+  }
+  if ((m = text.match(/^Type (.+) is not interpolatable\.$/))) {
+    return translate("Type {type} is not interpolatable.", { type: translateType(m[1], translate) });
+  }
+  if (text === 'The item type argument of "array" must be one of string, number, boolean') {
+    return translate('The item type argument of "array" must be one of string, number, boolean');
+  }
+  if (text === 'The length argument to "array" must be a positive integer literal') {
+    return translate('The length argument to "array" must be a positive integer literal');
+  }
+  if (text === "First argument must be an image or text section.") {
+    return translate("First argument must be an image or text section.");
+  }
+  if (text === "Formatted text type must be 'string', 'value', 'image' or 'null'.") {
+    return translate("Formatted text type must be 'string', 'value', 'image' or 'null'.");
+  }
+  if (text === '"pitch", "bearing" and "distance-from-camera" expressions are only supported in symbol layer filters.') {
+    return translate('"pitch", "bearing" and "distance-from-camera" expressions are only supported in symbol layer filters.');
+  }
+  if (text === '"zoom" expression may only be used as input to a top-level "step" or "interpolate" expression.') {
+    return translate('"zoom" expression may only be used as input to a top-level "step" or "interpolate" expression.');
+  }
+  if (text === 'Only one zoom-based "step" or "interpolate" subexpression may be used in an expression.') {
+    return translate('Only one zoom-based "step" or "interpolate" subexpression may be used in an expression.');
+  }
+  if (text === "No image name provided.") {
+    return translate("No image name provided.");
+  }
+  if ((m = text.match(/^Could not parse (\w+) from value '([\s\S]*)'$/))) {
+    return translate("Could not parse {kind} from value '{value}'", { kind: translateType(m[1], translate), value: m[2] });
+  }
+  if ((m = text.match(/^Could not convert (.+) to number\.$/))) {
+    return translate("Could not convert {value} to number.", { value: m[1] });
+  }
+  if ((m = text.match(/^Invalid rgba value (.+): expected an array containing either three or four numeric values\.$/))) {
+    return translate("Invalid rgba value {value}: expected an array containing either three or four numeric values.", { value: m[1] });
+  }
+  if ((m = text.match(/^Array index out of bounds: (-?\d+) < 0\.$/))) {
+    return translate("Array index out of bounds: {index} < 0.", { index: m[1] });
+  }
+  if ((m = text.match(/^Array index out of bounds: (-?\d+) > (-?\d+)\.$/))) {
+    return translate("Array index out of bounds: {index} > {max}.", { index: m[1], max: m[2] });
+  }
+  if ((m = text.match(/^Expected arguments for "(.+)" to be \(string, string\) or \(number, number\), but found \(([^,]+), ([^)]+)\) instead\.$/))) {
+    return translate('Expected arguments for "{op}" to be (string, string) or (number, number), but found ({a}, {b}) instead.', {
+      op: m[1],
+      a: translateType(m[2], translate),
+      b: translateType(m[3], translate),
+    });
+  }
   if ((m = text.match(/^Unknown expression "(.+)"\. If you wanted a literal array, use \["literal", \[\.\.\.\]\]\.$/))) {
     return translate('Unknown expression "{op}". If you wanted a literal array, use ["literal", [...]].', { op: m[1] });
   }
@@ -238,9 +435,9 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
       actual: translateTypePhrase(m[1], translate),
     });
   }
-  if ((m = text.match(/^Expected arguments of type (.+), but found \((.+)\) instead\.$/))) {
+  if ((m = text.match(/^Expected arguments of type (.+), but found \((.*)\) instead\.$/))) {
     return translate("Expected arguments of type {expected}, but found ({actual}) instead.", {
-      expected: translateTypePhrase(m[1], translate),
+      expected: translateSignatureList(m[1], translate),
       actual: translateTypePhrase(m[2], translate),
     });
   }
@@ -317,7 +514,7 @@ function formatStyleErrorDetail(text: string, translate: Translate): string {
  */
 export function formatStyleErrorMessage(message: string, translate: Translate = t): string {
   if (!message) return message;
-  const pathMatch = message.match(/^([A-Za-z_$][A-Za-z0-9_$-]*(?:\.[A-Za-z0-9_$-]+|\[\d+\])*):\s+([\s\S]+)$/);
+  const pathMatch = message.match(/^((?:[A-Za-z_$][A-Za-z0-9_$-]*|\[\d+\])(?:(?:\.[A-Za-z0-9_$-]+)|(?:\[\d+\]))*):\s+([\s\S]+)$/);
   if (pathMatch) {
     const [, path, detail] = pathMatch;
     return `${path}: ${formatStyleErrorDetail(detail, translate)}`;

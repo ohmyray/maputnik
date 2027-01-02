@@ -61,7 +61,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 
 每个字段由 `FieldBlock.vue` 包装：标签、文档折叠按钮（`field-doc-button-<label>`，无障碍名称与 `title` 为「展开属性文档：字段名」/「收起属性文档：字段名」，随展开状态同步）、操作插槽、错误提示与主体插槽。可见标签带稳定 id，并自动为插槽内未显式命名的 `input` / `select` / `textarea` 写入 `aria-labelledby`（已有 `aria-label` / `aria-labelledby`、被 `<label>` 包裹或 hidden 的控件不覆盖；动态控件由 `MutationObserver` 补齐）。文档内容来自 `SpecDoc.vue`：内联 Markdown 链接/代码/加粗、枚举值说明、SDK 支持表与 Learn more 链接。
 
-设置弹窗的投影（「未定义 / 墨卡托 / 地球 / 垂直透视」）与光源锚点（「无值 / 地图 / 视口」）、调试弹窗开关（「显示瓦片边界 / 显示碰撞框 / 显示过度绘制检查 / 调试工具箱」）、数据源/添加图层占位符、数据源类型与切片方案、打开样式画廊「空白样式」、全局状态空态说明及 CodeMirror 折叠/搜索面板提示均已中文化；CodeMirror 搜索面板内按 Escape 仅关闭搜索面板，不关闭所在弹窗。
+设置弹窗的投影（「未定义 / 墨卡托 / 地球 / 垂直透视」）与光源锚点（「无值 / 地图 / 视口」）、调试弹窗开关（「显示瓦片边界 / 显示碰撞框 / 显示过度绘制检查 / 调试工具箱」）、数据源/添加图层占位符、数据源类型与切片方案、打开样式画廊「空白样式」、全局状态空态说明及 CodeMirror 折叠/搜索面板提示均已中文化；CodeMirror 搜索面板内按 Escape 仅关闭搜索面板，不关闭所在弹窗。校验栏、字段内联错误与代码编辑器语义诊断中的 style-spec/表达式/函数错误统一经 `formatStyleErrorMessage()` 中文化；第二十五轮补齐参数化数组与重载签名、表达式解析/插值/变量/分支、format、pitch/bearing 相机上下文、raster-dem 自定义编码与 resampling 冲突等模板，保留原始错误路径与关键标识符。
 
 ## 函数与表达式
 

@@ -29,11 +29,13 @@ npm run vue:build
 | `@maputnik/core` | 11 | 94 |
 | `@maputnik/cordis` | 2 | 23 |
 | `@maputnik/map` | 8 | 88 |
-| `@maputnik/vue-ui` | 28 | 220 |
+| `@maputnik/vue-ui` | 28 | 223 |
 | `@maputnik/vue-app` | 10 | 65 |
-| **合计** | **59** | **490** |
+| **合计** | **59** | **493** |
 
 任何用例数减少或新增失败都需要在提交说明中解释原因。新增测试后同步更新本表、[测试策略与 React 对齐](/design/testing/) 与 `packages/README.md`。
+
+第二十五轮回归（17 项检查）：校验错误栏与字段内联错误显示中文模板——raster-dem 自定义编码提示、`raster-dem` 数据源对应的「山体阴影 / 颜色浮雕」图层类型名、`resampling` 与 `raster-resampling` 冲突说明、格式化文本错误、无效颜色值、`get` 重载签名「参数类型需要为（字符串） | （字符串，对象），实际为（）」、分支标签重复/非整数、插值严格升序与 pitch 相机上下文错误均无英文模板残留；代码编辑器对未知变量、分类函数多行提示与 `get` 签名显示中文诊断；0 页面异常。
 
 ## 运行单个测试
 
