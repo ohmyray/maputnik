@@ -111,8 +111,8 @@ function onLiteralChange(value: unknown) {
   <div class="mut-spec-field" :data-wd-key="fieldWdKey">
     <FontListInput
       v-if="isFontProperty"
-      :model-value="Array.isArray(modelValue) ? modelValue.map(String) : undefined"
-      :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default.map(String) : undefined"
+      :model-value="modelValue === undefined ? undefined : Array.isArray(modelValue) ? modelValue : []"
+      :default-value="Array.isArray(fieldSpec.default) ? fieldSpec.default.filter((font: unknown): font is string => typeof font === 'string') : undefined"
       :fonts="stringSuggestions"
       :aria-label="ariaLabel"
       :data-wd-key="dataWdKey"
@@ -235,7 +235,7 @@ function onLiteralChange(value: unknown) {
       <input
         class="mut-input"
         type="text"
-        :value="modelValue ?? ''"
+        :value="typeof modelValue === 'string' ? modelValue : ''"
         :list="stringSuggestions.length ? listId : undefined"
         :placeholder="fieldSpec.default !== undefined ? String(fieldSpec.default) : t('No value')"
         :aria-label="ariaLabel"

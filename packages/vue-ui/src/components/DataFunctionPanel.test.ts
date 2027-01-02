@@ -215,6 +215,86 @@ describe("DataFunctionPanel", () => {
     expect(toolboxButtons[0].attributes("data-wd-key")).toBe("convert-to-expression");
   });
 
+  it("畸形数据函数：属性、停靠点 zoom 与分类输入值、字符串输出不显示 [object Object]，编辑后写回合法值", async () => {
+    const malformed = {
+      type: "categorical",
+      property: { x: 1 },
+      default: { x: 1 },
+      stops: [
+        [{ zoom: { x: 1 }, value: { x: 1 } }, { x: 1 }],
+        [{ zoom: 0, value: "b" }, "#00ff00"],
+      ],
+    } as any;
+    const wrapper = mountPanel(malformed, colorSpec);
+    const values = wrapper.findAll("input").map(input => (input.element as HTMLInputElement).value);
+    expect(values).not.toContain("[object Object]");
+    expect(values.some(value => value.includes("[object Object]"))).toBe(false);
+    const property = wrapper.find("[data-wd-key='function-property'] input");
+    expect((property.element as HTMLInputElement).value).toBe("");
+    expect(wrapper.findAll(".mut-stops-table tbody tr")[0].findAll("input").map(input => (input.element as HTMLInputElement).value))
+      .toEqual(["", "", ""]);
+    await property.setValue("kind");
+    expect((wrapper.emitted("update:modelValue")!.at(-1)![0] as any).property).toBe("kind");
+    wrapper.unmount();
+
+    const zoomWrapper = mountPanel({
+      type: "categorical",
+      property: "kind",
+      default: "#000000",
+      stops: [
+        [{ zoom: { x: 1 }, value: "a" }, "#000000"],
+        [{ zoom: 0, value: "b" }, "#ffffff"],
+      ],
+    } as any, colorSpec);
+    const zoomInput = zoomWrapper.findAll(".mut-stops-table tbody tr")[0].find(".mut-number-input");
+    expect((zoomInput.element as HTMLInputElement).value).toBe("");
+    await zoomInput.setValue("2");
+    const zoomEmitted = zoomWrapper.emitted("update:modelValue")!.at(-1)![0] as any;
+    expect(zoomEmitted.stops.find((stop: any) => stop[0].value === "a")[0].zoom).toBe(2);
+    zoomWrapper.unmount();
+
+    const inputWrapper = mountPanel({
+      type: "categorical",
+      property: "kind",
+      default: "#000000",
+      stops: [
+        [{ zoom: 0, value: { x: 1 } }, "#000000"],
+        [{ zoom: 0, value: "b" }, "#ffffff"],
+      ],
+    } as any, colorSpec);
+    const categoricalInput = inputWrapper.findAll(".mut-stops-table tbody tr")[0].findAll("input")[1];
+    expect((categoricalInput.element as HTMLInputElement).value).toBe("");
+    await categoricalInput.setValue("alpha");
+    const inputEmitted = inputWrapper.emitted("update:modelValue")!.at(-1)![0] as any;
+    expect(inputEmitted.stops.find((stop: any) => stop[1] === "#000000")[0].value).toBe("alpha");
+    inputWrapper.unmount();
+
+    const stringSpec = getFieldSpec(styleSpec, "symbol", "text-field");
+    const stringWrapper = mountPanel({
+      type: "categorical",
+      property: "kind",
+      default: { x: 1 },
+      stops: [
+        [{ zoom: 0, value: "a" }, 42],
+        [{ zoom: 0, value: "b" }, { x: 1 }],
+      ],
+    } as any, stringSpec);
+    const stringValues = stringWrapper.findAll("input").map(input => (input.element as HTMLInputElement).value);
+    expect(stringValues.some(value => value.includes("[object Object]"))).toBe(false);
+    const stringRows = stringWrapper.findAll(".mut-stops-table tbody tr");
+    expect((stringRows[0].findAll("input")[2].element as HTMLInputElement).value).toBe("");
+    expect((stringRows[1].findAll("input")[2].element as HTMLInputElement).value).toBe("");
+    stringWrapper.unmount();
+  });
+
+  it("identity 数据函数携带畸形 stops / property 时不渲染停靠点表格或 [object Object]", () => {
+    const wrapper = mountPanel({ type: "identity", property: { x: 1 }, stops: "bad" } as any);
+    expect(wrapper.find(".mut-stops-table").exists()).toBe(false);
+    expect((wrapper.find("[data-wd-key='function-property'] input").element as HTMLInputElement).value).toBe("");
+    const values = wrapper.findAll("input").map(input => (input.element as HTMLInputElement).value);
+    expect(values.some(value => value.includes("[object Object]"))).toBe(false);
+  });
+
   it("点击转换为表达式派发 convert-to-expression", async () => {
     const wrapper = mountPanel();
     await wrapper.find("[data-wd-key='convert-to-expression']").trigger("click");

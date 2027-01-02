@@ -198,6 +198,25 @@ describe("SpecValueInput", () => {
     expect(wrapper.emitted("update:modelValue")![0]).toEqual(["Arial Unicode MS Regular"]);
   });
 
+  it("string / formatted：数字、布尔、对象等畸形值不显示为文本，编辑后写回字符串", async () => {
+    for (const bad of [42, true, { x: 1 }, ["a"]] as const) {
+      const wrapper = mount(SpecValueInput, {
+        props: { modelValue: bad as any, fieldSpec: { type: "formatted", default: "名称" }, fieldName: "text-field" },
+      });
+      const input = wrapper.find("input[type='text']");
+      expect((input.element as HTMLInputElement).value).toBe("");
+      expect(input.attributes("placeholder")).toBe("名称");
+    }
+    const editable = mount(SpecValueInput, {
+      props: { modelValue: 42, fieldSpec: { type: "string" }, fieldName: "name" },
+    });
+    const input = editable.find("input[type='text']");
+    expect((input.element as HTMLInputElement).value).toBe("");
+    expect(input.attributes("placeholder")).toBe("无值");
+    await input.setValue("新名称");
+    expect(editable.emitted("update:modelValue")![0]).toEqual(["新名称"]);
+  });
+
   it("未知/复杂类型退化为 JSON 字面量输入框，仅提交合法 JSON", async () => {
     const wrapper = mount(SpecValueInput, {
       props: { modelValue: { a: 1 }, fieldSpec: { type: "unknown-complex" } },

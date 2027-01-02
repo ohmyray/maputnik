@@ -35,6 +35,26 @@ describe("对齐 React InputSpec 的输入控件", () => {
     expect(controlled.emitted("update:modelValue")!.at(-1)).toEqual([[5, 2]]);
   });
 
+  it("ArrayInput：定长数组中的畸形元素按空槽处理，不显示 [object Object]，编辑后写回干净数组", async () => {
+    const strings = mount(ArrayInput, {
+      props: { modelValue: ["a", { x: 1 }, 42], length: 3, type: "string" },
+    });
+    const inputs = strings.findAll("input");
+    expect(inputs.map(input => (input.element as HTMLInputElement).value)).toEqual(["a", "", ""]);
+    await inputs[1].setValue("b");
+    expect(strings.emitted("update:modelValue")!.at(-1)).toEqual([undefined]);
+    await inputs[2].setValue("c");
+    expect(strings.emitted("update:modelValue")!.at(-1)).toEqual([["a", "b", "c"]]);
+
+    const numbers = mount(ArrayInput, {
+      props: { modelValue: [{ x: 1 }, 2], length: 2, type: "number" },
+    });
+    const numberInputs = numbers.findAll(".mut-number-input");
+    expect(numberInputs.map(input => (input.element as HTMLInputElement).value)).toEqual(["", "2"]);
+    await numberInputs[0].setValue("1");
+    expect(numbers.emitted("update:modelValue")!.at(-1)).toEqual([[1, 2]]);
+  });
+
   it("DynamicArrayInput：按类型追加/删除，删空发送 undefined，maxLength 限制添加", async () => {
     const wrapper = mount(DynamicArrayInput, {
       props: { modelValue: [1, 2], type: "number" },

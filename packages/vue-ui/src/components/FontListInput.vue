@@ -9,7 +9,7 @@ import { t } from "../i18n";
  * 每项使用组合框给出 `ctx.spec.fonts`（通过 fieldSpec.values 传入）的候选列表。
  */
 const props = withDefaults(defineProps<{
-  modelValue?: string[];
+  modelValue?: unknown[];
   defaultValue?: string[];
   fonts?: string[];
   ariaLabel?: string;
@@ -29,14 +29,16 @@ const emit = defineEmits<{
 
 const rows = ref<string[]>([]);
 
-function normalize(value: string[] | undefined): string[] {
+function normalize(value: unknown[] | undefined): string[] {
   // 与 React InputFont 一致：未显式设置 text-font 时，以规范默认字体栈作为初始列表。
+  // 数组里的非字符串项属于畸形数据，显示为空行，避免把 42 / true 伪装成字体名；
+  // 任一次编辑都会过滤空行并写回干净的字符串数组。
   const source = Array.isArray(value)
     ? value
     : Array.isArray(props.defaultValue)
       ? props.defaultValue
       : [];
-  const list = source.map(font => String(font));
+  const list = source.map(font => typeof font === "string" ? font : "");
   if (list.length === 0 || list[list.length - 1] !== "") list.push("");
   return list;
 }

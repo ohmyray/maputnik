@@ -325,7 +325,7 @@ function useCurrentView() {
       <h3>{{ t("Terrain") }}</h3>
       <div class="mut-form-grid">
         <FieldBlock :label="t('Terrain source')" :field-spec="spec.terrain?.source ?? {}">
-          <input class="mut-input" type="text" :value="terrain.source ?? ''" data-wd-key="modal:settings.maputnik:terrain_source" @change="onSectionText('terrain', 'source', $event)" />
+          <input class="mut-input" type="text" :value="typeof terrain.source === 'string' ? terrain.source : ''" data-wd-key="modal:settings.maputnik:terrain_source" @change="onSectionText('terrain', 'source', $event)" />
         </FieldBlock>
         <FieldBlock :label="t('Terrain exaggeration')" :field-spec="spec.terrain?.exaggeration ?? {}">
           <NumberInput :model-value="typeof terrain.exaggeration === 'number' ? terrain.exaggeration : undefined" :default-value="fieldDefault(spec.terrain?.exaggeration)" data-wd-key="modal:settings.terrain-exaggeration" @update:model-value="setSectionNumber('terrain', 'exaggeration', $event)" />

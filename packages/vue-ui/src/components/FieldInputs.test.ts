@@ -57,6 +57,17 @@ describe("FontListInput", () => {
     expect(wrapper.emitted("update:modelValue")!.at(-1))
       .toEqual([["Arial Unicode MS Regular", "Noto Sans"]]);
   });
+  it("畸形字体数组中的非字符串项显示为空行，编辑后写回纯字符串数组", async () => {
+    const wrapper = mount(FontListInput, {
+      props: { modelValue: ["Arial", 42, true, { x: 1 }] as any, fonts: ["Arial", "Noto Sans"] },
+    });
+    const inputs = wrapper.findAll("input");
+    expect(inputs.map(input => (input.element as HTMLInputElement).value)).toEqual(["Arial", "", "", ""]);
+    expect(wrapper.findAll("input").map(input => (input.element as HTMLInputElement).value).join(" ")).not.toContain("[object Object]");
+
+    await inputs[1].setValue("Noto Sans");
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([["Arial", "Noto Sans"]]);
+  });
 });
 
 describe("SpritePicker", () => {
@@ -128,6 +139,40 @@ describe("SpecValueInput 字体与图标属性分派", () => {
     expect(inputs).toHaveLength(3);
     expect((inputs[0].element as HTMLInputElement).value).toBe("Open Sans Regular");
     expect((inputs[1].element as HTMLInputElement).value).toBe("Arial Unicode MS Regular");
+  });
+
+  it("text-font：非数组与混合原始值不伪装成字体名，编辑后写回字符串数组", async () => {
+    const ctx = createTestContext();
+    const mixed = mountWithCordis(SpecValueInput, ctx, {
+      props: {
+        modelValue: ["Arial", 42, true] as any,
+        fieldSpec: { type: "array", value: "string", values: ctx.spec.fonts },
+        fieldName: "text-font",
+      },
+    });
+    const mixedInputs = mixed.findAll("input");
+    expect(mixedInputs.map(input => (input.element as HTMLInputElement).value)).toEqual(["Arial", "", ""]);
+    await mixedInputs[1].setValue("Noto Sans");
+    expect(mixed.emitted("update:modelValue")!.at(-1)).toEqual([["Arial", "Noto Sans"]]);
+
+    const scalar = mountWithCordis(SpecValueInput, ctx, {
+      props: {
+        modelValue: 42 as any,
+        fieldSpec: {
+          type: "array",
+          value: "string",
+          values: ctx.spec.fonts,
+          default: ["Open Sans Regular", "Arial Unicode MS Regular"],
+        },
+        fieldName: "text-font",
+      },
+    });
+    const scalarInputs = scalar.findAll("input");
+    expect(scalarInputs).toHaveLength(1);
+    expect((scalarInputs[0].element as HTMLInputElement).value).toBe("");
+    expect((scalarInputs[0].element as HTMLInputElement).value).not.toBe("Open Sans Regular");
+    await scalarInputs[0].setValue("Noto Sans");
+    expect(scalar.emitted("update:modelValue")!.at(-1)).toEqual([["Noto Sans"]]);
   });
 
   it("icon-image 字段使用 SpritePicker 并显示 ctx.spec.spriteCatalog 的候选", async () => {

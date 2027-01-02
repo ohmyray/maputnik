@@ -162,14 +162,14 @@ export interface ExpressionPresetContribution {
 | `FieldBlock` | 属性字段包装：标签、文档折叠按钮、操作插槽、错误与主体插槽；可见标签自动通过 `aria-labelledby` 关联主体内未显式命名的原生控件 |
 | `SpecDoc` | 字段说明文档（Markdown 内联、枚举说明、SDK 支持表、Learn more）；支持 `docOverride` 本地化覆盖，SDK 支持表行标签经 `t(row.key)` 中文化 |
 | `JsonLiteralInput` | JSON 字面量编辑 |
-| `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件；第三十三轮起布尔控件仅在值严格为 `true` 时显示已勾选「是」，畸形真值（字符串、数字、对象、数组等）显示未勾选「否」并交由校验错误提示 |
-| `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`）；支持可选 `defaultValue`，未设置 `modelValue` 时展示规范默认字体栈并允许直接编辑/删除 |
+| `SpecValueInput` | 按 `FieldSpec` 分派到具体输入控件；第三十三轮起布尔控件仅在值严格为 `true` 时显示已勾选「是」，畸形真值（字符串、数字、对象、数组等）显示未勾选「否」并交由校验错误提示；第三十五轮起 `string` / `resolvedImage` / `formatted` 仅展示字符串值，数字/布尔/对象/数组畸形值显示为空（如 `text-field: 42` 不再显示 `42`）并支持编辑写回字符串；`text-font` 非数组畸形值显示空字体列表而不冒充规范默认字体栈（仅 `undefined` 保留默认栈）；`ArrayInput` 仅保留与槽位类型匹配的值，畸形元素按空槽处理且编辑后提交干净数组 |
+| `FontListInput` | 字体列表组合框（候选来自 `ctx.spec.fonts`）；支持可选 `defaultValue`，未设置 `modelValue` 时展示规范默认字体栈并允许直接编辑/删除；第三十五轮起仅将字符串项展示为字体，数组中的非字符串元素显示为空行而不是 `42`/`true`，任一次编辑过滤空行并写回纯字符串数组 |
 | `SpritePicker` | 图标选择器：搜索、键盘导航、视口翻转、DPR 预览、最多渲染 80 项与空态/继续输入提示 |
 | `JsonCodeEditor` | CodeMirror 6 JSON 编辑器（可配置 `lintType`：`json` / `style` / `layer` / `expression`，接入 `lintByType` 语义诊断与 lint gutter；`ariaLabel` 通过 `EditorView.contentAttributes` 写到 `.cm-content` 并随 prop 更新）；通过 `EditorState.phrases` 注入 `code-editor-phrases.ts` 中文折叠/搜索/诊断/补全短语 |
 | `FunctionButtons` | 字面量右侧的函数/表达式转换按钮组 |
 | `ExpressionProperty` | 表达式属性编辑器（CodeMirror + 撤销/删除 + 预设按钮） |
 | `ZoomFunctionPanel` | zoom 函数面板 |
-| `DataFunctionPanel` | 数据函数面板 |
+| `DataFunctionPanel` | 数据函数面板；第三十五轮起 `property` 仅展示字符串、停靠点 zoom 仅展示数字、分类输入值仅展示原始值，畸形对象/数组显示为空而不是 `[object Object]`/`NaN`；`stops` 非数组（如 `identity` 携带畸形 stops）时不渲染停靠点表格；编辑后写回干净函数 |
 | `FieldFunction` | 属性值形态分派与转换入口 |
 | `PropertyGroup` | 一组 paint/layout 属性 |
 | `FilterEditor` | 完整过滤器编辑器（组合条件 + 简单条件） |
@@ -178,7 +178,7 @@ export interface ExpressionPresetContribution {
 | `LayerEditor` | 图层属性编辑器（基础字段、折叠分组、属性筛选、扩展分组；头部菜单与筛选、范围滑块无障碍标签本地化；缺失 id 显示「未命名图层」并内联必填错误，缺失/未知 type 显示禁用「未知类型」占位项，非对象条目显示「无效的图层条目」说明与删除按钮；第三十二轮备注框仅渲染字符串 `metadata["maputnik:comment"]`，畸形 metadata/对象备注显示为空而不是 `[object Object]`，修改或清空时写回干净 `metadata` 对象或删除分组） |
 | `LayerList` | 图层列表（分组、筛选、拖拽、行内操作；畸形图层安全行模型：`null`/非对象显示「无效图层」、缺 id/非字符串 id 显示「未命名图层」、缺失 type 显示「未知类型」，不参与前缀分组、禁用显隐/复制、可选中/删除，筛选匹配中文回退标签；第二十九轮根 `layers` 非数组时显示结构无效警告 `layer-list.invalid-root` 与空态，添加图层后重建合法数组并移除警告） |
 | `ModalShell` | 弹窗外壳（支持 `footer` 插槽固定底栏；打开时聚焦对话框、Tab 在最顶层弹窗内循环、关闭后归还触发元素焦点） |
-| `ModalSettings` | 样式设置弹窗（第三十三轮起根 `metadata` 为字符串/数组/数字/`null` 等非对象值时显示中文重建警告 `modal:settings.invalid-metadata`，`metadata` 与 `light` / `terrain` / `sky` / `transition` / `projection` computed 对畸形根分组统一回退空对象；第三十四轮起名称、所有者与全部访问令牌输入仅展示字符串值，畸形对象/数组/数字显示为空而不出现 `[object Object]`；编辑访问令牌、渲染器或任意样式分区时重建只含新属性的干净对象，不再展开 `"0"`/`"1"` 下标垃圾键） |
+| `ModalSettings` | 样式设置弹窗（第三十三轮起根 `metadata` 为字符串/数组/数字/`null` 等非对象值时显示中文重建警告 `modal:settings.invalid-metadata`，`metadata` 与 `light` / `terrain` / `sky` / `transition` / `projection` computed 对畸形根分组统一回退空对象；第三十四轮起名称、所有者与全部访问令牌输入仅展示字符串值，畸形对象/数组/数字显示为空而不出现 `[object Object]`；编辑访问令牌、渲染器或任意样式分区时重建只含新属性的干净对象，不再展开 `"0"`/`"1"` 下标垃圾键；第三十五轮起 `terrain.source` 仅展示字符串值，对象/数组等畸形值显示为空而不出现 `[object Object]`，编辑后写回字符串并保留其它地形字段） |
 | `ModalSources` | 数据源管理弹窗（数据源较多时提供筛选与计数；源 ID 查重按自有属性判断并明确拒绝 `__proto__`；第二十八轮支持畸形数据源容错：根 `sources` 非对象时显示结构无效警告 `modal:sources.invalid-root` 与空状态说明、新增数据源时重建合法 sources 对象，原始值/`null`/数组 source 条目显示「数据源条目无效（需要对象）」`source-invalid:<id>` 并可直接删除，未知 `type` 仍显示「不支持的数据源类型」，合法条目继续正常编辑） |
 | `SourceTypeEditor` | 源类型与字段编辑；第三十四轮起 GeoJSON `cluster` / `lineMetrics` / `generateId` 仅在严格 `=== true` 时显示已勾选「是」，畸形真值（字符串/数字等）显示未勾选「否」，点击后写回 `true` |
 | `ModalOpen` | 打开样式弹窗（结构校验拒绝畸形图层/source 条目） |

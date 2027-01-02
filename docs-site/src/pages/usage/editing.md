@@ -50,12 +50,12 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 | 短 `enum` | 原生单选框组 | 选项 ≤ 3 且标签总长 ≤ 20 时使用原生 radio 单选框，例如图层可见性「显示 / 隐藏」、布局位置「点 / 线 / 线中心」、高度锚点「地面 / 绝对」、排序键「自动 / 视口 Y / 源」、文本转换「无 / 大写 / 小写」、重叠「从不 / 始终 / 协作」；支持方向键在组内切换 |
 | 长 `enum` | 原生下拉选择 | 无空选项，按规范枚举值渲染并全部中文化（如文本对齐「自动 / 左 / 中心 / 右」、旋转对齐「地图 / 视口 / 视口字形 / 自动」、图层对齐「地图 / 视口」、文本适配「无 / 宽度 / 高度 / 宽高」） |
 | `color` | `ColorInput` | 色块 + 文本联动，支持 `#rgb` 短 hex 展开；点击色块/输入或按 `Enter`/`ArrowDown` 打开取色对话框（`role="dialog"`），焦点进入饱和度/明度面板，可按 `Tab` 依次到色相、透明度与 HEX/R/G/B/A；饱和度/明度用方向键（Shift 10 步），色相/透明度支持方向键、`Shift`、`Home`/`End`、`PageUp`/`PageDown`；面板输入框按 `Enter` 或任意处按 `Escape` 关闭并归还颜色输入焦点；支持遮罩关闭、视口边界钳制与 RTL 定位 |
-| 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空；槽位无障碍名称为「字段名 序号」或传入的 `itemAriaLabels`（如「左上角坐标 经度」） |
+| 固定数组 | `ArrayInput` | 仅在全部槽位填写完整时提交；未完成时保留各槽位草稿，父组件回传 `undefined` 不清空；槽位无障碍名称为「字段名 序号」或传入的 `itemAriaLabels`（如「左上角坐标 经度」）；仅保留与槽位类型匹配的值，畸形元素按空槽显示并在编辑后提交干净数组 |
 | 动态数组 | `DynamicArrayInput` | 按元素类型（number / string / url / enum / color）渲染行，支持增删；删空提交 `undefined`；enum 选项同样中文化（如 `text-writing-mode` 的「水平 / 垂直」）；行输入与删除按钮名称带行号（如「移除数组项目 1」） |
 | 锚点偏移集合 | `VariableAnchorOffsetCollectionInput` | 成对编辑锚点与偏移，锚点选项中文化为「中心 / 左 / 右 / 顶部 / 底部 / 左上 / 右上 / 左下 / 右下」，行内控件使用本地化的「… 第 N 行锚点/第 N 行 X 偏移/第 N 行 Y 偏移」名称，删除按钮带行号 |
-| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入）；输入框名称为「字体 1」等带行号的本地化名称，移除按钮为「移除字体 N」；未显式设置 `text-font` 时按规范 `default` 展示可编辑的默认字体栈（如 `Open Sans Regular` / `Arial Unicode MS Regular`），只有实际编辑或删除后才写回 `layout.text-font` |
+| 字体列表 | `FontListInput` | 组合框自动补全，候选项来自 `ctx.spec.fonts`（由 glyphs metadata 动态注入）；输入框名称为「字体 1」等带行号的本地化名称，移除按钮为「移除字体 N」；未显式设置 `text-font` 时按规范 `default` 展示可编辑的默认字体栈（如 `Open Sans Regular` / `Arial Unicode MS Regular`），只有实际编辑或删除后才写回 `layout.text-font`；畸形数组中的非字符串项显示为空行而不是 `42`/`true`，任一次编辑过滤畸形项并写回纯字符串数组，非数组畸形 `text-font` 显示空列表而不冒充默认字体栈 |
 | 图标（sprite） | `SpritePicker` | 下拉搜索 + 键盘循环（上下/Enter/Escape/Tab）、空间不足向上翻转、36px 固定预览并适配 DPR 图集 |
-| 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭；候选菜单展开时按 `Escape` 只关闭菜单并拦截对应的 keyup，不会连带关闭所在弹窗，再次按 `Escape` 才关闭弹窗 |
+| 字符串 | 普通输入或 `AutocompleteInput` | 支持组合框自动补全（来源/字段等），大小写不敏感过滤、方向键高亮、Enter 选择、Escape/Tab/外部点击关闭；候选菜单展开时按 `Escape` 只关闭菜单并拦截对应的 keyup，不会连带关闭所在弹窗，再次按 `Escape` 才关闭弹窗；`string` / `resolvedImage` / `formatted` 仅展示字符串值，数字/布尔/对象/数组畸形值显示为空而不是强转文本（如 `text-field: 42` 显示为空） |
 | URL 字符串 | `UrlInput` | 输入时实时做协议 / CORS 校验并派发 `input`，失焦或 Enter 才提交 `update:modelValue` |
 | 复杂字面量 | `JsonLiteralInput` | 直接编辑 JSON 字面量 |
 
@@ -92,7 +92,7 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 - 停靠点表：属性值 → 输出值，可增删改；按 zoom 重排时行跟随停靠点移动，`default` 为 `0`/`false` 时保留；字面量 `0`/`false`/空串转数据函数或缩放函数时不会被规范默认值替换
 - 转为表达式（`convert-to-expression`）按钮
 
-`property` 输入带自动补全：当前图层 source 有字段目录（TileJSON 元数据或运行时探测字段）时使用组合框（`AutocompleteInput`）实时过滤候选项；没有字段目录时退化为普通文本输入。
+`property` 输入带自动补全：当前图层 source 有字段目录（TileJSON 元数据或运行时探测字段）时使用组合框（`AutocompleteInput`）实时过滤候选项；没有字段目录时退化为普通文本输入。第三十五轮起，畸形数据函数中非字符串 `property`、非数字停靠点 zoom、非原始值分类输入值与非字符串输出在面板中显示为空而不是 `[object Object]`/`NaN`，`stops` 非数组时（如 `identity` 数据函数携带畸形 stops）不渲染停靠点表格，编辑后写回干净字段。
 
 ### 表达式编辑器
 
@@ -152,6 +152,8 @@ description: "图层、paint/layout 属性、表达式/函数、过滤器、数�
 第三十三轮补充畸形根 `metadata`、样式分区、`state` 与布尔值容错：当样式根 `metadata` 为字符串、数组、数字或 `null` 时，加载阶段保留原值（此时 style-spec 不会报错），样式设置弹窗顶部显示「当前样式的 metadata 结构无效（需要对象）。编辑访问令牌或渲染器将重建 metadata，也可在代码编辑器中修复。」的中文警告；编辑访问令牌或切换渲染器后 `metadata` 重建为只含新字段的干净对象，不再把字符串字符或数组元素展开成 `"0"`、`"1"` 垃圾键。根 `light`、`terrain`、`sky`、`transition`、`projection` 为畸形值时加载保留原值并显示中文对象校验错误，地图预览继续渲染；在样式设置逐项编辑后会重建为只含新属性的干净分区并恢复校验通过。根 `state` 为畸形值时全局状态弹窗显示「当前样式的 state 结构无效（需要对象）。添加变量将重建 state，也可在代码编辑器中修复。」警告与空态，不再把字符串字符/数组元素展开为伪变量；点击添加变量后重建只含新变量的干净 `state`。图层布尔属性（如 `fill-antialias`）为 `"bad"`、`1` 等非布尔真值时，复选框保持未勾选「否」而不再错误显示为勾选「是」，校验栏与字段下方显示中文「需要布尔值，实际为字符串/数字」错误；点击复选框即写回合法布尔值并恢复校验通过。
 
 第三十四轮补充畸形样式名、访问令牌、数据源布尔字段、动态字符串数组与全局状态条目容错：根 `name` 为对象、数字或数组时，工具栏不再显示 JSON 或 `[object Object]` 而回退显示样式 ID（无有效 ID 时显示「未命名样式」），样式设置弹窗的名称/所有者/访问令牌输入仅展示字符串值，畸形值显示为空；保存 JSON、生成 HTML 与工具栏快速下载会回退使用样式 ID 或 `style` 作为文件名（缺少样式名时 HTML `<title>` 为 `Map`）且不再抛出 `TypeError`，写入合法名称后恢复字符串显示并清除 name 错误。`metadata` 中的访问令牌或 `maputnik:mapbox_access_token` 为对象/数组等畸形值时输入框为空，点击令牌输入写回字符串后重建干净值。GeoJSON 数据源的 `cluster`、`lineMetrics`、`generateId` 为 `"bad"`、`1` 等非布尔真值时，复选框显示未勾选「否」而非「是」，点击后写回合法 `true` 并恢复校验通过。视频源 `urls` 等字符串数组包含对象元素时对应输入框显示为空，不再显示 `[object Object]`，编辑为合法字符串后校验通过。根 `state` 中的原始值、`null`、数字或数组条目不再显示为空白变量，全局状态弹窗仅显示合法对象条目并显示列出无效 key 的中文重建警告，编辑或添加变量时重建干净 `state` 并移除无效条目。
+
+第三十五轮补充畸形数据函数、字符串/字体数组与地形字段容错：数据函数（如 `fill-opacity`）的 `property` 为对象、停靠点 `zoom` 为对象、分类输入值为对象、`default` 或输出为对象时，面板对应输入框显示为空而不是 `[object Object]` 或 `NaN`，底部与地图预览保留中文校验错误，逐项编辑后写回干净函数（`property=kind`、`stops=alpha→0.8 / b→0.5`、`default=0.8`）并清除该图层错误；`text-field: 42` 显示为空而不是 `42`，`text-font: ["Arial", 42, true]` 显示 `Arial` 加两个空行而不是 `42`/`true`，编辑后写回字符串与 `["Arial", "Noto Sans"]` 并清除对应校验错误；样式设置 `terrain.source` 为对象、`exaggeration` 为字符串时两个输入框均为空（`exaggeration` 仅显示规范默认占位 `1`）而不出现 `[object Object]`，编辑后写回 `{ source: "dem", exaggeration: 1.5 }` 并清空底部校验错误。
 
 对于导入或程序化构造的样式，若 source / layer ID 或图层 `source` 引用与 `Object.prototype` 属性同名（如 `__proto__`、`constructor`、`toString`），MapLibre、Mapbox 与 OpenLayers 预览都会在内部改用 `__maputnik_source_*` / `__maputnik_layer_*` 安全别名渲染（仅 source ID 不安全时也会同步改写图层 `source` 引用），避免引擎内部普通对象键冲突；图层列表、校验、地图点击/悬停弹窗、检查器、要素查询、样式刷新后的预览与源字段自动补全仍使用并显示原始 ID，保存与导出也保留原始 ID。注意：OpenLayers 与 Mapbox GL JS 1.13 / 1.13-webgl2 的底层依赖仍不支持与 `Object.prototype` 同名的矢量 `source-layer`（瓦片层名），这类图层请切换 MapLibre 或 Mapbox GL JS v3 预览。
 

@@ -51,7 +51,8 @@ const label = computed(() => t(labelFromFieldName(props.fieldName)));
 const displayError = computed(() => (props.error ? formatStyleErrorMessage(props.error) : ""));
 const currentType = computed(() => props.modelValue?.type ?? getFieldFunctionType(props.fieldSpec));
 const functionTypes = computed(() => getDataFunctionTypes(props.fieldSpec));
-const stops = computed(() => props.modelValue?.stops);
+// 只有真正的数组才渲染停靠点表格：identity 数据函数携带畸形 stops（字符串/对象）时不能按字符或键展开。
+const stops = computed(() => (Array.isArray(props.modelValue?.stops) ? props.modelValue.stops : undefined));
 
 // 与 React 版 DataProperty 的 refs 一致：每行持有稳定 key，停靠点按 zoom 重排时
 // key 跟随停靠点移动，保持聚焦输入框与显示值绑定到正确的停靠点。
@@ -91,11 +92,19 @@ function onDefaultChange(value: unknown) {
 }
 
 function stopZoom(stop: any): number | undefined {
-  return typeof stop[0] === "object" && stop[0] !== null ? stop[0].zoom : undefined;
+  const zoom = typeof stop[0] === "object" && stop[0] !== null ? stop[0].zoom : undefined;
+  return typeof zoom === "number" ? zoom : undefined;
 }
 
-function stopLevel(stop: any): string | number {
+function stopLevel(stop: any): unknown {
   return typeof stop[0] === "object" && stop[0] !== null ? stop[0].value : stop[0];
+}
+
+function stopText(stop: any): string {
+  const value = stopLevel(stop);
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : "";
 }
 
 function onZoomChange(idx: number, zoom: number | undefined) {
@@ -188,7 +197,7 @@ function onAddStop() {
       <label class="mut-function__label">{{ t("Property") }}</label>
       <AutocompleteInput
         v-if="propertyOptions?.length"
-        :model-value="modelValue.property ?? ''"
+        :model-value="typeof modelValue.property === 'string' ? modelValue.property : ''"
         :options="propertyOptions"
         :aria-label="t('Property')"
         :placeholder="t('Property')"
@@ -198,7 +207,7 @@ function onAddStop() {
         v-else
         class="mut-input"
         type="text"
-        :value="modelValue.property ?? ''"
+        :value="typeof modelValue.property === 'string' ? modelValue.property : ''"
         :title="t('Input a data property to base styles off of.')"
         :aria-label="t('Property')"
         @change="onPropertyChange"
@@ -243,7 +252,7 @@ function onAddStop() {
                 v-if="currentType === 'categorical'"
                 class="mut-input"
                 type="text"
-                :value="stopLevel(stop)"
+                :value="stopText(stop)"
                 :aria-label="`${label} ${t('Input value')} ${idx + 1}`"
                 @change="onCategoricalValueChange(idx, $event)"
               />

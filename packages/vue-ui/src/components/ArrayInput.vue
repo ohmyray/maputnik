@@ -31,7 +31,11 @@ let lastEmitted: string | undefined;
 
 function normalize(value: unknown): DraftValue[] {
   const values = Array.isArray(value) ? value : [];
-  return Array.from({ length: props.length }, (_, index) => values[index] as DraftValue);
+  return Array.from({ length: props.length }, (_, index) => {
+    const item = values[index];
+    if (props.type === "number") return typeof item === "number" ? item : undefined;
+    return typeof item === "string" ? item : undefined;
+  });
 }
 
 watch(() => props.modelValue, (value) => {
@@ -91,7 +95,7 @@ function onInput(index: number, event: Event) {
         v-else
         class="mut-input"
         type="text"
-        :value="draft[index] ?? ''"
+        :value="typeof draft[index] === 'string' ? draft[index] : ''"
         :placeholder="placeholder(index)"
         :required="hasAnyValue"
         :aria-label="itemAriaLabels?.[index] ?? `${ariaLabel || t('Value')} ${index + 1}`"

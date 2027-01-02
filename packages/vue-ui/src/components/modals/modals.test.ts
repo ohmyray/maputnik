@@ -282,6 +282,23 @@ describe("ModalSettings", () => {
     expect((tokenWrapper.find("[data-wd-key='modal:settings.maputnik:mapbox_access_token']").element as HTMLInputElement).value).toBe("");
     tokenWrapper.unmount();
   });
+
+  it("terrain.source 畸形时输入框为空，编辑后写回字符串并保留其它地形字段", async () => {
+    const ctx = createTestContext({
+      ...testStyle(),
+      terrain: { source: { x: 1 }, exaggeration: "bad" },
+    } as any);
+    const wrapper = mountWithCordis(ModalSettings, ctx);
+    const sourceInput = wrapper.find("[data-wd-key='modal:settings.maputnik:terrain_source']");
+    expect((sourceInput.element as HTMLInputElement).value).toBe("");
+    const exaggerationInput = wrapper.find("[data-wd-key='modal:settings.terrain-exaggeration']");
+    expect((exaggerationInput.element as HTMLInputElement).value).toBe("");
+
+    await sourceInput.setValue("dem");
+    expect((ctx.style.style as any).terrain).toEqual({ source: "dem", exaggeration: "bad" });
+    await exaggerationInput.setValue("1.5");
+    expect((ctx.style.style as any).terrain).toEqual({ source: "dem", exaggeration: 1.5 });
+  });
 });
 
 describe("SourceTypeEditor", () => {
